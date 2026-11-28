@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GOAL_PROFILES } from '../goal-profiles';
-import { generatePlan } from './engine';
+import { generatePlan, longRunShareCeiling, minRealRunKm } from './engine';
 import type { PlanDraft } from './types';
 import type { ScheduleBlock } from '../units';
 
@@ -228,16 +228,21 @@ function checkPlan(c: Case, plan: PlanDraft): Record<Invariant, string[]> {
 			}
 		}
 
-		// No token runs: no running session under fifteen minutes.
+		// No token runs. Normally that means no running session under fifteen
+		// minutes. On a low-volume week, where the whole week is a few km, the floor
+		// is the week's own shortest real run (about eight minutes), because a two
+		// km easy run is a real part of a three km week, not a token jog.
+		const runFloorKm = minRealRunKm(week.targetVolumeKm);
 		for (const s of runs) {
-			if (s.durationMin < 15) {
+			const km = s.prescription.targetDistanceKm ?? 0;
+			if (s.durationMin < 15 && km < runFloorKm - 0.05) {
 				out.token.push(
-					`week ${week.weekNumber} ${s.type} run is ${s.durationMin} min (${s.prescription.targetDistanceKm ?? '?'} km), a token run`,
+					`week ${week.weekNumber} ${s.type} run is ${s.durationMin} min (${km} km), under the week's real-run floor of ${runFloorKm} km`,
 				);
 			}
 		}
 
-		// The long run: under the goal's own ceiling and under half the week.
+		// The long run: under the goal's own ceiling and under its share of the week.
 		if (long) {
 			const km = long.prescription.targetDistanceKm ?? 0;
 			if (km > profile.longRun.maxKm + 0.05) {
@@ -245,9 +250,13 @@ function checkPlan(c: Case, plan: PlanDraft): Record<Invariant, string[]> {
 					`week ${week.weekNumber} long run is ${km} km, over the goal ceiling of ${profile.longRun.maxKm} km`,
 				);
 			}
-			if (week.targetVolumeKm > 0 && km > week.targetVolumeKm * 0.5 + 0.05) {
+			// The share ceiling is half the week at normal volume and higher on a
+			// low-volume week, where the long run legitimately dominates a short week
+			// (see longRunShareCeiling and research/wave-6, sections 4 and 5).
+			const shareCeiling = longRunShareCeiling(week.targetVolumeKm);
+			if (week.targetVolumeKm > 0 && km > week.targetVolumeKm * shareCeiling + 0.05) {
 				out.longShare.push(
-					`week ${week.weekNumber} long run ${km} km is ${Math.round((km / week.targetVolumeKm) * 100)}% of the week's ${week.targetVolumeKm} km, over 50%`,
+					`week ${week.weekNumber} long run ${km} km is ${Math.round((km / week.targetVolumeKm) * 100)}% of the week's ${week.targetVolumeKm} km, over the ${Math.round(shareCeiling * 100)}% ceiling`,
 				);
 			}
 		}
@@ -385,7 +394,7 @@ describe('plan-quality backtest (research/wave-6 rubric)', () => {
 		assertHolds('progression', 'weekly volume progression');
 	});
 
-	it('keeps the long run under half the week', () => {
+	it('keeps the long run within its share of the week, half at normal volume', () => {
 		assertHolds('longShare', 'long-run share ceiling');
 	});
 

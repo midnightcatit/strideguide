@@ -45,7 +45,7 @@ import {
 	rotatedWarmup,
 	type StretchFocus,
 } from './mobility-plan';
-import { ageBuildFactor, suggestedWeeklyKm } from './recommend';
+import { ageBuildFactor, plausibleVolumeCeilingKm, suggestedWeeklyKm } from './recommend';
 import { PLYO_REST_CARD_NOTE, REST_CARD_NOTE, strengthRestForMove } from './rest';
 import { placeSessions, scheduleWarnings, type UnplacedSession } from './schedule';
 import type {
@@ -233,20 +233,27 @@ function phaseSequence(
 
 /**
  * The volume the plan starts from, before the build preference scales it. A
- * runner's own reported weekly distance is used as given, but never above what
- * the goal and their experience call for, so a 5K plan never opens at
- * half-marathon volume just because the runner happens to run that much. When
- * the report is under the suggestion it is respected: an honest low base is the
- * whole point of starting from where the runner actually is.
+ * runner's own reported weekly distance is the start, eased in by the preference,
+ * so a beginner who already runs 23 km a week opens near that rather than being
+ * pulled down to a novice default. The suggestion is a guard, not a ceiling: it
+ * only replaces the report when the report is inconsistent with the stated
+ * experience (above the next tier's suggestion), where the report is treated as
+ * implausible and the plan opens at the experience figure instead. An honest low
+ * report is respected, and the projection records the reported figure a guard
+ * overrode (see planProjection). When no volume is reported, the suggestion is
+ * the start.
  */
 function baseWeeklyKm(input: PlanInput): number {
-	const suggested = suggestedWeeklyKm(
-		input.baseline.experience,
-		input.profile.slug,
-		input.baseline.age,
-	);
+	const experience = input.baseline.experience;
+	const profileSlug = input.profile.slug;
+	const age = input.baseline.age;
+	const suggested = suggestedWeeklyKm(experience, profileSlug, age);
 	const reported = input.baseline.weeklyKm;
-	if (typeof reported === 'number' && reported > 0) return Math.min(reported, suggested);
+	if (typeof reported === 'number' && reported > 0) {
+		const ceiling = plausibleVolumeCeilingKm(experience, profileSlug, age);
+		if (ceiling !== undefined && reported > ceiling) return suggested;
+		return reported;
+	}
 	return suggested;
 }
 
@@ -477,7 +484,7 @@ function planTargets(
 	const peak = peakLongKm(input);
 	// The long run's share of the week falls as volume rises, so a light week is
 	// still anchored by its long run and a heavy week spreads out around it.
-	const shareOfWeek = (km: number) => round1(clamp(km * longRunShare(km), 3, 38));
+	const shareOfWeek = (km: number) => round1(clamp(km * longRunShare(km), minLongRunKm(km), 38));
 	// The plan's first week may be pro-rated for a mid-week start. The long-run arc
 	// is anchored on the runner's own base, not on that deliberately short week, so
 	// a Thursday start does not drag the whole long-run arc down with it. Only the
@@ -493,7 +500,7 @@ function planTargets(
 		// A short first week can only hold so much long run: keep it inside half of
 		// the week the runner actually sees, even if that is under the usual floor.
 		if (weekOneFactor < 1 && volumes[0] !== undefined && phases[0] !== 'recovery') {
-			longKm[0] = round1(Math.min(longKm[0]!, volumes[0]! * LONG_RUN_SHARE_CEILING));
+			longKm[0] = round1(Math.min(longKm[0]!, volumes[0]! * longRunShareCeiling(volumes[0]!)));
 		}
 		return { volumes, longKm, warnings };
 	}
@@ -513,7 +520,7 @@ function planTargets(
 		let want = start * Math.pow(ratio, w);
 		if (dip) want *= 0.85;
 		if (w > 0) want = Math.min(want, prev * (1 + WEEKLY_STEP_CEILING));
-		want = round1(clamp(Math.min(want, peak), 3, 38));
+		want = round1(clamp(Math.min(want, peak), minLongRunKm(seedVolumes[w]!), 38));
 		arc[w] = want;
 		prev = want;
 	}
@@ -545,9 +552,9 @@ function planTargets(
 			clamp(
 				Math.min(
 					peak,
-					Math.max(shareOfWeek(volumes[w]!), Math.min(arc[w]!, volumes[w]! * LONG_RUN_SHARE_CEILING)),
+					Math.max(shareOfWeek(volumes[w]!), Math.min(arc[w]!, volumes[w]! * longRunShareCeiling(volumes[w]!))),
 				),
-				3,
+				minLongRunKm(volumes[w]!),
 				38,
 			),
 		),
@@ -556,7 +563,7 @@ function planTargets(
 	// The short first week is held inside half of what the runner sees, even when
 	// that puts it under the usual long-run floor, so no single run dominates it.
 	if (weekOneFactor < 1 && volumes[0] !== undefined && phases[0] !== 'recovery') {
-		longKm[0] = round1(Math.min(longKm[0]!, volumes[0]! * LONG_RUN_SHARE_CEILING));
+		longKm[0] = round1(Math.min(longKm[0]!, volumes[0]! * longRunShareCeiling(volumes[0]!)));
 	}
 
 	// The long run never jumps past the weekly ceiling from one build week to the
@@ -587,7 +594,7 @@ function planTargets(
 					shareOfWeek(volumes[w]!),
 					taperPeak * taperFraction(taperRule?.volumeStep ?? 0, taperIdx),
 				),
-				3,
+				minLongRunKm(volumes[w]!),
 				38,
 			),
 		);
@@ -911,6 +918,53 @@ function longRunShare(volumeKm: number): number {
 	// crosses an anchor and the delivered long run moves smoothly week to week.
 	const eased = t * t * (3 - 2 * t);
 	return LONG_SHARE_AT_LOW_VOLUME + eased * (LONG_SHARE_AT_HIGH_VOLUME - LONG_SHARE_AT_LOW_VOLUME);
+}
+
+/**
+ * Below this weekly volume a week is genuinely short, and the arithmetical shape
+ * of a short week differs from a normal one. A novice opening at a few km a week
+ * lives here for its first weeks. Above it the familiar floors apply, so the
+ * change touches only a small plan's opening weeks.
+ */
+const LOW_VOLUME_KM = 14;
+/**
+ * The shortest a delivered run may be in a low-volume week. At low volume this is
+ * a real easy run (about eight minutes for a novice), and it lets the plan open
+ * with two short easy runs instead of one run that swells to carry the whole
+ * week. It is not a token jog: every run below it is dropped or merged.
+ */
+const MIN_LOW_RUN_KM = 1.2;
+/**
+ * The long-run share a low-volume week may reach. At low volume the long run
+ * legitimately dominates the week, so the share ceiling rises above the usual
+ * half and falls back to LONG_RUN_SHARE_CEILING as the week grows. Research
+ * (wave-6, sections 4 and 5): the share is bigger on a light week, and a hard
+ * ceiling near half is a training-shape rule that a genuinely short week cannot
+ * honour without dropping its long run entirely.
+ */
+const LONG_RUN_SHARE_CEILING_LOW = 0.62;
+/**
+ * The smallest week that carries a quality session. Below it the week is easy
+ * running, because a hard session would be most of what the runner sees. A
+ * beginner opens below it and meets quality once the easy base has grown.
+ */
+const QUALITY_MIN_VOLUME_KM = 8;
+
+/** The long-run share ceiling for a week: above half at low volume, half past it. */
+export function longRunShareCeiling(volumeKm: number): number {
+	const t = clamp(volumeKm / LOW_VOLUME_KM, 0, 1);
+	const eased = t * t * (3 - 2 * t);
+	return LONG_RUN_SHARE_CEILING_LOW + eased * (LONG_RUN_SHARE_CEILING - LONG_RUN_SHARE_CEILING_LOW);
+}
+
+/** The shortest a real run may be in a week of this volume. */
+export function minRealRunKm(volumeKm: number): number {
+	return volumeKm < LOW_VOLUME_KM ? MIN_LOW_RUN_KM : MIN_RUN_KM;
+}
+
+/** The shortest a long run may be in a week of this volume. */
+function minLongRunKm(volumeKm: number): number {
+	return volumeKm < LOW_VOLUME_KM ? MIN_LOW_RUN_KM : 3;
 }
 
 /**
@@ -1621,14 +1675,19 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		);
 		// Beginners get at most one hard session a week, everyone else up to two:
 		// the research ceiling for 5K and 10K and for intermediate runners
-		// (research/wave-6, section 1 and the constants list).
+		// (research/wave-6, section 1 and the constants list). A week too light to
+		// carry a hard session (QUALITY_MIN_VOLUME_KM) gets none: at low volume the
+		// quality day would be most of what the runner sees, so a genuinely short
+		// week is easy running, and a beginner meets quality once the easy base has
+		// grown.
 		const experience = input.baseline.experience ?? 'beginner';
-		const qualityCap = hasQuality ? (experience === 'beginner' ? 1 : 2) : 0;
+		const qualityCap =
+			hasQuality && volume >= QUALITY_MIN_VOLUME_KM ? (experience === 'beginner' ? 1 : 2) : 0;
 		// A genuinely short week (fewer than two real runs fit in it) is easy
 		// running: a quality session or a long run would be most of the week on its
 		// own, so neither is worth prescribing. The taper keeps its intensity, so it
 		// is left out of this.
-		const easyOnlyWeek = !isRecovery && phase !== 'taper' && volume < MIN_RUN_KM * 2;
+		const easyOnlyWeek = !isRecovery && phase !== 'taper' && volume < minRealRunKm(volume) * 2;
 		// An ease-in plan holds the long run out of the first week, so the runner
 		// opens with easy running and the first long run lands in week two. Every
 		// other week keeps the long run, and a recovery week never has one.
@@ -1660,12 +1719,24 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		const longEase = shaped && intent === 'ease' ? 0.9 : 1;
 		// A short first week may hold a long run under the usual floor, since half
 		// of a genuinely short week can be under the standard minimum length. Every
-		// other week keeps the floor.
-		const longMinKm = isPartialFirstWeek ? 0 : 3;
+		// other week keeps the floor, which is lower at low volume so a short week
+		// can still carry a real long run.
+		const longMinKm = isPartialFirstWeek ? 0 : minLongRunKm(volume);
+		// A low-volume week fits only a run or two, so the long run takes the rest
+		// of the week up to its share ceiling, rather than leaving the week short of
+		// its own target because a single easy run may not reach it. One real run's
+		// worth is always left for the easy day, so the week still holds two runs.
+		const lowFill =
+			volume < LOW_VOLUME_KM && !isPartialFirstWeek
+				? Math.max(0, volume - minRealRunKm(volume))
+				: 0;
 		let longKm = hasLongRun
 			? round1(
 					clamp(
-						Math.min(longTargets[w]! * longEase, volume * LONG_RUN_SHARE_CEILING),
+						Math.min(
+							Math.max(longTargets[w]! * longEase, lowFill),
+							volume * longRunShareCeiling(volume),
+						),
 						longMinKm,
 						38,
 					),
@@ -1755,7 +1826,7 @@ export function generatePlan(input: PlanInput): PlanDraft {
 			// rather than shrinking one into a token jog. A recovery week is held to
 			// the same rule, so an easy post-race week with many available days fits
 			// its light target instead of sitting above the peak on a floor per day.
-			const maxRuns = Math.max(1, Math.floor(volume / MIN_RUN_KM));
+			const maxRuns = Math.max(1, Math.floor(volume / minRealRunKm(volume)));
 			const plannedRuns = (longKm > 0 ? 1 : 0) + qualityDays.length + easyDays.length;
 			if (plannedRuns > maxRuns) {
 				const keepEasy = Math.max(0, maxRuns - (longKm > 0 ? 1 : 0) - qualityDays.length);
@@ -1774,7 +1845,7 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		// is always the longest run and a light week is not one giant quality day.
 		// Never below the shortest real run either, so a light week does not turn
 		// its one hard session into a token jog (the plan invariant forbids those).
-		const qualityRaw = clamp(volume * qualityShare, MIN_RUN_KM, 16);
+		const qualityRaw = clamp(volume * qualityShare, minRealRunKm(volume), 16);
 		const qualityDayKm = round1(Math.min(qualityRaw, longKm * 0.85));
 		// A very heavy sport week takes a slice off the quality work. The long run
 		// is left whole, since endurance is the point.
@@ -1992,19 +2063,19 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		// Easy runs take what is left, never a token jog: the shortest is a real
 		// recovery run of about MIN_EASY_KM, and the day after the long run is one
 		// of these (research/wave-6, section 2). Sizing from the quality work that
-		// was actually built, not its target, keeps the long run at or under half
-		// of the week the runner sees.
+		// was actually built, not its target, keeps the long run at or under its
+		// share of the week the runner sees. A low-volume week takes the shorter
+		// floor, so its opening easy runs stay real at one to two km each.
 		const qualitySum = round1(
 			sessions
 				.filter((s) => s.modality === 'running' && s.type !== 'long')
 				.reduce((sum, s) => sum + (s.prescription.targetDistanceKm ?? 0), 0),
 		);
 		const leftover = Math.max(0, round1(volume - longKm - qualitySum - mediumLongKm));
+		const easyFloor = Math.min(volume < LOW_VOLUME_KM ? MIN_LOW_RUN_KM : MIN_EASY_KM, easyCap);
 		const easyPer =
 			otherEasyDays.length && leftover > 0
-				? round1(
-						clamp(leftover / otherEasyDays.length, Math.min(MIN_EASY_KM, easyCap), easyCap),
-					)
+				? round1(clamp(leftover / otherEasyDays.length, easyFloor, easyCap))
 				: 0;
 
 		// easy runs: the midweek medium-long run at higher volume, the short recovery
@@ -2257,36 +2328,46 @@ export function generatePlan(input: PlanInput): PlanDraft {
 			}
 		}
 
-		// The long run is held to half the week's curve, but the race can push a
+		// The long run is held to its share of the week, but the race can push a
 		// training session off its day, leaving the long run most of a lighter
 		// week. On that week the long run gives way to whatever runs are left, so
-		// it is never more than half of what the runner sees.
+		// it is never more than the week's share ceiling of what the runner sees.
+		// The ceiling is higher at low volume, where the long run legitimately
+		// dominates a short week, so a low week keeps its long run.
 		if (longKm > 0) {
 			const otherRunKm = round1(
 				sessions
 					.filter((s) => s.modality === 'running' && s.type !== 'long' && s.type !== 'race')
 					.reduce((sum, s) => sum + (s.prescription.targetDistanceKm ?? 0), 0),
 			);
-			if (otherRunKm + 0.1 < longKm) {
+			const longCeiling = longRunShareCeiling(volume);
+			if (longKm > (longKm + otherRunKm) * longCeiling + 0.1) {
 				const longIdx = sessions.findIndex((s) => s.type === 'long');
-				// A run left under MIN_EASY_KM is a token jog, not a long run, so the
-				// week simply carries none.
-				if (longIdx >= 0 && otherRunKm >= MIN_EASY_KM) {
+				// The longest run that keeps the long run at its share ceiling of the
+				// week the runner sees: with the other runs summing to `otherRunKm`, a
+				// long run of `otherRunKm * ceiling / (1 - ceiling)` leaves the long
+				// run exactly `ceiling` of the week.
+				const cappedLong = round1(
+					(otherRunKm * longCeiling) / (1 - longCeiling),
+				);
+				// A run left under the week's shortest real run is a token jog, not a
+				// long run, so the week simply carries none.
+				if (longIdx >= 0 && cappedLong >= minLongRunKm(volume)) {
 					const long = sessions[longIdx]!;
-					long.prescription.targetDistanceKm = otherRunKm;
+					long.prescription.targetDistanceKm = cappedLong;
 					long.prescription.workout = singleRunWorkout(
 						'long',
-						otherRunKm,
+						cappedLong,
 						paces,
 						runRotation(long.day),
 					);
-					long.durationMin = estDuration(otherRunKm, paces ? paces.easy[1] : easyPace + 15);
-					longKm = otherRunKm;
+					long.durationMin = estDuration(cappedLong, paces ? paces.easy[1] : easyPace + 15);
+					longKm = cappedLong;
 				} else if (longIdx >= 0) {
 					sessions.splice(longIdx, 1);
 					longKm = 0;
 				} else {
-					longKm = otherRunKm;
+					longKm = cappedLong;
 				}
 			}
 		}

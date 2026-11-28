@@ -209,6 +209,10 @@ is what the evidence supports; the exact ratio is a chosen encoding.
 
 ## The numbers this supports
 
+Superseded in part by the addendum at the end of this note: the engine's
+low-volume floor is gone, so the beginner base is now 5 km, not the 12 km floor
+recorded below.
+
 Three levers in `suggestedWeeklyKm`, with the source or derivation behind each:
 
 - **Beginner base: 12 km, down from 20.** The running-only evidence supports a
@@ -307,3 +311,24 @@ Retrieved 2026-11-28 unless noted; each was read before citing.
 11. Corpus: research/wave-1/1a-periodization.json, research/wave-1/2a-aerobic-long-runs.json,
     research/wave-2/7b-beginner-progression.json, research/wave-6/plan-structure.md
     (sections 4 to 6).
+
+## Addendum (2026-11-28): the engine floor is gone
+
+The engine fix this note asked for has landed, so the 12 km floor no longer
+applies. A low-volume week (below 14 km) now opens with two short easy runs
+instead of one run that swells to carry the week, gives a short week's long run a
+bigger share (up to 0.62 of the week at the very lowest volumes, easing back to
+half above 14 km), drops a quality session from a week too light to carry one,
+and holds a delivered run to a lower real-run floor (about 1.2 km) on a short
+week. The hard invariants that set the old floor are rescaled for low volume
+rather than broken.
+
+With that, the beginner base is now 5 km, so a beginner 5k suggestion is 4 km a
+week. That sits with the running-only derivation above (Couch to 5K week one,
+about 3.7 km) and just above the safer arm of Bertelsen 2018, and the ease-in
+week one is two easy runs of about 1.5 km each (70 percent of 4 km is 2.8, which
+the beginner 5k week floor rounds up to 3). The old figure, 12 km, was the
+engine's limit, not the evidence's figure; the running-only number now sets the
+base. See the decision log entry for 2026-11-28 and the comments in
+`packages/shared/src/plan/recommend.ts` and `packages/shared/src/plan/engine.ts`.
+

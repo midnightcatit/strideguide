@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GOAL_PROFILES } from '../goal-profiles';
-import { generatePlan } from './engine';
+import { generatePlan, minRealRunKm } from './engine';
 import { findMove, moveCategory } from './catalog';
 import type { MovePattern } from './machines';
 import { WORKOUT_LIBRARY } from './library';
@@ -1855,8 +1855,20 @@ describe('week structure (research/wave-6)', () => {
 		for (const slug of ['marathon', 'half-marathon', '5k', 'whole-fitness']) {
 			for (const experience of ['beginner', 'intermediate'] as const) {
 				const p = plan(slug, { experience }, [0, 2, 4, 6]);
-				for (const s of p.weeks.flatMap((w) => w.sessions)) {
-					if (s.type === 'easy') expect(s.durationMin).toBeGreaterThanOrEqual(15);
+				for (const w of p.weeks) {
+					// At normal volume an easy run is a real fifteen minute run. A
+					// low-volume week is only a few km, so its floor is the week's own
+					// shortest real run (about eight minutes), and the two short easy
+					// runs a beginner opens with are real, not token jogs.
+					const floorKm = minRealRunKm(w.targetVolumeKm);
+					for (const s of w.sessions) {
+						if (s.type !== 'easy') continue;
+						const km = s.prescription.targetDistanceKm ?? 0;
+						expect(
+							s.durationMin >= 15 || km >= floorKm - 0.05,
+							`${slug}/${experience} week ${w.weekNumber} easy run is ${s.durationMin} min (${km} km)`,
+						).toBe(true);
+					}
 				}
 			}
 		}
@@ -1972,7 +1984,16 @@ describe('a mid-week start opens with a shorter first week (progression)', () =>
 	it('keeps the short first week to real runs, never a token jog', () => {
 		const runs = thursday.weeks[0]!.sessions.filter((s) => s.modality === 'running');
 		expect(runs.length).toBeGreaterThanOrEqual(1);
-		for (const s of runs) expect(s.durationMin).toBeGreaterThanOrEqual(15);
+		// The pro-rated first week is a low-volume week, so its runs are held to the
+		// week's own real-run floor rather than a flat fifteen minutes.
+		const floorKm = minRealRunKm(thursday.weeks[0]!.targetVolumeKm);
+		for (const s of runs) {
+			const km = s.prescription.targetDistanceKm ?? 0;
+			expect(
+				s.durationMin >= 15 || km >= floorKm - 0.05,
+				`first-week run is ${s.durationMin} min (${km} km)`,
+			).toBe(true);
+		}
 		// A four-day week fits two runs at a real length, and no more.
 		expect(runs.length).toBeLessThanOrEqual(3);
 	});
@@ -1996,7 +2017,16 @@ describe('the week floor follows the goal and the runner (minimums)', () => {
 	it('still gives the short week at least one real run', () => {
 		const runs = shortBeginner.weeks[0]!.sessions.filter((s) => s.modality === 'running');
 		expect(runs.length).toBeGreaterThanOrEqual(1);
-		for (const s of runs) expect(s.durationMin).toBeGreaterThanOrEqual(15);
+		// A tiny opening week is low volume, so its run is held to the week's own
+		// real-run floor, not a flat fifteen minutes.
+		const floorKm = minRealRunKm(shortBeginner.weeks[0]!.targetVolumeKm);
+		for (const s of runs) {
+			const km = s.prescription.targetDistanceKm ?? 0;
+			expect(
+				s.durationMin >= 15 || km >= floorKm - 0.05,
+				`short-week run is ${s.durationMin} min (${km} km)`,
+			).toBe(true);
+		}
 	});
 
 	it('keeps a real week floor for an experienced marathoner', () => {
@@ -2055,7 +2085,7 @@ describe('the progression varies with the week, not one repeated length', () => 
 	});
 });
 
-describe('a beginner opens at a duration-derived starting volume (research/wave-10)', () => {
+describe('a beginner opens at the running-only starting volume (research/wave-10)', () => {
 	const plan = generatePlan({
 		profile: GOAL_PROFILES.find((p) => p.slug === '5k')!,
 		baseline: { experience: 'beginner', buildPreference: 'ease-in' },
@@ -2063,23 +2093,24 @@ describe('a beginner opens at a duration-derived starting volume (research/wave-
 		startDate: '2026-11-30',
 	});
 
-	it('opens the beginner 5k ease-in week with easy runs of about 3.5 km', () => {
+	it('opens the beginner 5k ease-in week with two short easy runs', () => {
 		const easy = plan.weeks[0]!.sessions
 			.filter((s) => s.modality === 'running' && s.type === 'easy')
 			.map((s) => s.prescription.targetDistanceKm!);
-		expect(easy.length).toBeGreaterThan(0);
+		// The ease-in week splits the 4 km suggestion into two short easy runs, the
+		// one to two km shape the owner pictured (about nine minutes each at a
+		// beginner easy pace). This follows Couch to 5K's running-only week one
+		// (about 3.7 km) and sits well under the old 3.5 km runs. See
+		// research/wave-10/novice-starting-volume.md.
+		expect(easy.length).toBe(2);
 		for (const km of easy) {
-			// 3 to 4 km is about 20 to 28 minutes at a beginner easy pace, inside
-			// the 20 to 30 minute starting session the national guidance describes
-			// and below the old 4.5 km open. See
-			// research/wave-10/novice-starting-volume.md.
-			expect(km).toBeGreaterThanOrEqual(3);
-			expect(km).toBeLessThanOrEqual(4);
+			expect(km).toBeGreaterThanOrEqual(1.2);
+			expect(km).toBeLessThanOrEqual(2.5);
 		}
 	});
 
 	it('keeps the whole first week a modest starting week', () => {
-		// The ease-in first week never opens near the old 10.5 km anchor.
-		expect(plan.weeks[0]!.targetVolumeKm).toBeLessThanOrEqual(8);
+		// Three km, the beginner 5k floor, under the old 10.5 km anchor.
+		expect(plan.weeks[0]!.targetVolumeKm).toBeLessThanOrEqual(4);
 	});
 });

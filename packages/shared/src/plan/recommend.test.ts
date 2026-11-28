@@ -70,9 +70,11 @@ describe('the suggested weekly volume by tier and goal', () => {
 		);
 	});
 
-	it('opens a beginner 5k at a short, real starting week', () => {
-		// The duration-derived beginner base trimmed by the 5k factor, not the old
-		// 15 km (which opened the first easy runs near 4.5 km).
-		expect(suggestedWeeklyKm('beginner', '5k')).toBe(10);
+	it('opens a beginner 5k at the running-only evidence figure', () => {
+		// The beginner base 5 km trimmed by the 5k factor gives a 4 km starting
+		// week, sitting with Couch to 5K's running-only week one (about 3.7 km). The
+		// old base showed a beginner 5k at 10 km, the engine's floor, not the
+		// evidence's figure. See research/wave-10/novice-starting-volume.md.
+		expect(suggestedWeeklyKm('beginner', '5k')).toBe(4);
 	});
 });

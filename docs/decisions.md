@@ -10,6 +10,65 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## A low-volume week is shaped for its volume, the beginner base follows the running-only figure, and the volume cap is a guard
+
+2026-11-28
+
+Decided: three connected changes to the volume ramp.
+
+- The beginner base in `suggestedWeeklyKm` drops from 12 km to 5 km, so a beginner
+  5k suggestion is 4 km a week. This is the running-only derivation, not the
+  walk-inclusive duration band: Couch to 5K week one is eight running minutes a
+  session, 24 a week, about 3.7 km at a novice easy pace, and the one randomized
+  start-to-run trial began obese novices at 3 km a week and saw fewer injuries
+  than at 6 km (Bertelsen 2018). The old 12 km was the engine's floor, not the
+  evidence's figure (research/wave-10/novice-starting-volume.md, superseded there
+  by its addendum). Intermediate and advanced bases (35, 55) and the goal and age
+  factors are unchanged, so the tiers stay ordered.
+- A low-volume week (below 14 km) is now shaped for its volume. It opens with two
+  short easy runs, down to about 1.2 km each, instead of one run that swells to
+  carry the whole week. Its long run may take up to 0.62 of the week, easing back
+  to half by 14 km, so a short week keeps a long run rather than dropping it. A
+  week below 8 km carries no quality session, because a hard session would be most
+  of what the runner sees. The long run's floor and the delivered easy-run floor
+  drop to about 1.2 km on a short week. Above 14 km nothing changes.
+- `baseWeeklyKm` no longer caps the reported volume at the goal-and-experience
+  suggestion for every runner. The reported volume is the start, eased in by the
+  preference, and the cap is now a guard: it applies only when the report is above
+  the next tier's suggestion (inconsistent with the stated experience, as a
+  beginner claiming an advanced runner's mileage is), in which case the plan opens
+  at the experience figure and `planProjection` records `cappedFrom` so the screen
+  can say the build starts from the goal ramp, not the report. An advanced runner
+  has no tier above, so nothing caps their report.
+
+Why: the floor recorded in wave-10 blocked the researched start. Below a beginner
+5k suggestion of about 10 km a week the plan's light weeks collapsed into a single
+quality run, and the hard invariants (the two-week progression ceiling, the
+long-run share ceiling and the no-token-run rule) failed. Those invariants are
+rescaled for low volume rather than weakened elsewhere: the long-run share ceiling
+is half the week at normal volume and up to 0.62 on a short week, and the
+no-token-run floor is fifteen minutes normally and the week's own short real run
+(about eight minutes, 1.2 km) on a low-volume week. At low volume a bigger
+long-run share and shorter runs are arithmetic, not a fault, and a hard session or
+a long run that is most of a short week is worse than dropping it. The cap change
+fixes the other side of the same problem: a beginner reporting 23 km a week for a
+half marathon was cut to about 13, a step back from their real volume. The
+invariant rescale, the new week shape and the guard are the low-volume fix the
+old note asked for. The peak stays goal-derived, the runway still sizes the
+bridge, and the preference still sets the starting fraction.
+
+Rules out: a fixed beginner base of 12 km; a low-volume week that collapses into a
+single run (quality or long); a long run over the low-volume share ceiling; a
+delivered run under a short week's real-run floor; and capping every reported
+volume at the goal suggestion (the 23 km beginner on a half marathon now starts
+near 23, while an implausible 60 km beginner 5k report is capped to the 4 km
+figure with `cappedFrom` set). See `packages/shared/src/plan/recommend.ts`,
+`packages/shared/src/plan/engine.ts`, `packages/shared/src/plan/projection.ts`,
+the rescaled rows in SYSTEM.md, and the tests in `recommend.test.ts`,
+`engine.test.ts`, `volume-ramp.test.ts` and `plan-quality.test.ts`.
+
+---
+
 ## A beginner opens at a duration-derived starting volume, at the engine's floor
 
 2026-11-28
