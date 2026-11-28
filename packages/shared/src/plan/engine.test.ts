@@ -1969,16 +1969,15 @@ describe('a mid-week start opens with a shorter first week (progression)', () =>
 		);
 	});
 
-	it('resumes the normal ramp from the second week', () => {
-		// Week one was light because it was short, not because the runner is behind:
-		// the next whole week is the ramp the plan always had.
-		expect(thursday.weeks[1]!.targetVolumeKm).toBeCloseTo(
-			monday.weeks[1]!.targetVolumeKm,
-			0,
-		);
-		expect(thursday.weeks[1]!.targetVolumeKm).toBeGreaterThan(
-			thursday.weeks[0]!.targetVolumeKm,
-		);
+	it('steps up from the short first week without a jump', () => {
+		// Week one was light because it was short, and the ramp now starts from that
+		// delivered week rather than from the full one, so week two is a real step up
+		// from what the runner actually saw, inside the weekly ceiling, instead of a
+		// jump straight to the plan's normal ramp.
+		const weekOne = thursday.weeks[0]!.targetVolumeKm;
+		const weekTwo = thursday.weeks[1]!.targetVolumeKm;
+		expect(weekTwo).toBeGreaterThan(weekOne);
+		expect(weekTwo).toBeLessThanOrEqual(weekOne * 1.1 + 0.5);
 	});
 
 	it('keeps the short first week to real runs, never a token jog', () => {

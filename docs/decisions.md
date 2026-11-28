@@ -10,6 +10,44 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## The volume and long-run ramps start from the ease-in week, so a short first week steps up instead of jumping
+
+2026-11-28
+
+Decided: the volume bridge and the long-run arc both start from week one as the
+runner sees it, the delivered ease-in week, rather than from the un-prorated
+ease-in volume.
+
+- A plan that starts after Monday opens with a short first week: its target is
+  pro-rated to the days left in the calendar week the runner started in. That
+  delivered week is now the first point of both ramps. Every later week grows from
+  the week before it inside the ceiling the engine already enforces, about ten
+  percent week over week, with a stepback week measured over two weeks (the
+  two-week-safe check), so no week jumps. Week one to week two is covered by the
+  same rule.
+- The long-run arc starts from that same delivered week's own share of the week,
+  so the first long run lands at a low share of the peak and grows from there,
+  instead of opening near the peak in week two. The long run stays a share of the
+  ramped week, and the peak stays goal-derived.
+
+Why: a real 5k plan for a beginner reporting 19.3 km a week who started on a
+Friday delivered 5.8 km in week one, then about 14 km with a 6.3 km long run in
+week two. That is a 141 percent jump and a long run at 63 percent of the peak in
+its first appearance. The old ramp opened week two on the un-prorated ease-in
+volume (about 13.5 km), so the short first week was a dip the next week resumed
+rather than a real step. The ease-in week is now the first point of the bridge, so
+the runner sees 5.8 km then 6.4 km, and the first long run is 3.6 km, a low share
+of the peak. The peak stays goal-derived, the runway still sizes the bridge, the
+preference still sets the starting fraction, and the goal cap stays a guard.
+
+Rules out: a ramp that resumes the un-prorated ease-in volume in week two, and a
+first long run that opens near the plan peak.
+
+Cites: packages/shared/src/plan/engine.ts (volumeCurve, planTargets); the ramp
+tests in packages/shared/src/plan/volume-ramp.test.ts and engine.test.ts.
+
+---
+
 ## A low-volume week is shaped for its volume, the beginner base follows the running-only figure, and the volume cap is a guard
 
 2026-11-28

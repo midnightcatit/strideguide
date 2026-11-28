@@ -385,7 +385,6 @@ function volumeCurve(
 			// builds from there, so the plan never opens at a peak. A bolder build
 			// opens closer to the current volume.
 			vol = base * startFactor;
-			trend = vol;
 		} else if (phase === 'taper') {
 			vol = peak * taperFraction(rule.volumeStep, idx);
 		} else if (growthStep !== undefined) {
@@ -426,11 +425,17 @@ function volumeCurve(
 			vol = Math.max(vol, Math.min(need, Math.max(ceiling, vol)));
 		}
 		const normal = clamp(round1(vol), floorKm, 160);
-		// The first week of a mid-week start is delivered short, but `prev` chains
-		// on the normal curve, so the ramp resumes at its intended level next week.
-		out.push(isPartialFirstWeek ? clamp(round1(vol * weekOneFactor), floorKm, 160) : normal);
-		if (phase !== 'taper') peak = Math.max(peak, normal);
-		prev = normal;
+		// The first week of a mid-week start is delivered short, and the ramp
+		// continues from that delivered week rather than from the un-prorated one, so
+		// the next whole week is a real step up from what the runner actually saw
+		// instead of a jump.
+		const delivered = isPartialFirstWeek
+			? clamp(round1(vol * weekOneFactor), floorKm, 160)
+			: normal;
+		out.push(delivered);
+		if (phase !== 'taper') peak = Math.max(peak, delivered);
+		prev = delivered;
+		if (w === 0) trend = delivered;
 	}
 	return out;
 }
@@ -485,12 +490,10 @@ function planTargets(
 	// The long run's share of the week falls as volume rises, so a light week is
 	// still anchored by its long run and a heavy week spreads out around it.
 	const shareOfWeek = (km: number) => round1(clamp(km * longRunShare(km), minLongRunKm(km), 38));
-	// The plan's first week may be pro-rated for a mid-week start. The long-run arc
-	// is anchored on the runner's own base, not on that deliberately short week, so
-	// a Thursday start does not drag the whole long-run arc down with it. Only the
-	// delivered first week is short; the arc it builds toward is unchanged.
+	// The plan's first week may be pro-rated for a mid-week start. That delivered
+	// week is the first point of both ramps, so a Thursday start opens gently and
+	// steps up from what the runner actually saw rather than from a full week.
 	const weekOneFactor = firstWeekFraction(weekdayIndex(input.startDate));
-	const normalWeekOne = (v: number) => (weekOneFactor > 0 ? v / weekOneFactor : v);
 
 	// The plain curve, which is also what a goal with no peak of its own keeps.
 	const seedVolumes = volumeCurve(input, phases);
@@ -507,16 +510,17 @@ function planTargets(
 
 	// The long run's arc: a geometric ramp from the plan's own first week to the
 	// goal's peak at the last week before the taper, dipping on deload weeks and
-	// never jumping over the weekly ceiling.
+	// never jumping over the weekly ceiling. It starts from that first week's own
+	// share of the week, so a short ease-in week lands the first long run at a low
+	// share of the peak and grows it from there, rather than opening near the peak.
 	const rampEnd = buildWeeks - 1;
-	const start = shareOfWeek(normalWeekOne(seedVolumes[0]!));
+	const start = shareOfWeek(seedVolumes[0]!);
 	const reachable = round1(Math.min(peak, start * Math.pow(1 + WEEKLY_STEP_CEILING, rampEnd)));
 	const ratio = Math.pow(reachable / start, 1 / rampEnd);
 	const arc = seedVolumes.map((v) => shareOfWeek(v));
 	let prev = start;
 	for (let w = 0; w < buildWeeks; w++) {
-		const dip =
-			w > 0 && normalWeekOne(seedVolumes[w]!) < normalWeekOne(seedVolumes[w - 1]!);
+		const dip = w > 0 && seedVolumes[w]! < seedVolumes[w - 1]!;
 		let want = start * Math.pow(ratio, w);
 		if (dip) want *= 0.85;
 		if (w > 0) want = Math.min(want, prev * (1 + WEEKLY_STEP_CEILING));
@@ -536,7 +540,7 @@ function planTargets(
 	const plainPeak = Math.max(...seedVolumes.slice(0, Math.max(1, buildWeeks)));
 	const arcPeak = Math.max(...arc.slice(0, Math.max(1, buildWeeks)));
 	const peakVol = round1(Math.max(plainPeak, arcPeak / LONG_RUN_SHARE_CEILING));
-	const startVol = normalWeekOne(seedVolumes[0]!);
+	const startVol = seedVolumes[0]!;
 	const growthStep = runwayStep(startVol, peakVol, rampEnd);
 
 	// Grow the weeks across the bridge, in the same pass as the taper, so the
@@ -569,9 +573,9 @@ function planTargets(
 	// The long run never jumps past the weekly ceiling from one build week to the
 	// next, even where a week's own share would allow it, so a rebound off a
 	// stepback week cannot overshoot the ~10 percent rule the rest of the ramp
-	// holds to. A short first week is compared at its full-week size, so a
-	// mid-week start does not drag the whole arc down from a prorated day count.
-	let prevLong = weekOneFactor < 1 ? round1((longKm[0] ?? 0) / weekOneFactor) : (longKm[0] ?? 0);
+	// holds to. A short first week is the arc's first point, so the first long run
+	// steps up from what the runner actually saw rather than from a full week.
+	let prevLong = longKm[0] ?? 0;
 	for (let w = 1; w < buildWeeks; w++) {
 		const cur = longKm[w]!;
 		if (cur > prevLong * (1 + WEEKLY_STEP_CEILING)) {

@@ -68,6 +68,98 @@ describe('volume ramp starts from the runner, guarded against an implausible rep
 	});
 });
 
+describe('the ramp starts from the ease-in week, with no jump', () => {
+	// The reported plan: a 5k beginner who runs 19.3 km a week and eases in on a
+	// Friday, so week one is short. The old ramp opened week two on the un-prorated
+	// ease-in volume, so the runner saw 5.8 km then 14 km, a 141 percent jump. The
+	// ramp now starts from week one's own delivered volume, so every week steps up
+	// from the one before it inside the ceiling.
+	const CEILING = 0.1;
+	// A stepback week dips, so the week that follows it is measured over two weeks
+	// against the week before the dip (the two-week-safe check), never against the
+	// dip itself.
+	const TWO_WEEK_CEILING = 0.3;
+	// Session rounding moves a delivered week a little off its own target.
+	const TOL = 0.35;
+
+	const build = (slug: string, startDate: string, weeklyKm: number): PlanDraft =>
+		generatePlan({
+			profile: profile(slug),
+			baseline: { experience: 'beginner', weeklyKm, buildPreference: 'ease-in' },
+			availableDays: [0, 2, 4, 6],
+			startDate,
+			targetDate: addWeeks(startDate, 18),
+		});
+
+	it('never lets a week rise past the ceiling, week one to week two included', () => {
+		for (const slug of ['5k', '10k', 'half-marathon', 'marathon']) {
+			for (const startDate of [start, '2026-12-04']) {
+				const draft = build(slug, startDate, 19.3);
+				// The post-race recovery weeks are easy weeks, not part of the build.
+				const vols = draft.weeks
+					.filter((w) => w.phase !== 'recovery')
+					.map((w) => w.targetVolumeKm);
+				for (let i = 1; i < vols.length; i++) {
+					const prev = vols[i - 1]!;
+					const prev2 = i >= 2 ? vols[i - 2]! : prev;
+					if (prev < prev2) {
+						// The week before dipped (a stepback), so measure over two weeks.
+						expect(
+							vols[i]!,
+							`${slug} ${startDate} week ${i + 1}: ${vols[i]} km over two weeks from ${prev2} km`,
+						).toBeLessThanOrEqual(prev2 * (1 + TWO_WEEK_CEILING) + TOL);
+					} else {
+						expect(
+							vols[i]!,
+							`${slug} ${startDate} week ${i + 1}: ${vols[i]} km over ${prev} km`,
+						).toBeLessThanOrEqual(prev * (1 + CEILING) + TOL);
+					}
+				}
+			}
+		}
+	});
+
+	it('opens week two above the ease-in week, well under the plan peak', () => {
+		const draft = build('5k', '2026-12-04', 19.3);
+		const peak = Math.max(...draft.weeks.map((w) => w.targetVolumeKm));
+		expect(draft.weeks[1]!.targetVolumeKm).toBeGreaterThan(draft.weeks[0]!.targetVolumeKm);
+		expect(draft.weeks[1]!.targetVolumeKm).toBeLessThan(peak * 0.6);
+	});
+});
+
+describe('the long run ramps from a modest first value', () => {
+	const TOL = 0.35;
+
+	it('starts the first long run low and grows it gradually', () => {
+		// The reported plan: a 5k beginner on 19.3 km a week, easing in on a Friday.
+		// The first long run used to land at 63 percent of the peak in week two.
+		const draft = generatePlan({
+			profile: profile('5k'),
+			baseline: { experience: 'beginner', weeklyKm: 19.3, buildPreference: 'ease-in' },
+			availableDays: [0, 2, 4, 6],
+			startDate: '2026-12-04',
+			targetDate: addWeeks('2026-12-04', 18),
+		});
+		const longs = draft.weeks.map(
+			(w) => w.sessions.find((s) => s.type === 'long')?.prescription.targetDistanceKm ?? 0,
+		);
+		const peak = Math.max(...longs);
+		const first = longs.find((l) => l > 0)!;
+		// The first long run is a low share of the peak, not near it.
+		expect(first).toBeLessThanOrEqual(peak * 0.5);
+		// And it grows gradually, a stepback week compared over two weeks.
+		for (let i = 1; i < longs.length; i++) {
+			if (longs[i] === 0 || longs[i - 1] === 0) continue;
+			const prev = longs[i - 1]!;
+			const prev2 = i >= 2 ? longs[i - 2]! : prev;
+			const ref = prev < prev2 ? prev2 : prev;
+			expect(longs[i]!, `long run week ${i + 1}: ${longs[i]} km over ${ref} km`).toBeLessThanOrEqual(
+				ref * 1.1 + TOL,
+			);
+		}
+	});
+});
+
 describe('the peak comes from the goal, and the runway sizes the bridge', () => {
 	it('peaks the long run at the goal the profile describes', () => {
 		for (const slug of ['5k', '10k', 'half-marathon', 'marathon']) {
