@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barRects, sparklineGeometry } from './miniChart';
+import { barRects, progressFraction, ringGeometry, sparklineGeometry } from './miniChart';
 
 describe('sparkline geometry', () => {
 	it('draws nothing with fewer than two readings', () => {
@@ -55,5 +55,52 @@ describe('mini bar geometry', () => {
 		const bars = barRects([0.1, 10], 100, 20, 1, 1, 0.1);
 		expect(bars[0].h).toBe(2);
 		expect(bars[1].h).toBe(20);
+	});
+});
+
+describe('progress fraction', () => {
+	it('is the value over the goal', () => {
+		expect(progressFraction(5000, 10000)).toBe(0.5);
+		expect(progressFraction(7500, 10000)).toBe(0.75);
+	});
+
+	it('caps at the goal so the ring never overflows', () => {
+		expect(progressFraction(12000, 10000)).toBe(1);
+	});
+
+	it('is zero with no usable goal, so nothing divides by zero', () => {
+		expect(progressFraction(5000, 0)).toBe(0);
+		expect(progressFraction(5000, -1)).toBe(0);
+		expect(progressFraction(5000, Number.NaN)).toBe(0);
+	});
+
+	it('never goes negative', () => {
+		expect(progressFraction(-100, 10000)).toBe(0);
+	});
+});
+
+describe('ring geometry', () => {
+	it('centres the ring and keeps the stroke inside the box', () => {
+		const geo = ringGeometry(0.5, 120, 8);
+		expect(geo.center).toBe(60);
+		expect(geo.radius).toBeCloseTo(60 - 4, 1);
+		expect(geo.stroke).toBe(8);
+	});
+
+	it('makes the filled arc a fraction of the circumference', () => {
+		const geo = ringGeometry(0.25, 120, 8);
+		expect(geo.dash).toBeCloseTo(geo.circumference * 0.25, 1);
+		expect(geo.dash + geo.gap).toBeCloseTo(geo.circumference, 1);
+	});
+
+	it('caps the stroke on a small box so the ring never pinches', () => {
+		const geo = ringGeometry(1, 20, 40);
+		expect(geo.stroke).toBe(5);
+		expect(geo.radius).toBeGreaterThan(0);
+	});
+
+	it('closes the ring at the goal and leaves it empty without one', () => {
+		expect(ringGeometry(1, 120, 8).gap).toBe(0);
+		expect(ringGeometry(Number.NaN, 120, 8).dash).toBe(0);
 	});
 });

@@ -1,14 +1,17 @@
 <script lang="ts">
 	import type { HealthMetricsPayload } from '$lib/api';
 	import MiniSparkline from '$lib/components/MiniSparkline.svelte';
+	import InfoButton from '$lib/components/InfoButton.svelte';
 	import { metricColor } from '$lib/chartTheme';
+	import { metricInfo } from '$lib/healthInfo';
 
 	/**
 	 * A short row of headlines for the condensed health cards. Takes the grouped
 	 * payload and shows the metrics that are present, each with a tiny trend line
 	 * in the metric's family colour. The trend is the hand-drawn MiniSparkline, so
 	 * this dash widget carries no chart library. A metric the payload does not
-	 * carry is left out, never shown as zero.
+	 * carry is left out, never shown as zero. Each tile carries a small info
+	 * button beside its label, explaining what the metric means.
 	 */
 	let { payload, max = 6 }: { payload: HealthMetricsPayload | null; max?: number } = $props();
 
@@ -40,6 +43,7 @@
 					label: d.label,
 					value: latest ? d.format(latest.value) : 'No data',
 					values: series.map((p) => p.value),
+					info: metricInfo(d.key),
 				};
 			}),
 	);
@@ -49,7 +53,12 @@
 	<div class="grid grid-cols-2 gap-2 sm:grid-cols-3">
 		{#each tiles as tile (tile.key)}
 			<div class="rounded-lg border border-hairline bg-sunken px-3 py-2.5">
-				<p class="tabular text-[10px] uppercase tracking-widest text-steel">{tile.label}</p>
+				<div class="flex items-center gap-1.5">
+					<p class="tabular text-[10px] uppercase tracking-widest text-steel">{tile.label}</p>
+					{#if tile.info}
+						<InfoButton term={tile.info.term} definition={tile.info.definition} />
+					{/if}
+				</div>
 				<p class="tabular mt-0.5 text-base font-semibold">{tile.value}</p>
 				<div class="mt-1">
 					<MiniSparkline values={tile.values} color={metricColor(tile.key)} height={20} />
