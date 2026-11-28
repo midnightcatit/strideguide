@@ -10,6 +10,47 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## A beginner opens at a duration-derived starting volume, not 20 km
+
+2026-11-28
+
+Decided: `suggestedWeeklyKm` gets a new beginner base, 12 km, and reordered goal
+factors (marathon 1.25, half-marathon 1.1, 10k 0.9, 5k 0.8, whole-fitness 0.9).
+A beginner 5k suggestion moves from 15 to 10 km, so with the engine's ease-in
+start (70 percent in week one) the first easy runs open at 3.5 km (about 20 to 25
+minutes) instead of 4.5 km. The intermediate and advanced bases (35 and 55) stay.
+The age volume factor is untouched, because the evidence in this pass is about
+novices, not masters. The engine's cap (`baseWeeklyKm` uses the suggestion as the
+ceiling on a reported volume) and the onboarding fallback (`recommendWeeklyKm`)
+are unchanged, so the signature and every caller keep working.
+
+Why: research/wave-10/novice-starting-volume.md. National guidance is
+duration-first and fixes no starting distance: adults build toward 150 minutes a
+week of moderate activity and are told to start below it and progress gradually
+(WHO 2020; ACSM 2011; AHA restating the US guidelines; NHS). A real novice
+programme opens at three sessions of about 20 to 30 minutes a week, 60 to 90
+minutes of activity (NHS Couch to 5K), which at a beginner easy pace is about 9 to
+14 km; 12 km sits in that band and below the 150 minute target. The old 20 km base
+pushed a 5k beginner's first easy run to 4.5 km, above the 20 to 30 minute
+starting session. The progression evidence does not raise the start: the
+GRONORUN randomized trial found no injury benefit from a graded 10 percent ramp
+(Buist 2008), a novice cohort found only a non-significant trend above a 30
+percent two-week rise (Nielsen 2014), and the newer signal is a single-session
+distance spike rather than the weekly rate (Frandsen 2025). The long run's share
+at low volume (wave 6, sections 4 and 5) is unchanged. The goal factor keeps its
+direction (a marathon beginner above a 5k beginner) because a longer goal's plans
+assume more base (wave 6, section 6, Higdon), but a novice's start is set by the
+duration guidance, so the factor is a mild nudge and its magnitude is a chosen
+encoding.
+
+Rules out: a fixed beginner base of 20 km, a beginner 5k opening its easy runs
+near 4.5 km, a goal factor that drives a novice's start rather than nudging it,
+and any change to the age factor or the engine's cap. See
+research/wave-10/novice-starting-volume.md, `packages/shared/src/plan/recommend.ts`,
+and the tests in `recommend.test.ts`, `engine.test.ts` and `volume-ramp.test.ts`.
+
+---
+
 ## A mobility hold reads once at its dose, and the title stays the stated focus
 
 2026-11-28

@@ -41,25 +41,41 @@ export function ageBuildFactor(age?: number): number {
 	return 0.75;
 }
 
-/** A typical weekly distance in km for a level and goal, the shared basis for
+/**
+ * A typical weekly distance in km for a level and goal, the shared basis for
  * both the onboarding suggestion and the engine's own fallback, so the plan a
- * runner gets matches the number onboarding suggested. Age trims the suggestion
- * for masters runners, who on average sustain less weekly volume. */
+ * runner gets matches the number onboarding suggested.
+ *
+ * The beginner base is a starting week, not a target. National guidance is
+ * duration-first and gives no starting distance: adults build toward 150 minutes
+ * a week of moderate activity and are told to start below it and progress
+ * gradually (WHO 2020; ACSM 2011; US Physical Activity Guidelines, 2nd ed.),
+ * and a novice run/walk programme starts at three short sessions a week before
+ * reaching 30 minutes of continuous running (NHS Couch to 5K). Three sessions of
+ * 20 to 30 minutes is 60 to 90 minutes a week, which at a beginner easy pace
+ * (about 6:30 per km) is roughly 9 to 14 km, so the beginner base sits at 12 km,
+ * near the middle of that band. See research/wave-10/novice-starting-volume.md.
+ *
+ * The goal factors are a mild adjustment, not a driver: the long run the goal
+ * must build to is why a marathon beginner starts above a 5k beginner, but the
+ * novice's first week is set by the duration guidance in both cases. Age trims
+ * the suggestion for masters runners, who on average sustain less weekly volume.
+ */
 export function suggestedWeeklyKm(
 	experience: string | undefined,
 	profileSlug: string,
 	age?: number,
 ): number {
 	const level = experience ?? 'beginner';
-	const base: Record<string, number> = { beginner: 20, intermediate: 35, advanced: 55 };
+	const base: Record<string, number> = { beginner: 12, intermediate: 35, advanced: 55 };
 	const factor: Record<string, number> = {
-		marathon: 1.3,
-		'half-marathon': 1.15,
+		marathon: 1.25,
+		'half-marathon': 1.1,
 		'10k': 0.9,
-		'5k': 0.75,
-		'whole-fitness': 0.85,
+		'5k': 0.8,
+		'whole-fitness': 0.9,
 	};
-	return Math.round((base[level] ?? 20) * (factor[profileSlug] ?? 0.9) * ageVolumeFactor(age));
+	return Math.round((base[level] ?? 12) * (factor[profileSlug] ?? 0.9) * ageVolumeFactor(age));
 }
 
 /** A suggested weekly distance, from the experience level and the goal. The value
