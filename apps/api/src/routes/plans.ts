@@ -18,6 +18,7 @@ import {
 	fitnessState,
 	loadReadout,
 	machinesForPreset,
+	planProjection,
 	planSeed,
 	readLoad,
 	rebuildFromWeekOne,
@@ -32,7 +33,7 @@ import {
 import { compareDaySessions } from '../lib/session-order';
 import { reconcileSessions } from '../lib/plan-reconcile';
 import { buildPlanChange, MAX_AI_WEEKS } from '../lib/plan-change';
-import type { AdaptLog, AdaptWeek, PlanChangeContext } from '@strideguide/shared/plan';
+import type { AdaptLog, AdaptWeek, PlanChangeContext, PlanProjection } from '@strideguide/shared/plan';
 import type { LoadEntry, LoadRead, LoadWeek } from '@strideguide/shared/plan';
 import type { RecoverySignal } from '@strideguide/shared/plan';
 import type {
@@ -340,13 +341,20 @@ export function planParams(draft: PlanDraft, review: { text: string }, loadRead?
 /**
  * The preview response body: the plan exactly as GET /current returns it, plus
  * the rebuild's warnings when it left any, so the client can say what the
- * rebuild did with the edited week one. No key when there is nothing to say.
+ * rebuild did with the edited week one, and the plan's projection when one is
+ * given, so the client can show the peak the plan is heading for. No key when
+ * there is nothing to say.
  */
 export function previewResponse<T extends object>(
 	current: T,
 	rebuildWarnings: string[],
-): T & { warnings?: string[] } {
-	return rebuildWarnings.length ? { ...current, warnings: rebuildWarnings } : current;
+	projection?: PlanProjection,
+): T & { warnings?: string[]; projection?: PlanProjection } {
+	return {
+		...current,
+		...(rebuildWarnings.length ? { warnings: rebuildWarnings } : {}),
+		...(projection ? { projection } : {}),
+	};
 }
 
 /**
@@ -1739,7 +1747,16 @@ plans.post(
 		// Narrate the rebuilt weeks after responding, so the user never waits.
 		c.executionCtx.waitUntil(narrateAndStore(c.env, db, weekRows));
 
-		return c.json(previewResponse(await currentPlanJson(db, user.id), rebuildWarnings));
+		// The projection rides back with the preview: the peak the plan is heading
+		// for, read off the engine's own draft, and the reported volume a goal-based
+		// cap overrode, so the screen can show the peak and explain a lower start.
+		return c.json(
+			previewResponse(
+				await currentPlanJson(db, user.id),
+				rebuildWarnings,
+				planProjection(baseDraft, planInput),
+			),
+		);
 	},
 );
 

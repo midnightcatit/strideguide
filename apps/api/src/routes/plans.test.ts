@@ -46,7 +46,15 @@ it('stores the engine warnings on the plan params where the engine leaves any', 
 });
 
 it('leaves the warnings key off the plan params when the engine has none', () => {
-	const draft = generatePlan(planInput);
+	// A general-fitness goal with no race: no length warning and no long-run gap,
+	// so the engine leaves the warnings key off.
+	const wholeFitness = GOAL_PROFILES.find((g) => g.slug === 'whole-fitness')!;
+	const draft = generatePlan({
+		profile: wholeFitness,
+		baseline: { experience: 'intermediate' },
+		availableDays: [0, 2, 4],
+		startDate: '2026-12-01',
+	});
 	expect(draft.meta.warnings ?? []).toEqual([]);
 	const params = planParams(draft, { text: 'A review.' });
 	expect(params).not.toHaveProperty('warnings');
@@ -91,6 +99,15 @@ it('returns the preview response unchanged when the rebuild has nothing to say',
 	const current = { goal: null, plan: null, weeks: [], logs: [] };
 	// No stray key: the response keeps the exact GET /current shape.
 	expect(previewResponse(current, warnings)).toEqual(current);
+});
+
+it('carries the plan projection onto the preview response when one is given', () => {
+	const current = { goal: null, plan: null, weeks: [], logs: [] };
+	const projection = { peakWeeklyKm: 30.4, peakLongKm: 11, peakWeek: 9, cappedFrom: 23 };
+	const response = previewResponse(current, [], projection);
+	expect(response.projection).toEqual(projection);
+	// Without a projection, the key stays off so the response keeps its shape.
+	expect(previewResponse(current, [])).not.toHaveProperty('projection');
 });
 
 it('splits a long custom strength circuit into blocks under the step cap', () => {

@@ -29,6 +29,7 @@ export * from './library-extra';
 export * from './library-recipes';
 export * from './workout-filters';
 export * from './recommend';
+export * from './projection';
 export * from './rest';
 export * from './preview-categories';
 export * from './exercise-images';
