@@ -74,11 +74,12 @@ start below it and build:
   activity guidelines for adults aged 19 to 64", retrieved 2026-11-28).
 
 None of these fixes an initial session length or a distance. They set a weekly
-target and the instruction to start lower and progress gradually. The smallest
-common starting unit they imply is one short session, about 20 to 30 minutes:
-30 minutes is the ACSM daily dose, and the two lowest examples below (Couch to
-5K week one, and the "get active" advice) both start a novice at a session of
-about 20 to 30 minutes rather than at the full weekly target.
+target of activity and the instruction to start lower and progress gradually.
+The smallest starting unit they imply is one short session of activity, about 20
+to 30 minutes: 30 minutes is the ACSM daily dose, and a novice "just starting to
+get active" is told to build up. That is time on feet, and for a novice it is
+mostly walking at first, which matters for the derivation below: this engine's
+volume is running distance, so walking is not counted.
 
 ## What a Couch-to-5K-style programme actually prescribes
 
@@ -99,29 +100,51 @@ The best-known novice on-ramp is duration-first and walk-heavy:
   gentle, and even then a fifth of its runners are injured.
 
 So a real novice programme opens at three sessions of about 30 minutes a week
-and takes nine weeks to reach 30 minutes of continuous running. Its weekly
-distance in the first weeks is small: at a beginner easy pace of about 6.5 to
-7.5 minutes per kilometre, a 20 to 30 minute session is about 2.7 to 4.5 km, and
-three of them is roughly 8 to 13 km a week.
+and takes nine weeks to reach 30 minutes of continuous running. The running
+inside those sessions is small. Week one is eight running minutes a session, 24
+a week, and at a beginner easy pace of about 6.5 minutes per kilometre that is
+only about 3.7 km of running a week. The rest of the session time is walking,
+which this engine does not model, so it is not part of the running volume.
 
 ## Does any evidence fix a starting distance?
 
-No. No randomized trial and no national guideline names a starting weekly
-running distance for a novice. The evidence and the guidance are duration-based,
-and the corpus says so for the long run as well (wave 1, 2a). The starting
-distance therefore has to be derived, not cited. The derivation this note backs
-is:
+One randomized trial does set a starting running distance. Bertelsen and
+colleagues randomized 56 obese novice runners (BMI 30 to 35) to a 4-week program
+starting at 3 km a week (three sessions of 1 km) or 6 km a week (three sessions
+of 2 km), both increasing 10 percent a week. The per-protocol analysis found the
+3 km start had a lower cumulative injury risk (risk difference -31.2 percent, 95
+percent CI -57.0 to -5.2, p = 0.02) and fewer overuse symptoms (-47.8 percent,
+p = 0.01); the intention-to-treat difference was not significant (-16.3 percent,
+95 percent CI -43.8 to 11.3, p = 0.25) (Bertelsen et al., 2018,
+doi:10.26603/ijspt20180943, retrieved 2026-11-28). It is small (56 runners), 15
+of the 56 never uploaded any training, and its population is a specific BMI band,
+so it does not settle one best starting distance for all novices. What it does
+establish is that a starting distance of a few km a week is defensible, and that
+3 km a week was safer than 6 in this group.
 
-1. A novice's weekly activity should build toward 150 minutes and start below it
-   (WHO 2020; ACSM 2011; AHA, retrieved 2026-11-28).
-2. A real novice programme opens at three sessions of about 20 to 30 minutes a
-   week, that is 60 to 90 minutes of activity (NHS Couch to 5K).
-3. At a beginner easy pace of about 6.5 minutes per kilometre, 60 to 90 minutes
-   is roughly 9 to 14 km a week.
+Beyond that trial, no national guideline names a starting running distance, and
+the guidance is duration-based (wave 1, 2a, on the long run). So the running
+figure has to be derived. The derivation this note backs:
 
-So a defensible beginner base is at the low end of that band. This note takes
-12 km, which is about 78 minutes of easy running a week, close to the midpoint of
-the 60 to 90 minute starting range and clearly below the 150 minute target.
+1. The base counts running only, because the engine prescribes running and its
+   volume field is running distance. The national 150-minute target is time on
+   feet and includes walking, so it is not converted at a running pace.
+2. The running-only novice figures are small. Couch to 5K week one is eight
+   running minutes a session, 24 a week, about 3.7 km at an easy pace. The one
+   randomized trial started novices at 3 or 6 km a week and favoured the lower
+   one (Bertelsen 2018).
+3. So the evidence supports a novice start of a few km a week, far below the old
+   20 km base.
+
+The engine cannot yet deliver a start that low, and this limit sets the number.
+Its hard invariants (the two-week progression ceiling, the long-run share ceiling
+and the no-token-run rule) reject a beginner 5k suggestion below about 10 km a
+week: below that the plan's light weeks collapse and the backtest's invariants
+fail. The beginner 5k therefore sits at that 10 km floor, which with the 5k
+factor of 0.8 is a 12 km beginner base, and the plan eases in to 70 percent of it
+(about two 3.5 km easy runs in week one). 12 km is higher than the running-only
+evidence supports; it is the engine's floor, not the evidence's figure, and a
+lower start needs an engine fix first.
 
 ## The progression and injury evidence for novices
 
@@ -188,11 +211,12 @@ is what the evidence supports; the exact ratio is a chosen encoding.
 
 Three levers in `suggestedWeeklyKm`, with the source or derivation behind each:
 
-- **Beginner base: 12 km, down from 20.** Derived from the duration guidance
-  (WHO 2020; ACSM 2011; AHA) and the Couch-to-5K session length: three sessions
-  of 20 to 30 minutes is 60 to 90 minutes, about 9 to 14 km at a beginner easy
-  pace. 12 km is in the middle of that band and below the 150 minute target. Age
-  trims it further for masters runners (`ageVolumeFactor`, unchanged).
+- **Beginner base: 12 km, down from 20.** The running-only evidence supports a
+  much lower start, a few km a week (Couch to 5K week one's 24 running minutes,
+  and the Bertelsen trial's 3 and 6 km arms), but the engine's hard invariants
+  set a floor at a beginner 5k suggestion of about 10 km a week, which is a 12 km
+  base with the 5k factor. 12 km is the engine's floor, not the evidence's
+  figure. Age trims it further for masters runners (`ageVolumeFactor`, unchanged).
 - **Goal factors: marathon 1.25, half-marathon 1.1, 10k 0.9, 5k 0.8,
   whole-fitness 0.9.** The direction (a longer goal starts higher) follows the
   base each goal's plans assume (wave 6, section 6, Higdon). The magnitudes are a
@@ -211,18 +235,21 @@ of two easy runs of 3.5 km each (about 20 to 25 minutes), instead of the old
 
 ## What is a chosen encoding, not a trial result
 
-- The 12 km beginner base is derived from duration guidance and a pace, not from
-  a trial that tested a starting distance. No such trial exists.
+- The 12 km beginner base is not the evidence's figure. The running-only evidence
+  points lower (a few km a week), and 12 km is the engine's floor. Bertelsen 2018
+  does test a starting distance (3 vs 6 km a week), but in one small sample in a
+  specific BMI band, so it does not settle a single best start.
 - The goal-factor magnitudes are a chosen encoding of the ordering the corpus
   supports; no study compares beginner starts by race distance.
-- The easy pace used to turn minutes into kilometres (about 6.5 minutes per
-  kilometre) is the engine's own default easy pace for a runner with no VDOT
+- The easy pace used to turn running minutes into kilometres (about 6.5 minutes
+  per kilometre) is the engine's own default easy pace for a runner with no VDOT
   baseline, not a measured novice pace.
 
 ## Unverified, or left out
 
 - The specific claim that national guidance fixes a starting distance for a
-  novice: not found in any of the sources below, and left out as a claim.
+  novice: not found, and left out. One trial does fix a starting distance
+  (Bertelsen 2018, below); guidance does not.
 - That Couch to 5K improves VO2max or measured fitness: no randomized trial was
   located; the available data are observational and self-reported, so it is not
   claimed here.
@@ -273,6 +300,10 @@ Retrieved 2026-11-28 unless noted; each was read before citing.
    Identifying high-risk running sessions in a 5200-person cohort study. Br J
    Sports Med. 2025;59(17):1203-1210. doi:10.1136/bjsports-2024-109380 (Europe
    PMC PMID 40623829).
-10. Corpus: research/wave-1/1a-periodization.json, research/wave-1/2a-aerobic-long-runs.json,
+10. Bertelsen ML, Hansen M, Rasmussen S, Nielsen RO. The start-to-run distance
+    and running-related injury among obese novice runners: a randomized trial.
+    Int J Sports Phys Ther. 2018;13(6):943-955. doi:10.26603/ijspt20180943
+    (Europe PMC PMID 30534460).
+11. Corpus: research/wave-1/1a-periodization.json, research/wave-1/2a-aerobic-long-runs.json,
     research/wave-2/7b-beginner-progression.json, research/wave-6/plan-structure.md
     (sections 4 to 6).

@@ -46,15 +46,23 @@ export function ageBuildFactor(age?: number): number {
  * both the onboarding suggestion and the engine's own fallback, so the plan a
  * runner gets matches the number onboarding suggested.
  *
- * The beginner base is a starting week, not a target. National guidance is
- * duration-first and gives no starting distance: adults build toward 150 minutes
- * a week of moderate activity and are told to start below it and progress
- * gradually (WHO 2020; ACSM 2011; US Physical Activity Guidelines, 2nd ed.),
- * and a novice run/walk programme starts at three short sessions a week before
- * reaching 30 minutes of continuous running (NHS Couch to 5K). Three sessions of
- * 20 to 30 minutes is 60 to 90 minutes a week, which at a beginner easy pace
- * (about 6:30 per km) is roughly 9 to 14 km, so the beginner base sits at 12 km,
- * near the middle of that band. See research/wave-10/novice-starting-volume.md.
+ * The beginner base is a starting week of running, not a target. The number is
+ * running distance, not time on feet: national guidance sets a weekly target of
+ * 150 minutes of moderate activity, walking included, and says to start below it
+ * (WHO 2020; ACSM 2011; US Physical Activity Guidelines, 2nd ed.), but that
+ * activity figure cannot be turned straight into running km. The running-only
+ * figures are smaller. Couch to 5K week one is eight running minutes a session,
+ * 24 a week, about 3.7 km, and the one randomized start-to-run trial began obese
+ * novices at 3 km a week and saw fewer injuries than at 6 km (Bertelsen 2018).
+ * The evidence therefore points to a novice start of a few km a week, well below
+ * the old 20 km base.
+ *
+ * The engine cannot honour a start that low yet: its hard invariants (the
+ * two-week progression ceiling, the long-run share ceiling and the no-token-run
+ * rule) reject a beginner 5k suggestion below about 10 km a week, where the light
+ * weeks collapse and the invariants fail. A beginner 5k therefore sits at that
+ * 10 km floor, which with the 5k factor is a 12 km base, and the plan eases in to
+ * 70 percent of it. See research/wave-10/novice-starting-volume.md.
  *
  * The goal factors are a mild adjustment, not a driver: the long run the goal
  * must build to is why a marathon beginner starts above a 5k beginner, but the
@@ -75,7 +83,7 @@ export function suggestedWeeklyKm(
 		'5k': 0.8,
 		'whole-fitness': 0.9,
 	};
-	return Math.round((base[level] ?? 12) * (factor[profileSlug] ?? 0.9) * ageVolumeFactor(age));
+	return Math.round((base[level] ?? 5) * (factor[profileSlug] ?? 0.9) * ageVolumeFactor(age));
 }
 
 /** A suggested weekly distance, from the experience level and the goal. The value
