@@ -426,8 +426,9 @@ function volumeCurve(
 			vol = Math.max(vol, Math.min(need, Math.max(ceiling, vol)));
 		}
 		const normal = clamp(round1(vol), floorKm, 160);
-		// The first week of a mid-week start is delivered short, but `prev` chains
-		// on the normal curve, so the ramp resumes at its intended level next week.
+		// The first week of a mid-week start is delivered short, but `prev` and the
+		// bridge trend chain on the normal curve, so the ramp resumes at its intended
+		// level next week and a short first week does not drag the whole plan down.
 		out.push(isPartialFirstWeek ? clamp(round1(vol * weekOneFactor), floorKm, 160) : normal);
 		if (phase !== 'taper') peak = Math.max(peak, normal);
 		prev = normal;
@@ -485,10 +486,15 @@ function planTargets(
 	// The long run's share of the week falls as volume rises, so a light week is
 	// still anchored by its long run and a heavy week spreads out around it.
 	const shareOfWeek = (km: number) => round1(clamp(km * longRunShare(km), minLongRunKm(km), 38));
-	// The plan's first week may be pro-rated for a mid-week start. The long-run arc
-	// is anchored on the runner's own base, not on that deliberately short week, so
-	// a Thursday start does not drag the whole long-run arc down with it. Only the
-	// delivered first week is short; the arc it builds toward is unchanged.
+	// The plan's first week may be pro-rated for a mid-week start. Both the volume
+	// ramp and the long-run arc are anchored on the runner's own weekly volume as
+	// the ease-in sets it, not on that deliberately short delivery week, so a
+	// mid-week start does not under-start the whole plan and the two ramps cannot
+	// disagree. The pro-rated first week is a delivery detail: fewer or shorter
+	// sessions, a genuinely short first week. Anchoring only the volume ramp on the
+	// intended week would leave the long run far under the week's own share for its
+	// first weeks, so those weeks would under-deliver and then jump when the
+	// low-volume floor lifted the long run to fill the week.
 	const weekOneFactor = firstWeekFraction(weekdayIndex(input.startDate));
 	const normalWeekOne = (v: number) => (weekOneFactor > 0 ? v / weekOneFactor : v);
 
@@ -507,7 +513,9 @@ function planTargets(
 
 	// The long run's arc: a geometric ramp from the plan's own first week to the
 	// goal's peak at the last week before the taper, dipping on deload weeks and
-	// never jumping over the weekly ceiling.
+	// never jumping over the weekly ceiling. It starts from the runner's own first
+	// week, the same anchor the volume bridge uses, so the long run keeps a steady
+	// share of the week it is delivered in rather than trailing far under it.
 	const rampEnd = buildWeeks - 1;
 	const start = shareOfWeek(normalWeekOne(seedVolumes[0]!));
 	const reachable = round1(Math.min(peak, start * Math.pow(1 + WEEKLY_STEP_CEILING, rampEnd)));
@@ -515,8 +523,7 @@ function planTargets(
 	const arc = seedVolumes.map((v) => shareOfWeek(v));
 	let prev = start;
 	for (let w = 0; w < buildWeeks; w++) {
-		const dip =
-			w > 0 && normalWeekOne(seedVolumes[w]!) < normalWeekOne(seedVolumes[w - 1]!);
+		const dip = w > 0 && seedVolumes[w]! < seedVolumes[w - 1]!;
 		let want = start * Math.pow(ratio, w);
 		if (dip) want *= 0.85;
 		if (w > 0) want = Math.min(want, prev * (1 + WEEKLY_STEP_CEILING));
@@ -536,6 +543,10 @@ function planTargets(
 	const plainPeak = Math.max(...seedVolumes.slice(0, Math.max(1, buildWeeks)));
 	const arcPeak = Math.max(...arc.slice(0, Math.max(1, buildWeeks)));
 	const peakVol = round1(Math.max(plainPeak, arcPeak / LONG_RUN_SHARE_CEILING));
+	// The bridge starts from the runner's own weekly volume as the ease-in sets it,
+	// not from the pro-rated delivery week, so a mid-week start does not under-start
+	// the whole plan. Week one still delivers its short share; week two is the first
+	// full week at that intended level.
 	const startVol = normalWeekOne(seedVolumes[0]!);
 	const growthStep = runwayStep(startVol, peakVol, rampEnd);
 
@@ -569,8 +580,9 @@ function planTargets(
 	// The long run never jumps past the weekly ceiling from one build week to the
 	// next, even where a week's own share would allow it, so a rebound off a
 	// stepback week cannot overshoot the ~10 percent rule the rest of the ramp
-	// holds to. A short first week is compared at its full-week size, so a
-	// mid-week start does not drag the whole arc down from a prorated day count.
+	// holds to. A short first week is compared at its full-week size, the anchor
+	// the arc uses, so a mid-week start does not drag the whole arc down from a
+	// prorated day count and clamp the weeks after it.
 	let prevLong = weekOneFactor < 1 ? round1((longKm[0] ?? 0) / weekOneFactor) : (longKm[0] ?? 0);
 	for (let w = 1; w < buildWeeks; w++) {
 		const cur = longKm[w]!;

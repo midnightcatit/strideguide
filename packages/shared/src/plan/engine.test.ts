@@ -1971,7 +1971,9 @@ describe('a mid-week start opens with a shorter first week (progression)', () =>
 
 	it('resumes the normal ramp from the second week', () => {
 		// Week one was light because it was short, not because the runner is behind:
-		// the next whole week is the ramp the plan always had.
+		// the next whole week is the ramp the plan always had. Both the volume bridge
+		// and the long-run arc are anchored on the runner's own volume, so a mid-week
+		// start does not drag the plan down.
 		expect(thursday.weeks[1]!.targetVolumeKm).toBeCloseTo(
 			monday.weeks[1]!.targetVolumeKm,
 			0,
