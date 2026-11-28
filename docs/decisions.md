@@ -10,6 +10,43 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## The volume bridge and the long-run arc share one anchor, the runner's own ease-in week
+
+2026-11-28
+
+Decided: the long-run arc is anchored on the runner's own weekly volume as the
+ease-in sets it, the same anchor the volume bridge uses, not on the pro-rated
+delivery week. This replaces "The volume and long-run ramps start from the ease-in
+week, so a short first week steps up instead of jumping" (2026-11-28), which
+anchored the long-run arc on the delivered week while the volume bridge was later
+returned to the runner's own volume.
+
+- Week one is still a pro-rated delivery week: fewer or shorter sessions, a
+  genuinely short first week, and exempt from the week-over-week ceiling.
+- Both ramps now start from the runner's own first week as the ease-in sets it, so
+  they cannot disagree. Every later week grows from the week before it inside the
+  about ten percent ceiling, with a stepback week measured over two weeks.
+- The long-run arc keeps its falling share of the week (research/wave-6, section
+  5): the long run is a larger share of a small week and a smaller share of a big
+  one, capped by the goal's own peak, with the runway still sizing the bridge.
+
+Why: anchoring only the volume bridge on the runner's own volume left the long-run
+arc trailing far under the week's own share for its first weeks. A half-marathon
+beginner reporting 19.3 km a week who started on a Friday got weeks of 5.8, 8.5, 9,
+13.4 km. Weeks two and three could not fill their own target, because the long run
+was held near 3 km and the easy run is capped under the long run, so the week came
+up short. Week four then fell below the low-volume threshold, where the floor that
+lets a short week hold its long run lifted the long run to fill the week, and the
+week jumped 49 percent over week three. With one anchor the same plan runs 5.8,
+14.4, 15.4, 14.7 km and the long run steps 6.5, 7, 6.6 km, holding the ceiling.
+
+Rules out: a long-run arc anchored on the pro-rated delivery week while the volume
+bridge starts from the runner's own volume, and any week-to-week jump the
+low-volume long-run floor would otherwise produce at the threshold.
+
+Cites: packages/shared/src/plan/engine.ts (planTargets, volumeCurve); the ramp
+tests in packages/shared/src/plan/volume-ramp.test.ts and engine.test.ts.
+
 ## The volume and long-run ramps start from the ease-in week, so a short first week steps up instead of jumping
 
 2026-11-28

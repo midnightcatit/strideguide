@@ -1969,15 +1969,18 @@ describe('a mid-week start opens with a shorter first week (progression)', () =>
 		);
 	});
 
-	it('opens the first full week at the ease-in level, above the short week', () => {
-		// Week one is a pro-rated delivery week, deliberately short, so the rise into
-		// week two is the short week filling out rather than a training jump. The
-		// progression ceiling applies between full weeks (see volume-ramp.test.ts).
-		const weekOne = thursday.weeks[0]!.targetVolumeKm;
-		const weekTwo = thursday.weeks[1]!.targetVolumeKm;
-		expect(weekTwo).toBeGreaterThan(weekOne);
-		const weekThree = thursday.weeks[2]!.targetVolumeKm;
-		expect(weekThree).toBeLessThanOrEqual(weekTwo * 1.1 + 0.5);
+	it('resumes the normal ramp from the second week', () => {
+		// Week one was light because it was short, not because the runner is behind:
+		// the next whole week is the ramp the plan always had. Both the volume bridge
+		// and the long-run arc are anchored on the runner's own volume, so a mid-week
+		// start does not drag the plan down.
+		expect(thursday.weeks[1]!.targetVolumeKm).toBeCloseTo(
+			monday.weeks[1]!.targetVolumeKm,
+			0,
+		);
+		expect(thursday.weeks[1]!.targetVolumeKm).toBeGreaterThan(
+			thursday.weeks[0]!.targetVolumeKm,
+		);
 	});
 
 	it('keeps the short first week to real runs, never a token jog', () => {
