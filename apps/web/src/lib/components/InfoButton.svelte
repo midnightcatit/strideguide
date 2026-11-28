@@ -75,20 +75,26 @@
 		aria-labelledby={titleId}
 		tabindex="-1"
 		use:anchor={{ anchor: btn, width: 288 }}
-		class="info-card fixed z-[60] block max-h-[60vh] w-72 overflow-y-auto rounded-lg border border-hairline bg-paper p-3 text-left text-xs font-normal normal-case leading-relaxed tracking-normal text-ink shadow-lg outline-none"
+		class="info-card popover-card fixed z-[60] w-72 text-left outline-none"
 	>
-		<div class="flex items-start justify-between gap-2">
-			<strong id={titleId} class="font-semibold">{term}.</strong>
-			<button
-				type="button"
-				aria-label="Close"
-				onclick={closeAndReturn}
-				class="-mr-1 -mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-steel hover:bg-sunken hover:text-ink"
-			>
-				✕
-			</button>
+		<span class="popover-pointer" data-popover-pointer aria-hidden="true"></span>
+		<div
+			data-popover-panel
+			class="popover-panel max-h-[60vh] overflow-y-auto rounded-lg border border-hairline bg-paper p-3 text-xs font-normal normal-case leading-relaxed tracking-normal text-ink shadow-lg"
+		>
+			<div class="flex items-start justify-between gap-2">
+				<strong id={titleId} class="font-semibold">{term}.</strong>
+				<button
+					type="button"
+					aria-label="Close"
+					onclick={closeAndReturn}
+					class="-mr-1 -mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-steel hover:bg-sunken hover:text-ink"
+				>
+					✕
+				</button>
+			</div>
+			<p class="mt-0.5">{definition}</p>
 		</div>
-		<p class="mt-0.5">{definition}</p>
 	</div>
 {/if}
 

@@ -1275,21 +1275,26 @@
 			{#if previewInfo && previewInfoSession}
 				{@const category = previewCategory(previewInfoSession)}
 				<div
-					id="preview-info-card"
-					role="dialog"
-					aria-labelledby="preview-info-title"
-					tabindex="-1"
 					data-preview-info-card
-					data-modal-panel
 					use:focusTrap
 					use:anchor={{ anchor: previewInfo.anchor, width: 260 }}
-					class="fixed z-[60] w-[260px] rounded-lg border border-hairline bg-paper p-3 text-left shadow-lg outline-none"
+					class="popover-card fixed z-[60] w-[260px] text-left outline-none"
 				>
-					<div class="flex items-start justify-between gap-2">
-						<strong id="preview-info-title" class="text-sm font-semibold">{PREVIEW_CATEGORY_LABEL[category]}</strong>
-						<button type="button" aria-label="Close" onclick={() => (previewInfo = null)} class="tap-target -mr-1 -mt-1 shrink-0 text-steel hover:text-danger">✕</button>
+					<span class="popover-pointer" data-popover-pointer aria-hidden="true"></span>
+					<div
+						id="preview-info-card"
+						role="dialog"
+						aria-labelledby="preview-info-title"
+						tabindex="-1"
+						data-modal-panel
+						class="popover-panel max-h-[60vh] overflow-y-auto rounded-lg border border-hairline bg-paper p-3 shadow-lg outline-none"
+					>
+						<div class="flex items-start justify-between gap-2">
+							<strong id="preview-info-title" class="text-sm font-semibold">{PREVIEW_CATEGORY_LABEL[category]}</strong>
+							<button type="button" aria-label="Close" onclick={() => (previewInfo = null)} class="tap-target -mr-1 -mt-1 shrink-0 text-steel hover:text-danger">✕</button>
+						</div>
+						<p class="mt-1 text-xs leading-relaxed text-steel">{PREVIEW_CATEGORY_BLURB[category]}</p>
 					</div>
-					<p class="mt-1 text-xs leading-relaxed text-steel">{PREVIEW_CATEGORY_BLURB[category]}</p>
 				</div>
 			{/if}
 		</section>
@@ -1302,6 +1307,7 @@
 		     as a fixed float on the right, so this reserves room for them and the
 		     two read as one bar. z is under the float (40) so they stay tappable. -->
 		<header
+			data-app-header
 			class="sticky top-0 z-30 -mx-4 border-b border-hairline bg-paper/95 px-4 backdrop-blur"
 			style="padding-top: env(safe-area-inset-top)"
 		>

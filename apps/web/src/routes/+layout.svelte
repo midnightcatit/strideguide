@@ -217,6 +217,7 @@
 		<a href="#main" class="skip-link">Skip to content</a>
 		{#if !onboarding && !fullscreen}
 		<header
+			data-app-header
 			class="sg-header sticky top-0 border-b border-hairline bg-paper"
 			style="padding-top: env(safe-area-inset-top)"
 		>
@@ -305,6 +306,7 @@
 
 		{#if !onboarding && !fullscreen}
 		<nav
+			data-app-tabbar
 			class="sg-nav fixed inset-x-0 bottom-0 border-t border-hairline bg-paper sm:hidden"
 			aria-label="Primary"
 		>
