@@ -45,12 +45,12 @@ describe('volume ramp starts from the runner, capped by the goal', () => {
 				),
 			};
 		};
-		// The 5k suggestion is 15 km, so the reported 23 is capped and week one
-		// opens at 70 percent (ease-in) of the goal, not of the report.
+		// The 5k beginner suggestion is 10 km, so the reported 23 is capped and
+		// week one opens at 70 percent (ease-in) of the goal, not of the report.
 		const five = easeKm(fiveK(23));
-		expect(five.base).toBe(15);
-		// The same report on a half-marathon plan, whose suggestion is the report
-		// itself, anchors week one higher: the goal shapes the start.
+		expect(five.base).toBe(10);
+		// The same report on a half-marathon plan, whose suggestion is higher
+		// (13 km), anchors week one higher: the goal shapes the start.
 		const halfPlan = easeKm(half(23));
 		expect(five.volume).toBeLessThan(halfPlan.volume * 0.8);
 		// The week-one easy distance drops with the lower anchor.
@@ -60,10 +60,10 @@ describe('volume ramp starts from the runner, capped by the goal', () => {
 	it('caps a reported volume above the suggestion and uses the report below it', () => {
 		// Above the suggestion: the plan starts at the suggestion, never the report.
 		const high = generatePlan(fiveK(60));
-		expect(high.meta.baseWeeklyKm).toBe(15);
+		expect(high.meta.baseWeeklyKm).toBe(10);
 		// Below the suggestion: the honest report is respected as the base.
-		const low = generatePlan(fiveK(12));
-		expect(low.meta.baseWeeklyKm).toBe(12);
+		const low = generatePlan(fiveK(8));
+		expect(low.meta.baseWeeklyKm).toBe(8);
 		// A report above the suggestion and one far above it give the same start.
 		expect(high.weeks[0]!.targetVolumeKm).toBe(generatePlan(fiveK(45)).weeks[0]!.targetVolumeKm);
 	});
@@ -136,7 +136,7 @@ describe('planProjection', () => {
 	it('leaves cappedFrom off when the report is under the suggestion', () => {
 		const input: PlanInput = {
 			profile: profile('5k'),
-			baseline: { experience: 'beginner', weeklyKm: 12 },
+			baseline: { experience: 'beginner', weeklyKm: 8 },
 			availableDays: [0, 2, 4, 6],
 			startDate: start,
 			targetDate: addWeeks(start, 12),

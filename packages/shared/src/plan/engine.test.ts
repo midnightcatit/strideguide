@@ -1738,9 +1738,11 @@ describe("plan engine uses the runner's schedule", () => {
 	it('warns plainly when the windows cannot fit the week, and keeps the session', () => {
 		const plan = generatePlan({
 			...input,
+			// Windows too short to hold any real run (the shortest is 15 minutes),
+			// so the sessions stay planned without a set time.
 			schedule: [
-				{ day: 2, start: '06:00', end: '06:30' },
-				{ day: 4, start: '18:00', end: '18:30' },
+				{ day: 2, start: '06:00', end: '06:20' },
+				{ day: 4, start: '18:00', end: '18:20' },
 			],
 		});
 		const warnings = plan.meta.warnings ?? [];
@@ -2044,7 +2046,40 @@ describe('the progression varies with the week, not one repeated length', () => 
 			.filter((s) => s.type === 'easy')
 			.map((s) => s.prescription.targetDistanceKm!);
 		// The owner's complaint was one easy length repeating week after week; a
-		// light plan that builds should take several distinct easy lengths.
-		expect(new Set(easy.map((x) => Math.round(x * 10) / 10)).size).toBeGreaterThan(3);
+		// light plan that builds should take several distinct easy lengths. The
+		// beginner base is now the shorter, duration-derived starting week, so the
+		// earliest runs sit on the shortest-real-run floor (3.5 km) for a few weeks
+		// and the plan still takes at least three distinct easy lengths as it
+		// builds. A regression to one repeated length still fails this.
+		expect(new Set(easy.map((x) => Math.round(x * 10) / 10)).size).toBeGreaterThanOrEqual(3);
+	});
+});
+
+describe('a beginner opens at a duration-derived starting volume (research/wave-10)', () => {
+	const plan = generatePlan({
+		profile: GOAL_PROFILES.find((p) => p.slug === '5k')!,
+		baseline: { experience: 'beginner', buildPreference: 'ease-in' },
+		availableDays: [0, 2, 4, 6],
+		startDate: '2026-11-30',
+	});
+
+	it('opens the beginner 5k ease-in week with easy runs of about 3.5 km', () => {
+		const easy = plan.weeks[0]!.sessions
+			.filter((s) => s.modality === 'running' && s.type === 'easy')
+			.map((s) => s.prescription.targetDistanceKm!);
+		expect(easy.length).toBeGreaterThan(0);
+		for (const km of easy) {
+			// 3 to 4 km is about 20 to 28 minutes at a beginner easy pace, inside
+			// the 20 to 30 minute starting session the national guidance describes
+			// and below the old 4.5 km open. See
+			// research/wave-10/novice-starting-volume.md.
+			expect(km).toBeGreaterThanOrEqual(3);
+			expect(km).toBeLessThanOrEqual(4);
+		}
+	});
+
+	it('keeps the whole first week a modest starting week', () => {
+		// The ease-in first week never opens near the old 10.5 km anchor.
+		expect(plan.weeks[0]!.targetVolumeKm).toBeLessThanOrEqual(8);
 	});
 });

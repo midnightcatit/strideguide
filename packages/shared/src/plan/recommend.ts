@@ -41,25 +41,49 @@ export function ageBuildFactor(age?: number): number {
 	return 0.75;
 }
 
-/** A typical weekly distance in km for a level and goal, the shared basis for
+/**
+ * A typical weekly distance in km for a level and goal, the shared basis for
  * both the onboarding suggestion and the engine's own fallback, so the plan a
- * runner gets matches the number onboarding suggested. Age trims the suggestion
- * for masters runners, who on average sustain less weekly volume. */
+ * runner gets matches the number onboarding suggested.
+ *
+ * The beginner base is a starting week of running, not a target. The number is
+ * running distance, not time on feet: national guidance sets a weekly target of
+ * 150 minutes of moderate activity, walking included, and says to start below it
+ * (WHO 2020; ACSM 2011; US Physical Activity Guidelines, 2nd ed.), but that
+ * activity figure cannot be turned straight into running km. The running-only
+ * figures are smaller. Couch to 5K week one is eight running minutes a session,
+ * 24 a week, about 3.7 km, and the one randomized start-to-run trial began obese
+ * novices at 3 km a week and saw fewer injuries than at 6 km (Bertelsen 2018).
+ * The evidence therefore points to a novice start of a few km a week, well below
+ * the old 20 km base.
+ *
+ * The engine cannot honour a start that low yet: its hard invariants (the
+ * two-week progression ceiling, the long-run share ceiling and the no-token-run
+ * rule) reject a beginner 5k suggestion below about 10 km a week, where the light
+ * weeks collapse and the invariants fail. A beginner 5k therefore sits at that
+ * 10 km floor, which with the 5k factor is a 12 km base, and the plan eases in to
+ * 70 percent of it. See research/wave-10/novice-starting-volume.md.
+ *
+ * The goal factors are a mild adjustment, not a driver: the long run the goal
+ * must build to is why a marathon beginner starts above a 5k beginner, but the
+ * novice's first week is set by the duration guidance in both cases. Age trims
+ * the suggestion for masters runners, who on average sustain less weekly volume.
+ */
 export function suggestedWeeklyKm(
 	experience: string | undefined,
 	profileSlug: string,
 	age?: number,
 ): number {
 	const level = experience ?? 'beginner';
-	const base: Record<string, number> = { beginner: 20, intermediate: 35, advanced: 55 };
+	const base: Record<string, number> = { beginner: 12, intermediate: 35, advanced: 55 };
 	const factor: Record<string, number> = {
-		marathon: 1.3,
-		'half-marathon': 1.15,
+		marathon: 1.25,
+		'half-marathon': 1.1,
 		'10k': 0.9,
-		'5k': 0.75,
-		'whole-fitness': 0.85,
+		'5k': 0.8,
+		'whole-fitness': 0.9,
 	};
-	return Math.round((base[level] ?? 20) * (factor[profileSlug] ?? 0.9) * ageVolumeFactor(age));
+	return Math.round((base[level] ?? 5) * (factor[profileSlug] ?? 0.9) * ageVolumeFactor(age));
 }
 
 /** A suggested weekly distance, from the experience level and the goal. The value
