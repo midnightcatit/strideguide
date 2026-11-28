@@ -457,8 +457,10 @@ export const api = {
 
 	/** Save the edited week one and rebuild the weeks ahead around it. The
 	 * sessions are the week exactly as it should be saved; removals are absent.
-	 * Returns the rebuilt plan, the same shape as currentPlan, plus the rebuild's
-	 * warnings when it left any, so the flow can say what the rebuild did. */
+	 * Returns the rebuilt plan, the same shape as currentPlan (its projection
+	 * field carries the plan's trajectory when the response includes it), plus
+	 * the rebuild's warnings when it left any, so the flow can say what the
+	 * rebuild did. */
 	rebuildFromPreview: (sessions: PreviewSessionInput[]) =>
 		req<CurrentPlan & { warnings?: string[] }>('/plans/preview', {
 			method: 'POST',

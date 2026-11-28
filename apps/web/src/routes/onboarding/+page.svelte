@@ -23,6 +23,7 @@
 	import { auth } from '$lib/auth.svelte';
 	import { reloadPlan } from '$lib/planStore.svelte';
 	import { DAY_INITIALS, DAY_NAMES, addDaysIso, dayIndexInWeek, formatIsoDay, localIso, type ClientSession, type CurrentPlan } from '$lib/plan';
+	import { projectionSentence } from '$lib/projection';
 
 	interface ProfileLite {
 		slug: string;
@@ -376,8 +377,8 @@
 			},
 			{
 				id: 'volume',
-				title: 'How much do you run a week?',
-				lede: `Your distance in a normal week, in ${distanceUnit()}. Week one eases in a little below it to start gently, then the plan builds from there with lighter weeks along the way. This is a starting point, not a limit.`,
+				title: `How many ${prefs.units === 'imperial' ? 'miles' : 'kilometres'} do you run now?`,
+				lede: `Your distance in a normal week right now, in ${distanceUnit()}. Week one eases in a little below it to start gently, then the plan builds from there with lighter weeks along the way. This is a starting point, not a limit.`,
 				guide: [
 					'Use a recent week, not your biggest ever.',
 					'The plan builds gradually, around 10 percent a week, with a lighter week every fourth week.',
@@ -495,6 +496,10 @@
 	const recStrength = $derived(recommendStrengthDays(slug));
 	const recMinutes = $derived(recommendSessionMinutes());
 	const recBuild = $derived(recommendBuildPreference(experience));
+
+	// The trajectory the plan builds toward, as the preview reports it. Null when
+	// the response carries no projection, so the preview leaves it out.
+	const planProjection = $derived(projectionSentence(draft?.projection, prefs.units));
 
 	// Default the strength answers to the recommendation until the user changes them.
 	$effect(() => {
@@ -1120,6 +1125,13 @@
 			<p class="mt-2 text-sm text-steel">This is a model of your first week, built around what you told us. The training science comes first, then the engine's own choices and variety, then your preferences. Move a workout, add or remove a session, and the weeks ahead rebuild around your changes.</p>
 			<p class="mt-2 text-sm text-steel">Your plan starts {weekdayNameFor(resolvedStartDate)}, {fmtShortDate(resolvedStartDate)}.</p>
 
+			{#if planProjection}
+				<div class="mt-4 rounded-xl border border-hairline bg-sunken p-4">
+					<p class="tabular text-xs uppercase tracking-widest text-steel">Where this plan goes</p>
+					<p class="mt-2 text-sm leading-relaxed text-ink">{planProjection}</p>
+				</div>
+			{/if}
+
 			{#if planReview}
 				<div class="mt-4 rounded-xl border border-hairline bg-sunken p-4">
 					<p class="tabular text-xs uppercase tracking-widest text-steel">Your coach's read</p>
@@ -1526,17 +1538,13 @@
 						<input
 							type="number"
 							bind:value={weeklyKm}
-							placeholder={prefs.units === 'imperial'
-								? String(Math.round(recWeekly.value / 1.609344))
-								: String(recWeekly.value)}
-							aria-label="Starting weekly distance"
+							aria-label="Weekly distance"
 							class="tabular w-24 min-w-0 shrink-0 rounded-xl border border-hairline bg-paper px-4 py-3 text-sm"
 						/>
 						<span class="min-w-0 text-sm text-steel">{distanceUnit()} per week</span>
 					</div>
-					<p class="mt-3 rounded-lg bg-sunken p-3 text-sm leading-relaxed text-steel">
-						{recWeekly.reason}
-						{#if !weeklyKm.trim()} Leave it blank to use this.{/if}
+					<p class="mt-3 text-sm leading-relaxed text-steel">
+						An estimate is fine. We adjust it after your first runs.
 					</p>
 				{:else if step.id === 'build'}
 					<div class="grid gap-2">
