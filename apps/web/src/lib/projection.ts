@@ -24,7 +24,7 @@ export function projectionSentence(
 	const weekly = formatDistance(peakWeeklyKm, units);
 	const long = formatDistance(peakLongKm, units);
 	const peak = Math.round(peakWeek);
-	const main = `Based on your info, we'll reach up to ${weekly} a week, with a longest run of ${long}, peaking in week ${peak}.`;
+	const main = `This plan projects up to ${weekly} a week, with a longest run of ${long}, peaking in week ${peak}.`;
 	const capped =
 		typeof cappedFrom === 'number' && Number.isFinite(cappedFrom)
 			? ' We start the build from the ramp your goal needs, not your current mileage.'

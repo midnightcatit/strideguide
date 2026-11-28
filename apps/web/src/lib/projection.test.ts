@@ -6,13 +6,13 @@ const sample = { peakWeeklyKm: 40, peakLongKm: 30, peakWeek: 12 };
 describe('projectionSentence', () => {
 	it('states the peak weekly volume and the longest run in metric', () => {
 		const text = projectionSentence(sample, 'metric');
-		expect(text).toContain('up to 40 km a week');
+		expect(text).toContain('projects up to 40 km a week');
 		expect(text).toContain('a longest run of 30 km');
 	});
 
 	it("converts both numbers to the runner's units", () => {
 		const text = projectionSentence(sample, 'imperial');
-		expect(text).toContain('up to 24.9 mi a week');
+		expect(text).toContain('projects up to 24.9 mi a week');
 		expect(text).toContain('a longest run of 18.6 mi');
 	});
 
