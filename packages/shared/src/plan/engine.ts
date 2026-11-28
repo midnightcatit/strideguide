@@ -231,11 +231,52 @@ function phaseSequence(
 
 /* ----------------------------- volume curve ------------------------------- */
 
+/**
+ * The volume the plan starts from, before the build preference scales it. A
+ * runner's own reported weekly distance is used as given, but never above what
+ * the goal and their experience call for, so a 5K plan never opens at
+ * half-marathon volume just because the runner happens to run that much. When
+ * the report is under the suggestion it is respected: an honest low base is the
+ * whole point of starting from where the runner actually is.
+ */
 function baseWeeklyKm(input: PlanInput): number {
-	if (typeof input.baseline.weeklyKm === 'number' && input.baseline.weeklyKm > 0) {
-		return input.baseline.weeklyKm;
-	}
-	return suggestedWeeklyKm(input.baseline.experience, input.profile.slug, input.baseline.age);
+	const suggested = suggestedWeeklyKm(
+		input.baseline.experience,
+		input.profile.slug,
+		input.baseline.age,
+	);
+	const reported = input.baseline.weeklyKm;
+	if (typeof reported === 'number' && reported > 0) return Math.min(reported, suggested);
+	return suggested;
+}
+
+/**
+ * How the self-assessed build preference shapes the curve: the fraction of the
+ * start volume the first week opens at, and a multiplier on the growth rate.
+ * Ease-in opens lowest and climbs most gently, ambitious opens closest to the
+ * current volume. The preference never moves the goal-derived peak, only where
+ * the plan starts and how fast it closes the gap.
+ */
+const BUILD_PRESETS: Record<string, { step: number; start: number }> = {
+	'ease-in': { step: 0.8, start: 0.7 },
+	steady: { step: 1, start: 0.9 },
+	ambitious: { step: 1.2, start: 0.95 },
+};
+
+function buildPreset(pref: string | undefined): { step: number; start: number } {
+	return BUILD_PRESETS[pref ?? 'steady'] ?? BUILD_PRESETS.steady!;
+}
+
+/** How fast the plan builds: level, the build preference, and age, together. */
+const LEVEL_STEP: Record<string, number> = { beginner: 0.85, intermediate: 1, advanced: 1.15 };
+
+function buildLevelStep(input: PlanInput): number {
+	const build = buildPreset(input.baseline.buildPreference);
+	return (
+		(LEVEL_STEP[input.baseline.experience ?? 'beginner'] ?? 1) *
+		build.step *
+		ageBuildFactor(input.baseline.age)
+	);
 }
 
 /**
@@ -289,30 +330,23 @@ function taperFraction(volumeStep: number, idx: number): number {
  * is to be lighter. The growth happens here, in the same pass as the taper, so a
  * taper is always computed from the peak the build actually reached.
  */
-function volumeCurve(input: PlanInput, phases: string[], longFloorKm?: number[]): number[] {
+function volumeCurve(
+	input: PlanInput,
+	phases: string[],
+	longFloorKm?: number[],
+	growthStep?: number,
+): number[] {
 	const base = baseWeeklyKm(input);
 	const rules = input.profile.progressionRules;
 	const byPhase = new Map(rules.map((r) => [r.phase, r]));
 	// Level sets how fast the plan builds. Beginners build more gently, advanced
 	// runners a little faster. The self-assessed build preference leans the whole
-	// curve one way or the other. No positive step may exceed the ~10 percent
-	// weekly ceiling that keeps injury risk down, and a stepback week still steps
-	// down in base as well as build, so the shape is build three weeks, take a
-	// lighter one, rather than a straight climb.
-	const LEVEL_STEP: Record<string, number> = { beginner: 0.85, intermediate: 1, advanced: 1.15 };
-	const BUILD: Record<string, { step: number; start: number }> = {
-		'ease-in': { step: 0.8, start: 0.7 },
-		steady: { step: 1, start: 0.9 },
-		ambitious: { step: 1.2, start: 0.95 },
-	};
-	const build = BUILD[input.baseline.buildPreference ?? 'steady'] ?? BUILD.steady!;
-	// Age eases the weekly growth rate for masters runners (see ageBuildFactor), so
-	// an older runner's own starting volume is respected but the ramp is gentler.
-	const levelStep =
-		(LEVEL_STEP[input.baseline.experience ?? 'beginner'] ?? 1) *
-		build.step *
-		ageBuildFactor(input.baseline.age);
-	const startFactor = build.start;
+	// curve one way or the other; age eases it too (see ageBuildFactor). No step
+	// may exceed the ~10 percent weekly ceiling that keeps injury risk down, and a
+	// stepback week still steps down in base as well as build, so the shape is
+	// build three weeks, take a lighter one, rather than a straight climb.
+	const levelStep = buildLevelStep(input);
+	const startFactor = buildPreset(input.baseline.buildPreference).start;
 	// The most a week may grow to hold its long run, eased for older runners the
 	// same way their build rate is. Level and preference shape the normal ramp, not
 	// this catch-up, so a gentle ease-in plan can still lift a week to hold the goal.
@@ -327,6 +361,10 @@ function volumeCurve(input: PlanInput, phases: string[], longFloorKm?: number[])
 	let prev = base;
 	let peak = base;
 	const withinPhase = new Map<string, number>();
+	// The bridge trend is the undipped line from the first week to the peak. A
+	// stepback week dips below it and the next whole week resumes it, so the ramp
+	// keeps its shape instead of sinking a little with every deload.
+	let trend = base;
 	for (let w = 0; w < phases.length; w++) {
 		const phase = phases[w]!;
 		const rule = byPhase.get(phase) ?? { phase, weeks: 1, volumeStep: 0.05, deload: false };
@@ -340,8 +378,19 @@ function volumeCurve(input: PlanInput, phases: string[], longFloorKm?: number[])
 			// builds from there, so the plan never opens at a peak. A bolder build
 			// opens closer to the current volume.
 			vol = base * startFactor;
+			trend = vol;
 		} else if (phase === 'taper') {
 			vol = peak * taperFraction(rule.volumeStep, idx);
+		} else if (growthStep !== undefined) {
+			// The runway sets the step: the plan's peak over the build weeks. The
+			// trend advances every whole build week and a deload dips below it, so a
+			// longer runway climbs more gently and a short one faster, never past the
+			// ceiling. The step cap keeps the two-week rise (across a stepback) under
+			// the progression ceiling the plan-quality backtest enforces.
+			if (phase !== 'recovery') {
+				trend = trend * (1 + clamp(growthStep, 0, BRIDGE_STEP_CEILING));
+			}
+			vol = isDeload ? trend * STEPBACK_FACTOR : trend;
 		} else if (isDeload) {
 			vol = prev * STEPBACK_FACTOR;
 		} else {
@@ -353,9 +402,11 @@ function volumeCurve(input: PlanInput, phases: string[], longFloorKm?: number[])
 		// short first week is left light on purpose, but the normal curve it opens
 		// is unchanged, so a mid-week start does not drag the whole ramp down. The
 		// catch-up is eased for older runners the same way their build rate is, so
-		// age still shows at the peak rather than being erased by the ceiling.
+		// age still shows at the peak rather than being erased by the ceiling. The
+		// bridge already sizes every week to hold its long run, so it is left alone.
 		const floor = longFloorKm?.[w];
 		if (
+			growthStep === undefined &&
 			floor !== undefined &&
 			floor > 0 &&
 			!isPartialFirstWeek &&
@@ -389,6 +440,19 @@ function peakLongKm(input: PlanInput): number | undefined {
 	const raw = longRun.peakKm ?? fromRace;
 	if (raw === undefined) return undefined;
 	return round1(clamp(raw, 3, longRun.maxKm));
+}
+
+/**
+ * The per-week growth step that carries the plan from its first week to the
+ * plan's peak across the build weeks. The runway sets it: the same start and
+ * peak spread over more weeks gives a gentler step, and a short runway a faster
+ * one. The caller still holds it under the two-week-safe bridge ceiling, so a
+ * very short runway can fall short of the peak (and warn) rather than ramp
+ * unsafely.
+ */
+function runwayStep(startVol: number, peakVol: number, rampEnd: number): number {
+	if (rampEnd <= 0 || startVol <= 0 || peakVol <= startVol) return 0;
+	return Math.pow(peakVol / startVol, 1 / rampEnd) - 1;
 }
 
 /**
@@ -454,9 +518,23 @@ function planTargets(
 		prev = want;
 	}
 
-	// Grow the weeks the arc needs, in the same pass as the taper, so the taper
-	// follows the peak the build actually reached.
-	const volumes = volumeCurve(input, phases, arc);
+	// The week's peak is the goal's target: the volume that holds the goal's long
+	// run inside the share ceiling. It is never below the profile's own phase-rule
+	// curve, so a high-volume runner's longer weeks keep their shape (and the long
+	// run keeps its falling share of the week as volume rises, research/wave-6
+	// section 5). The bridge then spans the plan's own first week to that peak
+	// across the build weeks, so a longer runway ramps more gently and a short one
+	// faster. Above the goal suggestion the peak is set by the goal, not the
+	// reported volume; below it the plan builds from the runner's honest base.
+	const plainPeak = Math.max(...seedVolumes.slice(0, Math.max(1, buildWeeks)));
+	const arcPeak = Math.max(...arc.slice(0, Math.max(1, buildWeeks)));
+	const peakVol = round1(Math.max(plainPeak, arcPeak / LONG_RUN_SHARE_CEILING));
+	const startVol = normalWeekOne(seedVolumes[0]!);
+	const growthStep = runwayStep(startVol, peakVol, rampEnd);
+
+	// Grow the weeks across the bridge, in the same pass as the taper, so the
+	// taper follows the peak the build actually reached.
+	const volumes = volumeCurve(input, phases, undefined, growthStep);
 
 	// The long run is the arc, held inside its week, but never less than the plain
 	// share would give: an adequate plan is left as it was, and the arc only lifts
@@ -479,6 +557,20 @@ function planTargets(
 	// that puts it under the usual long-run floor, so no single run dominates it.
 	if (weekOneFactor < 1 && volumes[0] !== undefined && phases[0] !== 'recovery') {
 		longKm[0] = round1(Math.min(longKm[0]!, volumes[0]! * LONG_RUN_SHARE_CEILING));
+	}
+
+	// The long run never jumps past the weekly ceiling from one build week to the
+	// next, even where a week's own share would allow it, so a rebound off a
+	// stepback week cannot overshoot the ~10 percent rule the rest of the ramp
+	// holds to. A short first week is compared at its full-week size, so a
+	// mid-week start does not drag the whole arc down from a prorated day count.
+	let prevLong = weekOneFactor < 1 ? round1((longKm[0] ?? 0) / weekOneFactor) : (longKm[0] ?? 0);
+	for (let w = 1; w < buildWeeks; w++) {
+		const cur = longKm[w]!;
+		if (cur > prevLong * (1 + WEEKLY_STEP_CEILING)) {
+			longKm[w] = round1(prevLong * (1 + WEEKLY_STEP_CEILING));
+		}
+		prevLong = longKm[w]!;
 	}
 
 	// A taper week brings the long run down with the week, instead of holding the
@@ -507,15 +599,9 @@ function planTargets(
 		if (phase === 'recovery') longKm[w] = 0;
 	});
 
-	// A goal with no race is never short of itself: it has all the time there is.
-	const raceGoal = input.profile.longRun?.peakFractionOfRace !== undefined;
-	const built = Math.max(...longKm.slice(0, buildWeeks));
-	if (raceGoal && built < peak * 0.9) {
-		// Unit-free on purpose: a distance here would be wrong for a mile reader.
-		warnings.push(
-			`Your plan builds to about ${Math.round((built / peak) * 100)}% of the long run a ${input.profile.name} wants in the weeks you have. A longer plan, or a few weeks of easy running before you start, would close the gap.`,
-		);
-	}
+	// The "cannot reach the goal" warning is raised in generatePlan, from the long
+	// runs the runner actually gets, so a week where the long run gave way to the
+	// rest of the week is counted honestly rather than against the internal arc.
 	return { volumes, longKm, warnings };
 }
 
@@ -766,6 +852,15 @@ const LONG_RUN_SHARE_CEILING = 0.5;
 
 /** The most the long run, or the week that carries it, may grow in one step. */
 const WEEKLY_STEP_CEILING = 0.1;
+
+/**
+ * The most a bridge week may grow over the one before it, so that a two-week
+ * window that spans a stepback week still lands under the thirty percent
+ * progression ceiling the plan-quality backtest enforces: (1 + s)^2 / 0.9 stays
+ * at or under 1.3. The plain phase-rule curve does not need this because it
+ * compounds from the dipped week; the bridge holds a steady trend instead.
+ */
+const BRIDGE_STEP_CEILING = 0.08;
 
 /**
  * How far a stepback week drops from the week before. The ramp builds for about
@@ -1425,7 +1520,7 @@ export function generatePlan(input: PlanInput): PlanDraft {
 	let mobilityEmitted = 0;
 	// The biggest long run the build reaches, so a week can say where its long
 	// run sits on the plan's arc. The taper is left out of the peak.
-	const peakLongKm = Math.max(...longTargets.slice(0, Math.max(1, buildWeeks)));
+	const buildPeakLongKm = Math.max(...longTargets.slice(0, Math.max(1, buildWeeks)));
 	let prevVolumeKm: number | undefined;
 	for (let w = 0; w < totalWeeks; w++) {
 		const phase = phases[w]!;
@@ -1655,7 +1750,11 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		if (easyOnlyWeek) {
 			easyDays = [longDay];
 			longKm = 0;
-		} else if (!isRecovery) {
+		} else {
+			// A week too light to give every planned run a real length drops a day
+			// rather than shrinking one into a token jog. A recovery week is held to
+			// the same rule, so an easy post-race week with many available days fits
+			// its light target instead of sitting above the peak on a floor per day.
 			const maxRuns = Math.max(1, Math.floor(volume / MIN_RUN_KM));
 			const plannedRuns = (longKm > 0 ? 1 : 0) + qualityDays.length + easyDays.length;
 			if (plannedRuns > maxRuns) {
@@ -1673,7 +1772,9 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		const qualityShare = SESSION_SHAPE[input.profile.slug]?.quality ?? SESSION_SHAPE.default!.quality;
 		// One quality day's whole distance, held under the long run so the long run
 		// is always the longest run and a light week is not one giant quality day.
-		const qualityRaw = clamp(volume * qualityShare, 1.6, 16);
+		// Never below the shortest real run either, so a light week does not turn
+		// its one hard session into a token jog (the plan invariant forbids those).
+		const qualityRaw = clamp(volume * qualityShare, MIN_RUN_KM, 16);
 		const qualityDayKm = round1(Math.min(qualityRaw, longKm * 0.85));
 		// A very heavy sport week takes a slice off the quality work. The long run
 		// is left whole, since endurance is the point.
@@ -2226,7 +2327,7 @@ export function generatePlan(input: PlanInput): PlanDraft {
 			volumeKm: volume,
 			prevVolumeKm,
 			longKm,
-			peakLongKm,
+			peakLongKm: buildPeakLongKm,
 			longRunDips: w > 0 && longTargets[w]! < longTargets[w - 1]!,
 			volumeIntent: input.weekShapes?.[w]?.volumeIntent,
 			loadNote: input.weekShapes?.[w]?.loadNote,
@@ -2266,6 +2367,33 @@ export function generatePlan(input: PlanInput): PlanDraft {
 	}
 
 	warnings.push(...scheduleWarnings(unplacedSessions, noWindowsOnTrainingDays));
+
+	// A race goal whose weekly base cannot reach the goal long run in the weeks
+	// available says so, instead of quietly shipping a short one. The check reads
+	// the long runs the runner actually gets, so a week where the long run gave
+	// way to the rest of the week counts for what it delivered.
+	const goalLongPeak = peakLongKm(input);
+	if (
+		input.profile.longRun?.peakFractionOfRace !== undefined &&
+		goalLongPeak !== undefined &&
+		goalLongPeak > 0
+	) {
+		const builtLong = Math.max(
+			0,
+			...weeks
+				.filter((wk) => wk.phase === 'base' || wk.phase === 'build' || wk.phase === 'peak')
+				.map(
+					(wk) =>
+						wk.sessions.find((s) => s.type === 'long')?.prescription.targetDistanceKm ?? 0,
+				),
+		);
+		if (builtLong < goalLongPeak * 0.9) {
+			// Unit-free on purpose: a distance here would be wrong for a mile reader.
+			warnings.push(
+				`Your plan builds to about ${Math.round((builtLong / goalLongPeak) * 100)}% of the long run a ${input.profile.name} wants in the weeks you have. A longer plan, or a few weeks of easy running before you start, would close the gap.`,
+			);
+		}
+	}
 
 	return {
 		profileSlug: input.profile.slug,
