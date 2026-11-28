@@ -10,6 +10,49 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## A hold runs as distinct sets, and stretch sets take no rest between them
+
+2026-11-28
+
+Decided: a mobility hold that carries `sets` runs as that many distinct sets in
+the player, the way a strength move's sets do: each set is its own slot with the
+set counter, the hold's why shows on every set, and the session ends after the
+last set. The display reads the hold once at its dose ("2 x 40s"), so the row and
+the player agree. No rest is placed between stretch sets. 17b prescribes 2 to 3
+sets of 30 to 45 seconds per stretch with 60 seconds as the ceiling and says
+nothing about rest between sets; the dose evidence counts cumulative stretch time
+per session (about 4 minutes acute) and per week per muscle (about 10 minutes
+chronic), and found frequency, intensity and technique did not moderate the
+gains, so there is no researched rest to follow. The sets therefore run back to
+back, separated only by the player's own step countdown as a brief transition,
+and no strength rest band or rest card is inserted between them. This is a
+deliberate choice: it does not invent a rest the evidence does not support. A
+hold's total time under stretch stays `durationSec * sets`, and the low-volume and
+strength paths are untouched. This annotates "A mobility hold reads once at its
+dose, and the title stays the stated focus" (2026-11-28): the dose and the display
+both stay, and this records the playback and the no-rest choice that entry left
+implicit.
+
+Why: the row read "2 x 40s" while the workout stores one hold step, so the player
+has to run the step's own `sets` to match what the row reads. That expansion
+landed with the dose change (#325); this entry records the playback contract and
+the rest choice so neither is guessed at again, and the client regression tests
+now hold the hold-set expansion, the single-round hold, the shared set numbering
+with work sets, that a rest card takes no number, and the unchanged total time
+(apps/web/src/lib/plan.test.ts).
+
+Rules out: a hold that plays once under a dose row reading more than one set; a
+rest card, or a strength rest band, between stretch sets; and any change to the
+time under stretch or to the strength and low-volume paths.
+
+Files: `packages/shared/src/plan/mobility.ts` (`drillBlock`),
+`apps/web/src/lib/plan.ts` (`expandSteps`),
+`apps/web/src/lib/components/SessionPlayer.svelte`,
+`apps/web/src/lib/components/SessionDetail.svelte`. Test:
+`apps/web/src/lib/plan.test.ts`.
+
+---
+
 ## A low-volume week is shaped for its volume, the beginner base follows the running-only figure, and the volume cap is a guard
 
 2026-11-28

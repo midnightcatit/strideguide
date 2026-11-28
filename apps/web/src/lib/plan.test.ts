@@ -139,6 +139,61 @@ describe('strength set expansion', () => {
 	});
 });
 
+describe('mobility hold set expansion', () => {
+	// A hold is a warm-up or cool-down drill. It carries its rounds as `sets`, so
+	// it runs as that many distinct sets the way a strength move does, and its
+	// total time under stretch is durationSec times sets.
+	const hold = (label: string, durationSec: number, sets?: number): ClientStep => ({
+		kind: 'cooldown',
+		label,
+		durationSec,
+		sets,
+		note: 'Why it helps running.',
+	});
+
+	it('turns a hold with two sets into two numbered slots', () => {
+		const slots = expandSteps([hold('Calf stretch', 40, 2)]);
+		expect(slots.map((s) => [s.step.kind, s.setNo, s.totalSets])).toEqual([
+			['cooldown', 1, 2],
+			['cooldown', 2, 2],
+		]);
+	});
+
+	it('leaves a single-round hold as one unnumbered slot', () => {
+		const slots = expandSteps([hold('Calf stretch', 40)]);
+		expect(slots).toHaveLength(1);
+		expect(slots[0]!.setNo).toBeUndefined();
+		expect(slots[0]!.totalSets).toBeUndefined();
+	});
+
+	it('numbers hold sets the way work sets are numbered', () => {
+		const slots = expandSteps([hold('Calf stretch', 40, 3)]);
+		expect(slots.map((s) => [s.setNo, s.totalSets])).toEqual([
+			[1, 3],
+			[2, 3],
+			[3, 3],
+		]);
+	});
+
+	it('gives a rest card no set number', () => {
+		const slots = expandSteps([
+			hold('Calf stretch', 40, 2),
+			{ kind: 'rest', label: 'Rest', durationSec: 20 },
+		]);
+		expect(slots.map((s) => [s.step.kind, s.setNo])).toEqual([
+			['cooldown', 1],
+			['cooldown', 2],
+			['rest', undefined],
+		]);
+	});
+
+	it('keeps the total time under stretch at durationSec times sets', () => {
+		const slots = expandSteps([hold('Calf stretch', 40, 2)]);
+		const total = slots.reduce((n, s) => n + (s.step.durationSec ?? 0), 0);
+		expect(total).toBe(40 * 2);
+	});
+});
+
 describe('collapseRests', () => {
 	const work = (machine: string): ClientStep => ({ kind: 'work', label: machine, machine, sets: 1, reps: 10 });
 	const rest = (): ClientStep => ({ kind: 'rest', label: 'Rest', durationSec: 75 });
