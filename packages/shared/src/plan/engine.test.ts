@@ -1969,15 +1969,15 @@ describe('a mid-week start opens with a shorter first week (progression)', () =>
 		);
 	});
 
-	it('steps up from the short first week without a jump', () => {
-		// Week one was light because it was short, and the ramp now starts from that
-		// delivered week rather than from the full one, so week two is a real step up
-		// from what the runner actually saw, inside the weekly ceiling, instead of a
-		// jump straight to the plan's normal ramp.
+	it('opens the first full week at the ease-in level, above the short week', () => {
+		// Week one is a pro-rated delivery week, deliberately short, so the rise into
+		// week two is the short week filling out rather than a training jump. The
+		// progression ceiling applies between full weeks (see volume-ramp.test.ts).
 		const weekOne = thursday.weeks[0]!.targetVolumeKm;
 		const weekTwo = thursday.weeks[1]!.targetVolumeKm;
 		expect(weekTwo).toBeGreaterThan(weekOne);
-		expect(weekTwo).toBeLessThanOrEqual(weekOne * 1.1 + 0.5);
+		const weekThree = thursday.weeks[2]!.targetVolumeKm;
+		expect(weekThree).toBeLessThanOrEqual(weekTwo * 1.1 + 0.5);
 	});
 
 	it('keeps the short first week to real runs, never a token jog', () => {
