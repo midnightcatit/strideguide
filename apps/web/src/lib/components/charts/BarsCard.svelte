@@ -27,6 +27,7 @@
 		height = 150,
 		minBarRatio = 0,
 		note,
+		info = null,
 	}: {
 		title: string;
 		value: string;
@@ -46,6 +47,7 @@
 		 */
 		minBarRatio?: number;
 		note?: string;
+		info?: import('$lib/healthInfo').MetricInfo | null;
 	} = $props();
 
 	const motion = $derived(prefersReducedMotion.current ? 'none' : undefined);
@@ -91,7 +93,7 @@
 	);
 </script>
 
-<ChartCard {title} {value} {unit} {color} {change} {summary} {note}>
+<ChartCard {title} {value} {unit} {color} {change} {summary} {note} {info}>
 	<BarChart
 		{data}
 		x="date"

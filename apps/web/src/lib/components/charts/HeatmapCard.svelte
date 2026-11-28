@@ -20,6 +20,7 @@
 		format,
 		height = 150,
 		note,
+		info = null,
 	}: {
 		title: string;
 		value: string;
@@ -29,6 +30,7 @@
 		format: (n: number) => string;
 		height?: number;
 		note?: string;
+		info?: import('$lib/healthInfo').MetricInfo | null;
 	} = $props();
 
 	const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -59,7 +61,7 @@
 		d.value > 0 ? 0.18 + 0.82 * d.level : 0.06;
 </script>
 
-<ChartCard {title} {value} {unit} {color} {note}>
+<ChartCard {title} {value} {unit} {color} {note} {info}>
 	<Chart
 		data={cells}
 		x="week"
