@@ -16,10 +16,14 @@ const start = '2026-11-30';
 const buildWeeks = (draft: PlanDraft) =>
 	draft.weeks.filter((w) => w.phase === 'base' || w.phase === 'build' || w.phase === 'peak');
 
-describe('volume ramp starts from the runner, capped by the goal', () => {
-	// The bug this protects: week one was anchored on the runner's reported volume
-	// for every goal, so a 5k ease-in beginner who runs 23 km a week opened at
-	// half-marathon volume (the report is above the 5k suggestion of 15 km).
+describe('volume ramp starts from the runner, guarded against an implausible report', () => {
+	// The old bug: baseWeeklyKm capped the reported volume at the goal-and-
+	// experience suggestion for every runner, so a beginner reporting 23 km a week
+	// for a half marathon was pulled down to about 13, a step back from their real
+	// volume. The cap is now a guard. A report the stated experience can plausibly
+	// run is the start, eased in by the preference; only a report above the next
+	// tier's suggestion (inconsistent with the tier the runner picked) is treated
+	// as implausible and capped to the experience figure.
 	const fiveK = (weeklyKm: number): PlanInput => ({
 		profile: profile('5k'),
 		baseline: { experience: 'beginner', weeklyKm, buildPreference: 'ease-in' },
@@ -32,40 +36,35 @@ describe('volume ramp starts from the runner, capped by the goal', () => {
 		profile: profile('half-marathon'),
 	});
 
-	it('opens a 5k ease-in beginner at the goal suggestion, not the reported volume', () => {
-		const easeKm = (input: PlanInput) => {
-			const draft = generatePlan(input);
-			return {
-				base: draft.meta.baseWeeklyKm,
-				volume: draft.weeks[0]!.targetVolumeKm,
-				easy: Math.max(
-					...(draft.weeks[0]!.sessions
-						.filter((s) => s.type === 'easy')
-						.map((s) => s.prescription.targetDistanceKm ?? 0) as number[]),
-				),
-			};
-		};
-		// The 5k beginner suggestion is 10 km, so the reported 23 is capped and
-		// week one opens at 70 percent (ease-in) of the goal, not of the report.
-		const five = easeKm(fiveK(23));
-		expect(five.base).toBe(10);
-		// The same report on a half-marathon plan, whose suggestion is higher
-		// (13 km), anchors week one higher: the goal shapes the start.
-		const halfPlan = easeKm(half(23));
-		expect(five.volume).toBeLessThan(halfPlan.volume * 0.8);
-		// The week-one easy distance drops with the lower anchor.
-		expect(five.easy).toBeLessThan(halfPlan.easy);
+	it('starts a plausible high report near its own volume, not the goal ramp', () => {
+		// 23 km a week is under the next tier's suggestion for both goals (the
+		// intermediate 5k suggestion is 28, the intermediate half marathon 39), so
+		// it is a plausible report and the plan opens at 70 percent of it (ease-in).
+		const five = generatePlan(fiveK(23));
+		expect(five.meta.baseWeeklyKm).toBe(23);
+		expect(five.weeks[0]!.targetVolumeKm).toBeGreaterThan(14);
+		// The same report on a half marathon plan also anchors on the report, so the
+		// goal no longer drives the start down.
+		const halfPlan = generatePlan(half(23));
+		expect(halfPlan.meta.baseWeeklyKm).toBe(23);
+		expect(halfPlan.weeks[0]!.targetVolumeKm).toBeGreaterThan(14);
 	});
 
-	it('caps a reported volume above the suggestion and uses the report below it', () => {
-		// Above the suggestion: the plan starts at the suggestion, never the report.
-		const high = generatePlan(fiveK(60));
-		expect(high.meta.baseWeeklyKm).toBe(10);
-		// Below the suggestion: the honest report is respected as the base.
-		const low = generatePlan(fiveK(8));
-		expect(low.meta.baseWeeklyKm).toBe(8);
-		// A report above the suggestion and one far above it give the same start.
-		expect(high.weeks[0]!.targetVolumeKm).toBe(generatePlan(fiveK(45)).weeks[0]!.targetVolumeKm);
+	it('caps only a report that is inconsistent with the stated experience', () => {
+		// 60 km a week is far above the next tier (intermediate) 5k suggestion of
+		// 28, so a beginner cannot plausibly have run it: the plan opens at the
+		// beginner's own figure (4 km) instead.
+		const implausible = generatePlan(fiveK(60));
+		expect(implausible.meta.baseWeeklyKm).toBe(4);
+		// A report under the next tier's suggestion is used as given, even well above
+		// the beginner's own suggestion: 23 km stays 23.
+		expect(generatePlan(fiveK(23)).meta.baseWeeklyKm).toBe(23);
+		// Below the suggestion the honest report is respected as the base.
+		expect(generatePlan(fiveK(3)).meta.baseWeeklyKm).toBe(3);
+		// Two implausible reports give the same start: the experience figure.
+		expect(implausible.weeks[0]!.targetVolumeKm).toBe(
+			generatePlan(fiveK(45)).weeks[0]!.targetVolumeKm,
+		);
 	});
 });
 
@@ -133,7 +132,7 @@ describe('planProjection', () => {
 		expect(projection.cappedFrom).toBe(60);
 	});
 
-	it('leaves cappedFrom off when the report is under the suggestion', () => {
+	it('leaves cappedFrom off when the report is plausible', () => {
 		const input: PlanInput = {
 			profile: profile('5k'),
 			baseline: { experience: 'beginner', weeklyKm: 8 },

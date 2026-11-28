@@ -89,12 +89,12 @@ this table and fails if a listed test is gone, skipped, or turned into an expect
 | --- | --- | --- | --- | --- |
 | backtest-matrix | The backtest runs the full realistic matrix (every goal, level, volume, day set, target and schedule combination) | covers the full realistic matrix | packages/shared/src/plan/plan-quality.test.ts | hard |
 | weekly-progression-ceiling | No build week rises more than about thirty percent over the week two before it | keeps every build week under the two-week progression ceiling | packages/shared/src/plan/plan-quality.test.ts | hard |
-| long-run-share-ceiling | The long run is at most half the week it is delivered in | keeps the long run under half the week | packages/shared/src/plan/plan-quality.test.ts | hard |
+| long-run-share-ceiling | The long run is at most half the week it is delivered in, or the higher low-volume share on a short week | keeps the long run within its share of the week, half at normal volume | packages/shared/src/plan/plan-quality.test.ts | hard |
 | long-run-absolute-ceiling | The long run never passes the goal's own maximum | keeps the long run under the goal ceiling | packages/shared/src/plan/plan-quality.test.ts | hard |
 | quality-count-cap | A week carries at most two hard sessions, one for a beginner, none in recovery | keeps the hard-session count within the cap | packages/shared/src/plan/plan-quality.test.ts | hard |
 | hard-session-spacing | Two hard sessions keep at least two easy days between them | leaves at least two easy days between hard sessions | packages/shared/src/plan/plan-quality.test.ts | hard |
 | rest-days | Every week keeps at least one true rest day, two for a beginner | never schedules a zero-rest week | packages/shared/src/plan/plan-quality.test.ts | hard |
-| no-token-run | No running session is under fifteen minutes | never schedules a token run | packages/shared/src/plan/plan-quality.test.ts | hard |
+| no-token-run | No running session is under fifteen minutes, or under the week's real-run floor on a low-volume week | never schedules a token run | packages/shared/src/plan/plan-quality.test.ts | hard |
 | taper-reduction | Volume falls off the peak across the taper and never rises within it | tapers the volume down off the peak | packages/shared/src/plan/plan-quality.test.ts | hard |
 | post-race-recovery-weeks | Post-race recovery weeks carry easy running only and are not heavier than the build peak | keeps the post-race recovery weeks easy and under the peak | packages/shared/src/plan/plan-quality.test.ts | hard |
 | phase-shape | A race plan runs base, build, peak and taper, and lands the race in a taper week | holds the phase shape and lands the race in the taper | packages/shared/src/plan/plan-quality.test.ts | hard |

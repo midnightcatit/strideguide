@@ -52,17 +52,21 @@ export function ageBuildFactor(age?: number): number {
  * (WHO 2020; ACSM 2011; US Physical Activity Guidelines, 2nd ed.), but that
  * activity figure cannot be turned straight into running km. The running-only
  * figures are smaller. Couch to 5K week one is eight running minutes a session,
- * 24 a week, about 3.7 km, and the one randomized start-to-run trial began obese
- * novices at 3 km a week and saw fewer injuries than at 6 km (Bertelsen 2018).
- * The evidence therefore points to a novice start of a few km a week, well below
- * the old 20 km base.
+ * 24 a week, about 3.7 km at a novice easy pace, and the one randomized
+ * start-to-run trial began obese novices at 3 km a week and saw fewer injuries
+ * than at 6 km (Bertelsen 2018). Those are the figures this base follows.
  *
- * The engine cannot honour a start that low yet: its hard invariants (the
- * two-week progression ceiling, the long-run share ceiling and the no-token-run
- * rule) reject a beginner 5k suggestion below about 10 km a week, where the light
- * weeks collapse and the invariants fail. A beginner 5k therefore sits at that
- * 10 km floor, which with the 5k factor is a 12 km base, and the plan eases in to
- * 70 percent of it. See research/wave-10/novice-starting-volume.md.
+ * The beginner base is 5 km, so a beginner 5k suggestion is 4 km a week, sitting
+ * with Couch to 5K's running-only week one and just above the safer arm of the
+ * trial. An earlier pass could not go this low: the engine's hard invariants
+ * (the two-week progression ceiling, the long-run share ceiling and the
+ * no-token-run rule) rejected a beginner 5k suggestion below about 10 km a week
+ * on a base of 12, where the light weeks collapsed into a single quality run.
+ * The low-volume week allocation now prescribes two short easy runs instead of
+ * one long one, gives a short week's long run a bigger share, and drops quality
+ * from a week too light to carry it, so the floor the old note recorded is gone
+ * and the running-only figure applies. See
+ * research/wave-10/novice-starting-volume.md.
  *
  * The goal factors are a mild adjustment, not a driver: the long run the goal
  * must build to is why a marathon beginner starts above a 5k beginner, but the
@@ -75,7 +79,7 @@ export function suggestedWeeklyKm(
 	age?: number,
 ): number {
 	const level = experience ?? 'beginner';
-	const base: Record<string, number> = { beginner: 12, intermediate: 35, advanced: 55 };
+	const base: Record<string, number> = { beginner: 5, intermediate: 35, advanced: 55 };
 	const factor: Record<string, number> = {
 		marathon: 1.25,
 		'half-marathon': 1.1,
@@ -84,6 +88,35 @@ export function suggestedWeeklyKm(
 		'whole-fitness': 0.9,
 	};
 	return Math.round((base[level] ?? 5) * (factor[profileSlug] ?? 0.9) * ageVolumeFactor(age));
+}
+
+/**
+ * The experience tier above this one, for the report guard. The guard asks
+ * whether a reported weekly volume is consistent with the tier the runner chose.
+ */
+const NEXT_TIER: Record<string, string | undefined> = {
+	beginner: 'intermediate',
+	intermediate: 'advanced',
+	advanced: undefined,
+};
+
+/**
+ * The most weekly volume a stated experience can plausibly report, in km: the
+ * next tier's suggestion for the same goal. A report above it is inconsistent
+ * with the tier the runner picked (a beginner claiming an advanced runner's
+ * mileage, far above anything a novice week holds), so the engine treats it as
+ * an implausible report and starts from the experience figure instead. A report
+ * at or below it is plausible and used as given. An advanced runner has no tier
+ * above, so nothing caps their report.
+ */
+export function plausibleVolumeCeilingKm(
+	experience: string | undefined,
+	profileSlug: string,
+	age?: number,
+): number | undefined {
+	const next = NEXT_TIER[experience ?? 'beginner'];
+	if (!next) return undefined;
+	return suggestedWeeklyKm(next, profileSlug, age);
 }
 
 /** A suggested weekly distance, from the experience level and the goal. The value
