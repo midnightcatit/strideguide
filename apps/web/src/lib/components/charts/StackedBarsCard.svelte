@@ -29,6 +29,7 @@
 		format,
 		height = 170,
 		note,
+		info = null,
 	}: {
 		title: string;
 		value: string;
@@ -40,6 +41,7 @@
 		format: (n: number) => string;
 		height?: number;
 		note?: string;
+		info?: import('$lib/healthInfo').MetricInfo | null;
 	} = $props();
 
 	const motion = $derived(prefersReducedMotion.current ? 'none' : undefined);
@@ -60,7 +62,7 @@
 		stages.reduce((sum, s) => sum + (d[s.key] ?? 0), 0);
 </script>
 
-<ChartCard {title} {value} {unit} {color} {change} {note}>
+<ChartCard {title} {value} {unit} {color} {change} {note} {info}>
 	<BarChart
 		{data}
 		x="date"

@@ -11,12 +11,14 @@
 	} from '$lib/chartTheme';
 	import SectionHeader from '$lib/components/SectionHeader.svelte';
 	import LazySection from '$lib/components/LazySection.svelte';
+	import { metricInfo } from '$lib/healthInfo';
 	import QueryValueCard from '$lib/components/charts/QueryValueCard.svelte';
 	import TimeSeriesCard from '$lib/components/charts/TimeSeriesCard.svelte';
 	import BarsCard from '$lib/components/charts/BarsCard.svelte';
 	import StackedBarsCard from '$lib/components/charts/StackedBarsCard.svelte';
 	import HeatmapCard from '$lib/components/charts/HeatmapCard.svelte';
 	import TopListCard from '$lib/components/charts/TopListCard.svelte';
+	import ProgressStatCard from '$lib/components/charts/ProgressStatCard.svelte';
 
 	/**
 	 * The chart body of the health drill-down: every metric the API reports over
@@ -68,10 +70,14 @@
 		const v = latest(key);
 		return v === null ? 'No data' : format(v);
 	}
-	/** The goal line for a metric, from the runner's prefs or the app default. */
-	function goalLine(key: string): { value: number } | null {
-		const goal = metricGoal(key, prefs);
-		return goal === null ? null : { value: goal };
+	/** The daily goal for a metric, from the runner's prefs or the app default. */
+	function goalOf(key: string): number | null {
+		return metricGoal(key, prefs);
+	}
+	/** The goal formatted for a ring caption, e.g. "10,000" or "500 kcal". */
+	function goalText(key: string, format: (n: number) => string): string | undefined {
+		const goal = goalOf(key);
+		return goal === null ? undefined : format(goal);
 	}
 
 	const fmtBpm = (n: number) => `${Math.round(n)} bpm`;
@@ -138,14 +144,14 @@
 
 	const activity = $derived(
 		[
-			{ key: 'steps', label: 'Steps', format: fmtSteps, goal: true },
-			{ key: 'active_energy_kcal', label: 'Active energy', format: fmtKcal, goal: true },
-			{ key: 'active_zone_min', label: 'Active zone minutes', format: fmtMin, goal: true },
-			{ key: 'floors', label: 'Floors', format: fmtFloors, goal: false },
-			{ key: 'active_min', label: 'Active minutes', format: fmtMin, goal: false },
-			{ key: 'total_calories_kcal', label: 'Total calories', format: fmtKcal, goal: false },
-			{ key: 'sedentary_min', label: 'Sedentary minutes', format: fmtMin, goal: false },
-			{ key: 'altitude_gain_m', label: 'Altitude gain', format: fmtMeters, goal: false },
+			{ key: 'steps', label: 'Steps', format: fmtSteps },
+			{ key: 'active_energy_kcal', label: 'Active energy', format: fmtKcal },
+			{ key: 'active_zone_min', label: 'Active zone minutes', format: fmtMin },
+			{ key: 'floors', label: 'Floors', format: fmtFloors },
+			{ key: 'active_min', label: 'Active minutes', format: fmtMin },
+			{ key: 'total_calories_kcal', label: 'Total calories', format: fmtKcal },
+			{ key: 'sedentary_min', label: 'Sedentary minutes', format: fmtMin },
+			{ key: 'altitude_gain_m', label: 'Altitude gain', format: fmtMeters },
 		].filter((m) => hasKey(m.key)),
 	);
 
@@ -199,6 +205,7 @@
 					values={values('resting_hr')}
 					previous={payload.previous?.['resting_hr']}
 					color={metricColor('resting_hr')}
+					info={metricInfo('resting_hr')}
 				/>
 			{/if}
 			{#if hasKey('hrv_ms')}
@@ -209,6 +216,7 @@
 					values={values('hrv_ms')}
 					previous={payload.previous?.['hrv_ms']}
 					color={metricColor('hrv_ms')}
+					info={metricInfo('hrv_ms')}
 				/>
 			{/if}
 		</div>
@@ -224,6 +232,7 @@
 					band={band('resting_hr')}
 					format={fmtBpm}
 					note="The shaded band is your typical range, one standard deviation either side of the window mean."
+					info={metricInfo('resting_hr')}
 				/>
 			{/if}
 			{#if hasKey('hrv_ms')}
@@ -237,6 +246,7 @@
 					band={band('hrv_ms')}
 					format={fmtMs}
 					note="The shaded band is your typical range over this window, not a clinical target."
+					info={metricInfo('hrv_ms')}
 				/>
 			{/if}
 		</div>
@@ -257,6 +267,7 @@
 			format={fmtBpm}
 			height={170}
 			note="The band is the day's minimum to maximum, and the line is the daily average."
+			info={metricInfo('hr_avg')}
 		/>
 	</section></LazySection>
 {/if}
@@ -275,6 +286,7 @@
 			format={fmtPct}
 			height={170}
 			note="The band is the confidence range the device reports around each day's average."
+			info={metricInfo('spo2_avg')}
 		/>
 	</section></LazySection>
 {/if}
@@ -291,6 +303,7 @@
 					values={values('respiratory_rate')}
 					previous={payload.previous?.['respiratory_rate']}
 					color={metricColor('respiratory_rate')}
+					info={metricInfo('respiratory_rate')}
 				/>
 			{/if}
 			{#if hasKey('vo2_max')}
@@ -301,6 +314,7 @@
 					values={values('vo2_max')}
 					previous={payload.previous?.['vo2_max']}
 					color={metricColor('vo2_max')}
+					info={metricInfo('vo2_max')}
 				/>
 			{/if}
 		</div>
@@ -314,6 +328,7 @@
 					change={delta('vo2_max')}
 					points={points('vo2_max')}
 					format={fmtVo2}
+					info={metricInfo('vo2_max')}
 				/>
 			</div>
 		{/if}
@@ -333,6 +348,7 @@
 					points={sleepPoints}
 					stages={SLEEP_STAGES}
 					format={fmtSleep}
+					info={metricInfo('sleep_min')}
 				/>
 			{:else}
 				<BarsCard
@@ -342,6 +358,7 @@
 					change={delta('sleep_min')}
 					points={points('sleep_min')}
 					format={fmtSleep}
+					info={metricInfo('sleep_min')}
 				/>
 			{/if}
 			{#if sleepNightly.length}
@@ -351,6 +368,7 @@
 					color={metricColor('sleep_min')}
 					points={sleepNightly}
 					format={fmtSleep}
+					info={metricInfo('sleep_min')}
 				/>
 			{/if}
 		</div>
@@ -368,6 +386,7 @@
 			change={delta('sleep_temp_c')}
 			points={points('sleep_temp_c')}
 			format={fmtTemp}
+			info={metricInfo('sleep_temp_c')}
 		/>
 	</section></LazySection>
 {/if}
@@ -376,17 +395,21 @@
 	<LazySection><section aria-labelledby="h-activity">
 		<SectionHeader id="h-activity" eyebrow="Activity" meta="Daily totals" />
 		<div class="space-y-3">
-			{#each activity as m (m.key)}
-				<BarsCard
-					title={m.label}
-					value={valueText(m.key, m.format)}
-					color={metricColor(m.key)}
-					change={delta(m.key)}
-					points={points(m.key)}
-					format={m.format}
-					goal={m.goal ? goalLine(m.key) : null}
-				/>
-			{/each}
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+				{#each activity as m (m.key)}
+					<ProgressStatCard
+						title={m.label}
+						value={valueText(m.key, m.format)}
+						color={metricColor(m.key)}
+						values={values(m.key)}
+						latest={latest(m.key)}
+						goal={goalOf(m.key)}
+						goalText={goalText(m.key, m.format)}
+						change={delta(m.key)}
+						info={metricInfo(m.key)}
+					/>
+				{/each}
+			</div>
 			{#if hasKey('steps')}
 				<HeatmapCard
 					title="Steps each day"
@@ -394,10 +417,11 @@
 					color={metricColor('steps')}
 					points={points('steps')}
 					format={fmtSteps}
+					info={metricInfo('steps')}
 				/>
 			{/if}
 			{#if topSteps.length}
-				<TopListCard title="Best days by steps" color={metricColor('steps')} rows={topSteps} />
+				<TopListCard title="Best days by steps" color={metricColor('steps')} rows={topSteps} info={metricInfo('steps')} />
 			{/if}
 		</div>
 	</section></LazySection>
@@ -414,6 +438,7 @@
 			points={points('distance_m')}
 			format={fmtKm}
 			note="Distance the device recorded each day, in your units."
+			info={metricInfo('distance_m')}
 		/>
 	</section></LazySection>
 {/if}
@@ -431,6 +456,7 @@
 					previous={s.previous}
 					color={metricColor(s.key)}
 					decimals={s.decimals}
+					info={metricInfo(s.key)}
 				/>
 			{/each}
 		</div>

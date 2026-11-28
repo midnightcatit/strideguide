@@ -48,6 +48,55 @@ export function sparklineGeometry(
 	return { d, last: points[points.length - 1] };
 }
 
+/**
+ * How far a value has come against its goal, as a fraction from 0 to 1. A value
+ * at or past the goal reads 1, so the ring closes but never overflows; a goal
+ * that is zero or not a usable positive number reads 0 rather than dividing by
+ * nothing.
+ */
+export function progressFraction(value: number, goal: number): number {
+	if (!Number.isFinite(value) || !Number.isFinite(goal) || goal <= 0) return 0;
+	return Math.max(0, Math.min(1, value / goal));
+}
+
+export interface RingGeometry {
+	/** The centre of the ring in the box, on both axes. */
+	center: number;
+	/** The radius of the arc's centre line. */
+	radius: number;
+	/** The full length of the arc's centre line. */
+	circumference: number;
+	/** The length of the filled arc, the fraction of the circumference reached. */
+	dash: number;
+	/** The length left unfilled, so the pair sums to the circumference. */
+	gap: number;
+	/** The stroke width, kept under half the radius so the arc never pinches. */
+	stroke: number;
+}
+
+/**
+ * The geometry for a progress ring drawn inside a square box. The arc is one
+ * circle stroked from the top, so the caller sets stroke-dasharray to
+ * `dash gap` and rotates the group a quarter turn. The stroke is capped so the
+ * ring's inner edge stays positive on a small box.
+ */
+export function ringGeometry(fraction: number, size: number, strokeWidth: number): RingGeometry {
+	const center = size / 2;
+	const stroke = Math.min(strokeWidth, size / 4);
+	const radius = Math.max(0, center - stroke / 2);
+	const circumference = round(2 * Math.PI * radius);
+	const clamped = Math.max(0, Math.min(1, Number.isFinite(fraction) ? fraction : 0));
+	const dash = round(circumference * clamped);
+	return {
+		center: round(center),
+		radius: round(radius),
+		circumference,
+		dash,
+		gap: round(circumference - dash),
+		stroke,
+	};
+}
+
 export interface BarRect {
 	x: number;
 	y: number;
