@@ -131,6 +131,19 @@ export interface ClientActivity {
 	avgHr: number | null;
 }
 
+/**
+ * The plan's trajectory, as the preview response reports it: the peak week's
+ * weekly volume and its long run, and the week the ramp peaks in. `cappedFrom`,
+ * when present, is the mileage the goal's own ramp took over from, so the build
+ * starts from the goal's needs rather than the runner's current mileage.
+ */
+export interface PlanProjection {
+	peakWeeklyKm: number;
+	peakLongKm: number;
+	peakWeek: number;
+	cappedFrom?: number;
+}
+
 export interface CurrentPlan {
 	goal: {
 		id: string;
@@ -150,6 +163,8 @@ export interface CurrentPlan {
 	logs: ClientLog[];
 	/** Per-session started or skipped state, kept on the server. */
 	sessionStates?: { sessionId: string; state: 'started' | 'skipped'; progress?: string | null }[];
+	/** Where the plan peaks, when the preview response reports it. */
+	projection?: PlanProjection;
 }
 
 export const DAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
