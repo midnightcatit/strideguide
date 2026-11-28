@@ -817,6 +817,45 @@ summary,
 	}
 }
 
+/*
+ * Anchored popover. The card is placed by the anchor action inside the app's
+ * band (below the header, above the tab bar), which is why it is fixed here too:
+ * the action only writes the top and left. The pointer is a rotated square on
+ * the card's edge, aimed at the button; --pointer-x is its centre from the
+ * card's left edge, set by the action, so it follows the button when the card is
+ * clamped sideways. The panel scrolls on its own with overscroll contained, so a
+ * long card never drags the page behind it.
+ */
+.popover-card {
+	position: fixed;
+}
+.popover-pointer {
+	position: absolute;
+	width: 12px;
+	height: 12px;
+	background: var(--paper);
+	border: 1px solid var(--hairline);
+	transform: rotate(45deg);
+	pointer-events: none;
+}
+.popover-card[data-side='bottom'] .popover-pointer {
+	top: -6px;
+	left: var(--pointer-x, 50%);
+	margin-left: -6px;
+	border-right: 0;
+	border-bottom: 0;
+}
+.popover-card[data-side='top'] .popover-pointer {
+	bottom: -6px;
+	left: var(--pointer-x, 50%);
+	margin-left: -6px;
+	border-top: 0;
+	border-left: 0;
+}
+.popover-panel {
+	overscroll-behavior: contain;
+}
+
 /* Card frame. The stage height is a floor: a card grows with its content rather
    than clipping, so pills and labels always show. */
 .stage-card {

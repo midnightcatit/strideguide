@@ -1,3 +1,5 @@
+import { placePopover } from './popoverPlacement';
+
 /**
  * Shared scroll lock. Nested overlays each lock, and the page is only released
  * when the last one closes. The body is pinned with `position: fixed`, which is
@@ -392,13 +394,55 @@ export interface AnchorOptions {
 }
 
 /**
+ * The bottom safe-area inset in px, read from the environment through a probe
+ * element, since `env()` cannot be read from JS directly. It is zero on a
+ * desktop and on a phone without a home indicator. It is cached because it only
+ * changes on a device rotation, and the cache is cleared on resize.
+ */
+let safeAreaBottomCache: number | null = null;
+function safeAreaBottom(): number {
+	if (safeAreaBottomCache !== null) return safeAreaBottomCache;
+	if (typeof document === 'undefined') return 0;
+	const probe = document.createElement('div');
+	probe.style.cssText =
+		'position:fixed;left:0;bottom:0;width:0;height:env(safe-area-inset-bottom);';
+	document.body.appendChild(probe);
+	safeAreaBottomCache = probe.getBoundingClientRect().height;
+	probe.remove();
+	return safeAreaBottomCache;
+}
+
+/**
+ * The band the card must stay inside: from the sticky header's bottom edge to
+ * the phone tab bar's top edge. Both are found by data attribute, so the shell
+ * exposes them for measurement and this code hard-codes no height. When a page
+ * has no header (onboarding, the workout player) the top is the viewport top;
+ * when there is no tab bar (desktop, the workout player) the bottom is the safe
+ * area alone. The tab bar is `display: none` on desktop, so its measured height
+ * is zero there and it is skipped.
+ */
+function measureBand(): { top: number; bottom: number } {
+	const header = document.querySelector<HTMLElement>('[data-app-header]');
+	const headerRect = header?.getBoundingClientRect();
+	const top = headerRect && headerRect.height > 0 ? headerRect.bottom : 0;
+	const tabbar = document.querySelector<HTMLElement>('[data-app-tabbar]');
+	const tabRect = tabbar?.getBoundingClientRect();
+	const bottom = tabRect && tabRect.height > 0 ? tabRect.top : window.innerHeight - safeAreaBottom();
+	return { top, bottom };
+}
+
+/**
  * Svelte action for the info card: it opens against the element it came from.
- * The card is fixed to the viewport and its real size is measured, so it sits
- * below the anchor when there is room, flips above it near the bottom edge, is
- * centred on the anchor, and is clamped inside the viewport sideways, so it can
- * never run off the screen. It re-places itself when the anchor or the card
- * changes size, and on scroll or resize. One behaviour for every info button,
- * so no call site positions its own card.
+ * The card is fixed to the viewport, but its boundary is the app's own chrome,
+ * not the raw window: the top is the sticky header's measured bottom edge and
+ * the bottom is the phone tab bar, or the safe area alone where there is no tab
+ * bar. Inside that band the card sits below the anchor when there is room, flips
+ * above it when there is more room there, is clamped sideways inside the
+ * viewport, and is capped at the band's height so it scrolls within itself. A
+ * small pointer aims at the anchor's centre and follows it when the card is
+ * clamped. It re-places itself when the anchor or the card changes size, and on
+ * scroll or resize. One behaviour for every info button, so no call site
+ * positions its own card.
  */
 export function anchor(node: HTMLElement, options: AnchorOptions) {
 	let opts = options;
@@ -413,24 +457,27 @@ export function anchor(node: HTMLElement, options: AnchorOptions) {
 		const margin = opts.margin ?? 8;
 		const gap = opts.gap ?? 6;
 		const vw = window.innerWidth;
-		const vh = window.innerHeight;
-		// The card carries its own max height, so its measured height is what
-		// decides the side: a short card stays below, a tall one flips.
+		const band = measureBand();
 		const width = Math.min(opts.width ?? 288, Math.max(vw - margin * 2, 0));
 		node.style.width = `${width}px`;
+		// The card scrolls inside a panel, marked with `data-popover-panel`. Cap
+		// that panel at the band before measuring, so the height read here is the
+		// height it will really take and the flip decision matches what is drawn.
+		const panel = node.querySelector<HTMLElement>('[data-popover-panel]') ?? node;
+		panel.style.maxHeight = `${Math.max(band.bottom - band.top, 0)}px`;
 		const height = node.offsetHeight;
-		const below = vh - rect.bottom - gap - margin;
-		const above = rect.top - gap - margin;
-		const openAbove = height <= below ? false : height <= above ? true : above > below;
-		let top = openAbove ? rect.top - gap - height : rect.bottom + gap;
-		const maxTop = Math.max(margin, vh - height - margin);
-		top = Math.min(Math.max(top, margin), maxTop);
-		let left = rect.left + rect.width / 2 - width / 2;
-		const maxLeft = Math.max(margin, vw - width - margin);
-		left = Math.min(Math.max(left, margin), maxLeft);
-		node.style.top = `${Math.round(top)}px`;
-		node.style.left = `${Math.round(left)}px`;
-		node.dataset.side = openAbove ? 'top' : 'bottom';
+		const placement = placePopover({
+			anchor: { top: rect.top, left: rect.left, width: rect.width, height: rect.height },
+			band,
+			card: { width, height },
+			viewport: { width: vw },
+			margin,
+			gap,
+		});
+		node.style.top = `${Math.round(placement.top)}px`;
+		node.style.left = `${Math.round(placement.left)}px`;
+		node.style.setProperty('--pointer-x', `${Math.round(placement.pointer)}px`);
+		node.dataset.side = placement.side;
 	}
 
 	function measure() {
@@ -439,6 +486,13 @@ export function anchor(node: HTMLElement, options: AnchorOptions) {
 			frame = 0;
 			place();
 		});
+	}
+
+	// A resize can change the safe-area inset (a rotation), so drop the cached
+	// reading before re-placing.
+	function onResize() {
+		safeAreaBottomCache = null;
+		measure();
 	}
 
 	function observeAnchor(el: HTMLElement | null | undefined) {
@@ -459,7 +513,7 @@ export function anchor(node: HTMLElement, options: AnchorOptions) {
 		// A second pass after the first paint catches late layout and font swaps.
 		measure();
 		window.addEventListener('scroll', measure, true);
-		window.addEventListener('resize', measure);
+		window.addEventListener('resize', onResize);
 		window.visualViewport?.addEventListener('resize', measure);
 		// A running enter animation on an ancestor makes it a containing block, so
 		// while it plays the card is measured against that ancestor. Re-place once
@@ -479,7 +533,7 @@ export function anchor(node: HTMLElement, options: AnchorOptions) {
 			ro?.disconnect();
 			if (typeof window !== 'undefined') {
 				window.removeEventListener('scroll', measure, true);
-				window.removeEventListener('resize', measure);
+				window.removeEventListener('resize', onResize);
 				window.visualViewport?.removeEventListener('resize', measure);
 				document.removeEventListener('animationend', measure, true);
 				document.removeEventListener('transitionend', measure, true);
