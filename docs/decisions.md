@@ -10,6 +10,41 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## The half-marathon long run now builds to the race distance
+
+2026-11-29
+
+Decided: the half-marathon profile's long run peaks at the race distance,
+`peakFractionOfRace` 1.0 (21.1 km), up from 0.9 (about 19 km), and its `maxKm`
+cap rises from 20 to 23 so the cap does not clip the target. Nothing else in the
+half profile changes, and no other profile changes. The goal-derived peak, the
+runway sizing the bridge, the partial-week rule and the long-run share ceiling
+all stay as they are.
+
+Why: research/wave-2/6a (Fokkema et al, 2020, 556 half-marathon participants).
+In that cohort, runners whose longest run exceeded 21 km finished about four
+minutes faster (beta -3.87 min, 95% CI -6.31 to -1.44), with less decline in
+pace during the race and no increase in running-related injury; a weekly volume
+above about 32 km was associated with a similar gain. The finding is
+observational, so reverse causation is possible: faster runners may simply train
+longer. It is an association, not a proven prescription, and it is treated that
+way here. That is why the change touches the one number the evidence speaks to,
+the race distance the long run builds to, and nothing further. The classic half
+peak of about 19 km is a coaching convention, the way the marathon's 0.8 of 42.2
+km is the researched classic at about 33.8 km. The corpus gives no figure for
+the 5k or 10k long runs, so those factors stay as they are rather than moving on
+a guess.
+
+Rules out: a half long run that stops short of the race distance; raising
+`maxKm` without the fraction or the fraction without a cap that clears it; and
+reading the finding as causal, or as support for raising the other profiles.
+
+Cites: research/wave-2/6a-10k-half-specifics.json ("Half marathon - volume and
+long run"); `packages/shared/src/goal-profiles.ts`; the profile test in
+`packages/shared/src/goal-profiles.test.ts`.
+
+---
+
 ## The volume bridge and the long-run arc share one anchor, the runner's own ease-in week
 
 2026-11-28
