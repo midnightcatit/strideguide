@@ -5,6 +5,7 @@
 	import ChartTooltip from './ChartTooltip.svelte';
 	import { shortDay } from '$lib/chartTheme';
 	import { CHART_MUTED } from '$lib/chartPalette';
+	import { axisScale } from '$lib/chartScale';
 
 	/**
 	 * A daily metric as bars, with an optional goal line. Takes the metric's
@@ -26,6 +27,7 @@
 		reference = null,
 		height = 150,
 		minBarRatio = 0,
+		scaleFloor = 0,
 		note,
 		info = null,
 	}: {
@@ -40,12 +42,19 @@
 		reference?: { label?: string; color?: string } | null;
 		height?: number;
 		/**
-		 * The smallest fraction of the tallest bar a non-zero value may draw, so a
-		 * light week next to a heavy one still shows instead of vanishing. The bar
-		 * grows to this floor; the tooltip and axis keep the real number. Zero
-		 * leaves the true height, for charts where a small value should read small.
+		 * The smallest fraction of the axis a non-zero value may draw, so a light
+		 * week next to a heavy one still shows instead of vanishing. The bar grows
+		 * to this floor; the tooltip and axis keep the real number. Zero leaves the
+		 * true height, for charts where a small value should read small.
 		 */
 		minBarRatio?: number;
+		/**
+		 * The smallest top the axis may take, in the data's own units. The axis
+		 * still grows past it with the data, but it never drops below, so a chart
+		 * whose values are all small opens on a readable, labelled scale rather
+		 * than one too fine to tell apart. Zero lets the axis sit on the data.
+		 */
+		scaleFloor?: number;
 		note?: string;
 		info?: import('$lib/healthInfo').MetricInfo | null;
 	} = $props();
@@ -58,8 +67,23 @@
 			: `${title}: no readings in this window.`,
 	);
 
-	const maxValue = $derived(Math.max(0, ...points.map((p) => p.value ?? 0)));
-	const floor = $derived(minBarRatio > 0 && maxValue > 0 ? maxValue * minBarRatio : 0);
+	/**
+	 * The axis reads every value the chart draws, bars, reference line and goal
+	 * included, so the line never runs off the top, and the labels state the
+	 * scale the bars are on.
+	 */
+	const scale = $derived(
+		axisScale(
+			[
+				...points.map((p) => p.value ?? 0),
+				...points.map((p) => p.reference ?? 0),
+				...(goal ? [goal.value] : []),
+			],
+			{ floor: scaleFloor },
+		),
+	);
+	const axisMax = $derived(scale.max > 0 ? scale.max : null);
+	const floor = $derived(minBarRatio > 0 && axisMax ? axisMax * minBarRatio : 0);
 
 	const data = $derived(
 		points.map((p) => {
@@ -102,10 +126,17 @@
 		axis={true}
 		grid={true}
 		legend={false}
+		yDomain={axisMax ? [0, axisMax] : undefined}
 		{annotations}
 		props={{
 			xAxis: { format: (v: string) => shortDay(v), tickLength: 0, stroke: 'var(--hairline)', fill: 'var(--steel)' },
-			yAxis: { format, tickLength: 0, stroke: 'var(--hairline)', fill: 'var(--steel)' },
+			yAxis: {
+				format,
+				ticks: axisMax ? scale.ticks : undefined,
+				tickLength: 0,
+				stroke: 'var(--hairline)',
+				fill: 'var(--steel)',
+			},
 			grid: { y: { stroke: 'var(--hairline)', strokeWidth: 1 } },
 			bars: { radius: 3 },
 		}}

@@ -69,6 +69,53 @@ rules).
 
 ---
 
+## A mobility session's length follows the day: the rest day carries the long form
+
+2026-11-29
+
+Decided: on the part-based mobility path the longer form now lands on a rest day
+rather than on every second session by index. A rest day is a day with no run,
+strength or sport, and the placement still pairs mobility with a day that already
+has a session first, so a rest day is the fallback. When a composed session lands
+on a rest day it covers one more selected part, so it carries two or more parts
+and runs longer (about eight to eleven minutes at the top of the set ramp); a
+post-run session keeps the base coverage and stays short. The engine works out
+the day each composed session will land on up front, using the same candidate
+order and favorite alternation the placement loop uses, and passes a `long` flag
+into `sessionCoverage`, so the length follows the day rather than a fixed
+`index % 2` alternation. Everything else holds: the anchor dose is committed up
+front and never trimmed, the rotation still covers every selected part across the
+week, and the weekly per-target plateau still caps the set count. If the week's
+budget is already spent, the set count drops and the rest day keeps the short
+form rather than passing the plateau: the long form is the shape, the budget is
+the ceiling.
+
+Why: on a rest day the mobility sessions came out at four to six minutes because
+the short and long forms alternated by session index, so a rest-day session could
+be the short one and a post-run session the long one. The owner expected the rest
+day, which has the time, to carry the longer session. The research supports it:
+the acute flexibility effect is maximised at about four minutes per session and
+the chronic effect plateaus at about ten minutes a week per target muscle, so a
+longer session is fine when it covers more parts and the weekly budget is the
+ceiling (research/wave-7/17b, Ingram 2025). This supersedes the "one more on the
+longer session of a week with room" rule in "Mobility ramps its sets with the
+plan phase, and each session is sized to what it covers" (2026-11-29); the set
+ramp, the up-front anchor commitment and the plateau cap all stay.
+
+Rules out: a long form triggered by session index parity rather than the day; a
+post-run session carrying the long form; a rest-day long form that trims an
+anchor hold or drops a selected part from the rotation; and a session that passes
+the weekly plateau to reach the long form.
+
+See `packages/shared/src/plan/mobility-plan.ts` (`sessionCoverage` takes the long
+flag), `packages/shared/src/plan/engine.ts` (the mobility branch works out each
+composed session's day and passes the flag), and
+`packages/shared/src/plan/stretch-parts.test.ts` (the rest day gets the long
+form, a post-run day stays short, the anchor dose and the rotation hold; the old
+alternation test is updated).
+
+---
+
 ## An insight must change what the runner does next, or say nothing
 
 2026-11-29

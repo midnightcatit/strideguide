@@ -64,6 +64,13 @@ describe('breadcrumbFor', () => {
 		]);
 	});
 
+	it('returns a calendar day to the month it was browsed on', () => {
+		expect(breadcrumbFor('/calendar/day/2026-01-05', '/calendar?m=2027-03')).toEqual([
+			{ label: 'Calendar', href: '/calendar?m=2027-03' },
+			{ label: 'Day', href: '/calendar/day/2026-01-05' },
+		]);
+	});
+
 	it('reads the add form under its tab', () => {
 		expect(breadcrumbFor('/today/add/2026-01-05')).toEqual([
 			{ label: 'Today', href: '/today' },

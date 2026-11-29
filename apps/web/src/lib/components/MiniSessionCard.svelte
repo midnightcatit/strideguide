@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { type ClientLog, type ClientSession, formatDuration, sessionTypeLabel } from '$lib/plan';
 	import { fmtDistance, sessionLabel } from '$lib/prefs.svelte';
-	import SessionIcon from '$lib/components/SessionIcon.svelte';
+	import ModalityMark from '$lib/components/ModalityMark.svelte';
 	import { isStarted } from '$lib/started.svelte';
 	import { isSkipped } from '$lib/skipped.svelte';
 
@@ -65,7 +65,7 @@
 			: 'bg-paper'}"
 >
 	<span class="flex items-center gap-1.5 text-signal-ink">
-		<SessionIcon type={session.type} size="h-3.5 w-3.5" />
+		<ModalityMark modality={session.modality} type={session.type} size="h-3.5 w-3.5" />
 		<span class="tabular truncate text-[10px] uppercase tracking-wide">{sessionTypeLabel(session.type)}</span>
 	</span>
 	<span class="font-display mt-1 truncate text-sm font-semibold {skipped

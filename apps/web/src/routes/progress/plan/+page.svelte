@@ -2,9 +2,9 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { store, ensurePlan, refreshPlan } from '$lib/planStore.svelte';
-	import { fmtDistance } from '$lib/prefs.svelte';
+	import { fmtDistance, prefs } from '$lib/prefs.svelte';
 	import { metricOrigin } from '$lib/metrics';
-	import { formatIsoDay, type ClientWeek } from '$lib/plan';
+	import { formatIsoDay, planWeekOpenIso, type ClientWeek } from '$lib/plan';
 	import { composeWeekWhy } from '@strideguide/shared/plan';
 	import { weekBlurb, isFinalising } from '$lib/weekNarration';
 	import { narrationPun } from '$lib/narrationPuns';
@@ -258,6 +258,7 @@
 		<Card>
 			<ul class="divide-y divide-hairline">
 				{#each weeks as w (w.id)}
+					{@const openIso = planWeekOpenIso(w.startDate, prefs.weekStart)}
 					<li class="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
 						<div class="min-w-0">
 							<p class="text-sm font-medium">
@@ -276,13 +277,39 @@
 								{weekRange(w.startDate, w.endDate)}{#if w.phase} · {w.phase}{/if}
 							</p>
 						</div>
-						<div class="shrink-0 text-right">
-							{#if w.targetVolumeKm}
-								<p class="tabular text-sm">{fmtDistance(w.targetVolumeKm)}</p>
+						<div class="flex shrink-0 items-start gap-1">
+							<div class="text-right">
+								{#if w.targetVolumeKm}
+									<p class="tabular text-sm">{fmtDistance(w.targetVolumeKm)}</p>
+								{/if}
+								<p class="text-[11px] text-steel">
+									{w.sessions.length} {w.sessions.length === 1 ? 'session' : 'sessions'}
+								</p>
+							</div>
+							{#if openIso}
+								<!-- Opens this week on the Today page, at the runner's own week
+								     start. The arrow marks it as leaving the card; the 44px
+								     tap target keeps it reachable without tapping the row. -->
+								<a
+									href={`/today?date=${openIso}`}
+									aria-label={`Open week ${w.weekNumber} in Today`}
+									class="tap-target -mt-1 -mr-1 shrink-0 rounded-lg text-steel hover:text-signal-ink"
+								>
+									<svg
+										class="h-4 w-4"
+										viewBox="0 0 20 20"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="1.8"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										aria-hidden="true"
+									>
+										<path d="M7 13 13 7" />
+										<path d="M8.5 7H13v4.5" />
+									</svg>
+								</a>
 							{/if}
-							<p class="text-[11px] text-steel">
-								{w.sessions.length} {w.sessions.length === 1 ? 'session' : 'sessions'}
-							</p>
 						</div>
 					</li>
 				{/each}

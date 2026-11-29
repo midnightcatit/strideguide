@@ -893,26 +893,25 @@ export function holdSecondsByTarget(perTarget: Map<string, number>, names: Itera
 
 /**
  * The parts a session covers: its anchor part, plus enough of the other selected
- * parts that the week's composed sessions cover them all, and one more on the
- * longer session of a week with room. So a session covering more parts runs
- * longer, a week with few sessions spreads the selection across longer sessions,
- * and the anchor part still leads every session it covers (17b: the weekly
- * distribution is free). When the selection cannot top the session up (a single
- * selected part) the rest comes from the wider part list, so the length can
- * still vary.
+ * parts that the week's composed sessions cover them all, and one more when the
+ * session lands on a rest day, where the day has room for the longer form. So a
+ * session covering more parts runs longer, the rest day carries the long form
+ * rather than a fixed alternation, and the anchor part still leads every session
+ * it covers (17b: the weekly distribution is free). When the selection cannot top
+ * the session up (a single selected part) the rest comes from the wider part
+ * list, so the length can still vary.
  */
 export function sessionCoverage(
 	order: StretchPart[],
 	index: number,
-	perWeek: number,
 	composedCount: number,
+	long: boolean,
 	pool: readonly StretchPart[] = STRETCH_PARTS,
 ): StretchPart[] {
 	const n = order.length;
 	if (n === 0) return [];
 	const anchor = order[index % n]!;
 	const perSession = composedCount > 0 ? Math.ceil(n / composedCount) : n;
-	const long = perWeek >= 2 && index % 2 === 1;
 	const want = Math.max(1, perSession + (long ? 1 : 0));
 	const out: StretchPart[] = [anchor];
 	const others = order.filter((p) => p !== anchor);
