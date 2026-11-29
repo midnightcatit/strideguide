@@ -65,7 +65,8 @@
 			points={weeklyPoints}
 			format={(n) => fmtDistance(n)}
 			minBarRatio={0.04}
-			note="Each bar is one week of distance logged. Empty weeks stay flat, and a light week keeps a small visible bar so a short run still shows."
+			scaleFloor={1}
+			note="Each bar is one week of distance logged. The axis tops out just above your heaviest week and its labels show the scale, so empty weeks stay flat and a light week keeps a small visible bar."
 		/>
 	</section>
 
