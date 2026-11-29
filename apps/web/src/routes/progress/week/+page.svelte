@@ -11,7 +11,7 @@
 	import Card from '$lib/components/Card.svelte';
 	import MetricHeader from '$lib/components/MetricHeader.svelte';
 	import SegmentedBar from '$lib/components/SegmentedBar.svelte';
-	import SessionIcon from '$lib/components/SessionIcon.svelte';
+	import ModalityMark from '$lib/components/ModalityMark.svelte';
 	import PlanError from '$lib/components/PlanError.svelte';
 
 	onMount(() => void ensurePlan());
@@ -75,7 +75,7 @@
 		{#each rows as row (row.session.id)}
 			<li class="flex items-center gap-3 py-3">
 				<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full {row.done ? 'bg-ok-wash text-ok-ink' : row.skipped ? 'bg-sunken text-steel ring-1 ring-hairline-strong' : 'bg-sunken text-steel'}">
-					<SessionIcon type={row.session.type} size="h-4 w-4" />
+					<ModalityMark modality={row.session.modality} type={row.session.type} size="h-4 w-4" />
 				</span>
 				<span class="min-w-0 flex-1">
 					<span class="block truncate text-sm font-medium">{sessionLabel(row.session)}</span>

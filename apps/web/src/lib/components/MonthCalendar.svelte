@@ -21,8 +21,9 @@
 	import { LOAD_RAMP, TRAINING_PROGRESS, loadRampTextChoices } from '$lib/chartPalette';
 
 	// A stable order for a day's modalities in its accessible name, so the same
-	// mix always reads the same way. Strength and mobility also get a corner mark
-	// on the cell; every modality is named in the label.
+	// mix always reads the same way. Running, strength and mobility also get a
+	// mark on the cell, in the same shapes the cards use; every modality is named
+	// in the label.
 	const MODALITY_WORDS: [string, string][] = [
 		['running', 'running'],
 		['walking', 'walking'],
@@ -151,6 +152,7 @@
 			count: number;
 			done: boolean;
 			skipped: boolean;
+			running: boolean;
 			strength: boolean;
 			mobility: boolean;
 			modalities: string[];
@@ -172,6 +174,7 @@
 				count: sessions.length,
 				done: sessions.some((s) => loggedBySession.has(s.id)),
 				skipped: sessions.some((s) => isSkipped(s.id)),
+				running: modSet.has('running'),
 				strength: modSet.has('strength'),
 				mobility: modSet.has('mobility'),
 				modalities: MODALITY_WORDS.filter(([m]) => modSet.has(m)).map(([, w]) => w),
@@ -288,6 +291,9 @@
 			>
 				<span class="tabular text-xs">{cell.day}</span>
 				{#if cell.km}<span class="tabular text-[9px]">{fmtDistance(cell.km)}</span>{/if}
+				{#if cell.running}
+					<span class="absolute left-1/2 top-1 -translate-x-1/2" aria-hidden="true"><ModalityMark modality="running" /></span>
+				{/if}
 				{#if cell.strength}
 					<span class="absolute left-1 top-1" aria-hidden="true"><ModalityMark modality="strength" /></span>
 				{/if}
@@ -320,7 +326,7 @@
 		<span>Skipped</span>
 		<InfoButton
 			term="Pressure"
-			definition="How much a day asks of you, from the length and intensity of its sessions. A stronger tint is a harder day. A dumbbell in the top left marks a strength session and a stretching figure in the top right marks mobility. A green dot means it is done. A grey dot means it has a skipped session."
+			definition="How much a day asks of you, from the length and intensity of its sessions. A stronger tint is a harder day. A running figure in the top middle marks a run, a dumbbell in the top left marks strength, and a stretching figure in the top right marks mobility. A green dot means it is done. A grey dot means it has a skipped session."
 		/>
 	</div>
 	</div>

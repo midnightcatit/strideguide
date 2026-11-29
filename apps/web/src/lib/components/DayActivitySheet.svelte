@@ -11,7 +11,7 @@
 	import { fmtDistance, fmtPace, sessionLabel } from '$lib/prefs.svelte';
 	import { logMs } from '$lib/metrics';
 	import { isSkipped } from '$lib/skipped.svelte';
-	import SessionIcon from '$lib/components/SessionIcon.svelte';
+	import ModalityMark from '$lib/components/ModalityMark.svelte';
 	import { modal } from '$lib/actions';
 	import { sheetOverlay, sheetPanel } from '$lib/motion';
 
@@ -140,7 +140,7 @@
 										? 'bg-sunken text-steel ring-1 ring-hairline-strong'
 										: 'bg-sunken text-steel'}"
 							>
-								<SessionIcon type={r.session?.type ?? 'easy'} size="h-4 w-4" />
+								<ModalityMark modality={r.session?.modality ?? 'running'} type={r.session?.type} size="h-4 w-4" />
 							</span>
 							<div class="min-w-0 flex-1">
 								<div class="flex items-baseline justify-between gap-2">
