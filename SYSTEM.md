@@ -36,9 +36,10 @@ A plan flows through these stages:
    named niggle counts most, then terrain, then the sports they do), anchors it on a fixed first
    hold and a second hold that rotates within the focus, and adds one roaming stretch that cycles
    the whole mobility library. When the runner has selected stretch parts, the anchor instead
-   rotates across those parts so each anchors its own session across the week, and a session grows
-   with the set ramp and the parts it covers, so a week with few sessions spreads the selection
-   across longer sessions; the focus path above is the fallback when nothing is selected. Each
+    rotates across those parts so each anchors its own session across the week, and a session grows
+    with the set ramp and the parts it covers, so the rest day carries the longer form while a
+    post-run day stays short and a week with few sessions spreads the selection across longer
+    sessions; the focus path above is the fallback when nothing is selected. Each
    hold runs a set count that ramps with the plan phase (one set in base, two in build, three at
    the peak), capped so no target passes the weekly plateau and no session passes fifteen minutes.
    Each hold is one step in the workout, with its length in `durationSec` and its rounds in `sets`,
