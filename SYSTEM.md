@@ -69,8 +69,10 @@ records.
   chooses typed intents only, and an out-of-set answer is dropped.
 - **The load model may ease or hold and never build.** No path may raise a week above the engine's
   own curve.
-- **The roughly ten percent weekly ceiling holds.** No positive step exceeds it; the two-week
-  progression ceiling is about thirty percent.
+- **The roughly ten percent weekly ceiling holds, unless a catch-up is owed.** On the gentle ramp no
+  positive step exceeds it and the two-week progression ceiling is about thirty percent. A runner well
+  below what a race goal needs, on a runway too short to reach it gently, gets the evidence-bounded
+  catch-up ceiling instead (about twenty percent a week, squared over two weeks).
 - **A week's prescribed total must not exceed the week's own target.**
 - **No ACWR threshold.** Load is read as a trend; there is no ratio to cross.
 - **No medical diagnosis.** A health risk is redirected, never diagnosed (`coach-safety`).
@@ -91,7 +93,7 @@ this table and fails if a listed test is gone, skipped, or turned into an expect
 | id | invariant | enforced by | test file | kind |
 | --- | --- | --- | --- | --- |
 | backtest-matrix | The backtest runs the full realistic matrix (every goal, level, volume, day set, target and schedule combination) | covers the full realistic matrix | packages/shared/src/plan/plan-quality.test.ts | hard |
-| weekly-progression-ceiling | No build week rises more than about thirty percent over the week two before it | keeps every build week under the two-week progression ceiling | packages/shared/src/plan/plan-quality.test.ts | hard |
+| weekly-progression-ceiling | No build week rises more than the two-week progression ceiling the ramp used: about thirty percent on the gentle ramp, or the square of the catch-up ceiling (about forty-four percent at twenty percent a week) on a catch-up | keeps every build week under the two-week progression ceiling | packages/shared/src/plan/plan-quality.test.ts | hard |
 | long-run-share-ceiling | The long run is at most half the week it is delivered in, or the higher low-volume share on a short week | keeps the long run within its share of the week, half at normal volume | packages/shared/src/plan/plan-quality.test.ts | hard |
 | long-run-absolute-ceiling | The long run never passes the goal's own maximum | keeps the long run under the goal ceiling | packages/shared/src/plan/plan-quality.test.ts | hard |
 | quality-count-cap | A week carries at most two hard sessions, one for a beginner, none in recovery | keeps the hard-session count within the cap | packages/shared/src/plan/plan-quality.test.ts | hard |
@@ -103,7 +105,7 @@ this table and fails if a listed test is gone, skipped, or turned into an expect
 | phase-shape | A race plan runs base, build, peak and taper, and lands the race in a taper week | holds the phase shape and lands the race in the taper | packages/shared/src/plan/plan-quality.test.ts | hard |
 | load-model-never-builds | The load model may ease or hold a week, never raise it above the engine's curve | a stricter load intent beats an AI build intent, never the other way | packages/shared/src/plan/load-wiring.test.ts | hard |
 | load-model-never-raises | Folding the load read onto the engine shapes only ever lowers a week | lowers an AI build to the model ease, and never raises a week | packages/shared/src/plan/load.test.ts | hard |
-| long-run-ten-percent-step | The long run builds without a step over the roughly ten percent weekly ceiling | still holds the roughly ten percent weekly ceiling on the long run | packages/shared/src/plan/engine.test.ts | hard |
+| long-run-ten-percent-step | The long run builds without a step over the roughly ten percent weekly ceiling on a plan that does not need to catch up | still holds the roughly ten percent weekly ceiling on the long run | packages/shared/src/plan/engine.test.ts | hard |
 | long-run-goal-cap | The long run never passes the goal peak | never lets the long run pass the goal peak, even on a huge week | packages/shared/src/plan/engine.test.ts | hard |
 | taper-not-heavier-than-peak | A taper week is never heavier than the peak | never lets a taper week be heavier than the peak | packages/shared/src/plan/engine.test.ts | hard |
 | recovery-under-reached-peak | Post-race recovery weeks stay under the peak the plan actually reached | keeps the post-race recovery weeks under the peak the plan reached | packages/shared/src/plan/engine.test.ts | hard |

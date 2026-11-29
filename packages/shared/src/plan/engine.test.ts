@@ -1593,10 +1593,20 @@ describe('a profile with no progression rules', () => {
 
 describe('race-relative long run and post-race recovery', () => {
 	const half = GOAL_PROFILES.find((g) => g.slug === 'half-marathon')!;
+	// The half profile's long-run goal: the fraction of the race distance, inside
+	// the profile's own cap. Read from the profile so a profile change (the half
+	// long run now builds to the race distance) does not silently break these.
+	const halfPeak = Math.min(
+		(half.longRun?.peakFractionOfRace ?? 0) * 21.0975,
+		half.longRun?.maxKm ?? 0,
+	);
 
-	it('builds the long run toward the goal, not only the base', () => {
+	it('builds the long run to the goal when a catch-up fits the runway', () => {
 		// The regression this protects: a beginner at 12.9 km a week (8 miles) used
-		// to get a 19-week half plan whose longest run never passed 6.3 km (3.9 mi).
+		// to get a 19-week half plan whose longest run never passed 6.3 km (3.9 mi),
+		// and warned it fell short of the goal. The catch-up ramp now carries the
+		// long run to the goal's own peak in the weeks available, so the plan no
+		// longer ships a long run well under what a half marathon wants.
 		const p = generatePlan({
 			profile: half,
 			baseline: { experience: 'beginner', weeklyKm: 12.9, buildPreference: 'ease-in' },
@@ -1608,14 +1618,71 @@ describe('race-relative long run and post-race recovery', () => {
 			(w) => w.sessions.find((s) => s.type === 'long')?.prescription.targetDistanceKm ?? 0,
 		);
 		const peak = Math.max(...longs);
-		// Past the share ceiling the week itself has to grow, and a beginner's week
-		// grows at a deliberately gentle ~7 percent a week, so about 12 km is the
-		// honest ceiling here, against the 6.3 km the old share-only rule gave. The
-		// plan also warns that the goal itself wants more.
-		expect(peak).toBeGreaterThan(10);
-		expect(p.meta.warnings?.some((w) => w.includes('close the gap'))).toBe(true);
+		// The goal peak: the fraction of the half marathon distance, inside the cap.
+		expect(peak).toBeCloseTo(halfPeak, 0);
+		// Reaching the goal means no "close the gap" warning.
+		expect((p.meta.warnings ?? []).some((w) => w.includes('close the gap'))).toBe(false);
+		// The plan used the catch-up ramp, not the gentle one.
+		expect(p.meta.catchUp).toBe(true);
 		// The peak lands in the peak phase, not halfway through the plan.
 		expect(p.weeks[longs.indexOf(peak)]!.phase).toBe('peak');
+	});
+
+	it('reaches the goal peak for a very low start within the runway', () => {
+		// The reported case: a half-marathon beginner at 6.4 km a week, easing in on
+		// a Friday, whose long run used to peak at 7.7 km (about 41 percent of the
+		// goal) and warn. The catch-up carries it to the goal peak inside the
+		// runway, and no week rises past the catch-up ceiling.
+		const p = generatePlan({
+			profile: half,
+			baseline: { experience: 'beginner', weeklyKm: 6.4, buildPreference: 'ease-in' },
+			availableDays: [0, 2, 4, 6],
+			startDate: '2026-11-27',
+			targetDate: '2027-04-04',
+		});
+		expect(p.meta.catchUp).toBe(true);
+		const longs = p.weeks.map(
+			(w) => w.sessions.find((s) => s.type === 'long')?.prescription.targetDistanceKm ?? 0,
+		);
+		expect(Math.max(...longs)).toBeGreaterThanOrEqual(halfPeak - 0.5);
+		expect((p.meta.warnings ?? []).some((w) => w.includes('close the gap'))).toBe(false);
+		const vols = p.weeks.filter((w) => w.phase !== 'recovery').map((w) => w.targetVolumeKm);
+		for (let i = 2; i < vols.length; i++) {
+			const prev = vols[i - 1]!;
+			const prev2 = vols[i - 2]!;
+			const ref = prev < prev2 ? prev2 : prev;
+			const ceiling = prev < prev2 ? Math.pow(1.2, 2) : 1.2;
+			expect(vols[i]!).toBeLessThanOrEqual(ref * ceiling + 0.35);
+		}
+	});
+
+	it('keeps a steady ramp for a runner already at the goal volume', () => {
+		// 30 km a week is already a half-marathon training volume, so the gentle
+		// ramp reaches the goal peak on its own: no catch-up, no push.
+		const p = generatePlan({
+			profile: half,
+			baseline: { experience: 'beginner', weeklyKm: 30, buildPreference: 'ease-in' },
+			availableDays: [0, 2, 4, 6],
+			startDate: '2026-11-27',
+			targetDate: '2027-04-04',
+		});
+		expect(p.meta.catchUp).toBeUndefined();
+		const longs = p.weeks.map(
+			(w) => w.sessions.find((s) => s.type === 'long')?.prescription.targetDistanceKm ?? 0,
+		);
+		expect(Math.max(...longs)).toBeCloseTo(halfPeak, 0);
+		// Kept gentle: every full build week holds the normal ceiling, a stepback
+		// week measured over two. Week one is the short ease-in week, exempt.
+		const vols = p.weeks
+			.filter((w) => w.phase === 'base' || w.phase === 'build' || w.phase === 'peak')
+			.map((w) => w.targetVolumeKm);
+		for (let i = 2; i < vols.length; i++) {
+			const prev = vols[i - 1]!;
+			const prev2 = vols[i - 2]!;
+			const ref = prev < prev2 ? prev2 : prev;
+			const ceiling = prev < prev2 ? 1.3 : 1.1;
+			expect(vols[i]!).toBeLessThanOrEqual(ref * ceiling + 0.5);
+		}
 	});
 
 	it("adds the goal's easy weeks after race day", () => {
