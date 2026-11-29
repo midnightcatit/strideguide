@@ -17,8 +17,10 @@ out. It cites the file or PR that shows the decision.
 Decided: the Today week-so-far card and the Progress week metrics group by the
 runner's calendar week (their week start, Monday by default and Sunday when they
 set it), not the plan's own week. A calendar week runs from the runner's week
-start to the day before the next one, so a plan that began on a Sunday shows only
-that Sunday when the week starts on Monday. The week boundary is extracted into
+start to the day before the next one, so in its first week a plan that began on a
+Sunday shows only that Sunday when the week starts on Monday: that calendar week
+ends on the plan's first day, and the Monday after opens the next one. The week
+boundary is extracted into
 `apps/web/src/lib/calendarWeek.ts` (`calendarWeek`, `startOfWeekIso`,
 `weekColumn`, `weekdayIndexFromIso`, `weekDates`) with a colocated test, and
 `plan.ts` re-exports the week helpers so there is one implementation. The weekly
