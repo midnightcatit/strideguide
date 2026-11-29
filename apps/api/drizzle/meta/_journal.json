@@ -162,6 +162,13 @@
       "when": 1795718697433,
       "tag": "0022_bitter_sway",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "6",
+      "when": 1795980255156,
+      "tag": "0023_condemned_magik",
+      "breakpoints": true
     }
   ]
 }

@@ -453,6 +453,13 @@ export const dayInsights = sqliteTable(
 		date: text('date').notNull(),
 		/** The insight text, already through the writing sanitizer. */
 		body: text('body').notNull(),
+		/**
+		 * A written read, or the explicit empty state when nothing was worth
+		 * flagging. Stored, not inferred, so the display styles the two apart.
+		 */
+		kind: text('kind', { enum: ['insight', 'empty'] })
+			.notNull()
+			.default('insight'),
 		/** A small hash of the day's logs, so a changed day regenerates. */
 		fingerprint: text('fingerprint').notNull(),
 		createdAt,
