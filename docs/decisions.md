@@ -10,6 +10,56 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## A narration pass writes only while the week it describes is unchanged, and never reports a newer plan ready
+
+2026-11-29
+
+Decided: the week-paragraph pass is guarded against a rebuild that lands while it
+is running, in the follow-up to the narration change above.
+
+- **A per-week revision.** `plan_weeks.narration_revision` (migration 0025) is
+  bumped every time a rebuild replaces a week in place. A pass reads each week's
+  revision before it calls the model and writes its paragraph only while the
+  revision is unchanged, so a pass that started before a rebuild writes nothing
+  for a week the rebuild moved on. This is why the pass is scheduled after the
+  response but is still safe: the guarantee is in the write, not in timing.
+- **A plan-level token.** Each rebuild marks the plan `pending` with a fresh
+  `narrationToken` before it schedules its pass. A pass flips the plan to `ready`
+  only while its token is still the current one, so a slow pass cannot report a
+  newer plan as finalised. The pending write is made before the pass is
+  scheduled, so a fast pass cannot be overwritten back to pending.
+- **Facts come from the complete plan.** The pass reads `totalWeeks`, the
+  previous week's volume and the long-run peak from the whole updated week list,
+  not from the slice a rebuild touched. Volumes are summed from sessions rather
+  than a stored total, so a week rebuilt from the runner's own sessions still
+  reports its load. `/adapt`, `/preview` and the admin rebuild all build facts
+  this way; `/preview` also rewrites the edited first week's paragraph when its
+  sessions changed.
+- **The guards are stricter.** The gate now rejects a distance written in words
+  ("twelve kilometres"), not only digits, and understands the teens and tens, so
+  an unsupported quantity in words ("thirteen hard sessions") is caught. The
+  race clause counts completed seven-day intervals, so a race inside the current
+  week reads as race week.
+
+Why: a paragraph is stored prose about a plan the runner read. If a rebuild
+replaces the week, prose built from the old numbers must not land, and the plan
+must not read as finalised while newer text is still coming. The engine decides
+the plan; the paragraph only narrates it, and it has to narrate the version that
+exists.
+
+Rules out: a stale pass restoring obsolete prose after a rebuild; a superseded
+pass marking a newer plan ready; facts read from a partial week list; and a
+distance or an unsupported quantity slipping through in words. Files:
+`packages/shared/src/db/schema.ts` (the revision column), `apps/api/drizzle/0025_*`
+(the migration), `apps/api/src/lib/week-narration.ts` (the guard, the complete-plan
+facts, the number-word gate), `apps/api/src/routes/plans.ts` (`replaceWeeks`,
+`/adapt`, `/preview`), `apps/api/src/routes/admin.ts` (the admin rebuild now
+schedules its pass). Tests: `apps/api/src/lib/week-narration.test.ts` (the stale
+write refusal, the token guard, the race-week boundary, the number-word gate, the
+complete-plan facts).
+
+---
+
 ## The week paragraph and the session why are written from the plan's own data, and the session whys are written on demand
 
 2026-11-29

@@ -162,6 +162,12 @@ export const planWeeks = sqliteTable(
 		 * deterministic week reason while it is absent.
 		 */
 		narrationText: text('narration_text'),
+		/**
+		 * Bumped whenever a rebuild replaces the week. A narration pass reads this
+		 * before it generates and writes only while it is unchanged, so a slow pass
+		 * can never overwrite a rebuilt week's paragraph with stale prose.
+		 */
+		narrationRevision: integer('narration_revision').notNull().default(0),
 		startDate: text('start_date'),
 		endDate: text('end_date'),
 	},

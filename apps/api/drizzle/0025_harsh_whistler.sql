@@ -1,0 +1,1 @@
+ALTER TABLE `plan_weeks` ADD `narration_revision` integer DEFAULT 0 NOT NULL;

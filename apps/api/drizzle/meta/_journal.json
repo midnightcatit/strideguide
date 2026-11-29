@@ -176,6 +176,13 @@
       "when": 1795990359411,
       "tag": "0024_soft_selene",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1795991704921,
+      "tag": "0025_harsh_whistler",
+      "breakpoints": true
     }
   ]
 }
