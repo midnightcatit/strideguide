@@ -496,12 +496,13 @@
 	// bounded scroll region so the question, not the list, sets the page height. The
 	// favourites picker caps only below sm, since its own lists take over scrolling
 	// from sm up; that keeps one vertical scroller live at any width, never two.
-	// Every step body carries a small inset, a padding with a matching negative
-	// margin, so a focused control's outline is not clipped at the scroll edge; the
-	// inset leaves the content exactly where it was.
+	// Every step body carries a small inset so a focused control's outline is not
+	// clipped at the scroll edge. The horizontal inset uses a matching negative
+	// margin to leave content where it was; the vertical inset is padding, paired
+	// with a smaller frame top margin so the first row keeps its old spacing.
 	const stepScrollClass = $derived(
 		[
-			'px-1.5 -mx-1.5',
+			'px-1.5 -mx-1.5 py-1.5',
 			step.id === 'favorites'
 				? 'max-h-[45vh] sm:max-h-none'
 				: step.id === 'goal' ||
@@ -1385,7 +1386,7 @@
 			<h1 bind:this={stepHeading} tabindex="-1" class="font-display mt-6 text-2xl font-bold outline-none">{step.title}</h1>
 			<p class="mt-2 text-sm leading-relaxed text-steel">{step.lede}</p>
 
-			<ScrollArea frameClass="mt-5" class={stepScrollClass} label={step.title}>
+			<ScrollArea frameClass="mt-3.5" class={stepScrollClass} label={step.title}>
 				{#if step.id === 'about'}
 					<div class="grid gap-4">
 						<label class="block">

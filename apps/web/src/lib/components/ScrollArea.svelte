@@ -28,8 +28,9 @@
 
 	let body = $state<HTMLElement | null>(null);
 	let content = $state<HTMLElement | null>(null);
-	// Whether there is more to scroll in each direction. Both false until measured,
-	// and both false when the content fits, so a short list shows no fade at all.
+	// Whether there is more to scroll. False until measured, and false when the
+	// content fits, so a short list shows no fade and, importantly, does not trap
+	// the page's own scroll (see the note on sg-contains below).
 	let overflow = $state(false);
 	let atTop = $state(true);
 	let atBottom = $state(true);
@@ -55,11 +56,15 @@
 </script>
 
 <div class="sg-scroll-frame {frameClass}">
-	<!-- The box scrolls. scroll-modern keeps the app wide scrollbar rule in force;
-	     overscroll-behavior stops the scroll chaining to the page behind. The body
-	     carries the caller's sizing class. -->
+	<!-- The box scrolls. scroll-modern keeps the app wide scrollbar rule in force.
+	     The body carries the caller's sizing class. sg-contains is set only while
+	     the box actually has somewhere to scroll, so a body that grows with its
+	     content never pins a scroll gesture: a scroll container with no overflow is
+	     always at its boundary, and overscroll-behavior: contain there would stop
+	     the page behind from scrolling at all. -->
 	<div
 		class="sg-scroll-body scroll-modern {className}"
+		class:sg-contains={overflow}
 		bind:this={body}
 		onscroll={measure}
 		role={label ? 'region' : undefined}
@@ -83,6 +88,13 @@
 	.sg-scroll-body {
 		overflow-y: auto;
 		overflow-x: hidden;
+	}
+	/*
+	 * Trap the scroll only when the box has overflow of its own. A region that fits
+	 * its content is always at a scroll boundary, so contain there would block the
+	 * page from scrolling while the finger is over the region.
+	 */
+	.sg-scroll-body.sg-contains {
 		overscroll-behavior: contain;
 	}
 	/*
