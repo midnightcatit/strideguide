@@ -11,7 +11,8 @@
 	import { ensureHealth, healthFor } from '$lib/healthCache.svelte';
 	import { summary, ensureSummary } from '$lib/summaryStore.svelte';
 	import { fmtDistance, fmtPace, convertPaceDelta, paceDeltaUnit, sessionLabel } from '$lib/prefs.svelte';
-	import { weekPreview, trainedDays, currentStreak, weeklyKmSeries, logMs } from '$lib/metrics';
+	import { weekPreview, trainedDays, currentStreak, logMs } from '$lib/metrics';
+	import { planWeekVolumes, volumeWindow } from '$lib/volume';
 	import { TRAINING_LOAD, TRAINING_PACE } from '$lib/chartPalette';
 	import Card from '$lib/components/Card.svelte';
 	import ProgressRing from '$lib/components/ProgressRing.svelte';
@@ -81,23 +82,11 @@
 	const week = $derived(
 		weekPreview(todayWeek?.sessions.map((s) => s.id) ?? [], loggedIds, skippedSet),
 	);
-	const weekKm = $derived(
-		todayWeek
-			? todayWeek.sessions
-					.filter((s) => s.modality === 'running')
-					.reduce((sum, s) => sum + (s.prescription?.targetDistanceKm ?? 0), 0)
-			: 0,
-	);
-	const weekDoneKm = $derived(
-		todayWeek
-			? todayWeek.sessions
-					.filter((s) => s.modality === 'running')
-					.reduce((sum, s) => {
-						const log = store.logs.find((l) => l.sessionId === s.id);
-						return sum + (log?.runStats?.distanceKm ?? 0);
-					}, 0)
-			: 0,
-	);
+	// The volume surface reads its own plan-week window: the headline stands on
+	// the plan's target for the current week, and the strip on the completed weeks
+	// around it.
+	const volumeWeeks = $derived(planWeekVolumes(store.plan?.weeks ?? [], store.logs, todayIso));
+	const volume = $derived(volumeWindow(volumeWeeks, { recent: 6, upcoming: 3 }));
 	const logDays = $derived(trainedDays(store.logs));
 	const streak = $derived(currentStreak(logDays, todayIso));
 	const skippedDaySet = $derived.by(() => {
@@ -108,8 +97,6 @@
 		}
 		return out;
 	});
-	const weekly = $derived(weeklyKmSeries(store.logs, todayIso, 6));
-
 	// The last three logged sessions, one row each: a re-log or an edit replaces
 	// the previous entry for that session.
 	const recentLogs = $derived.by(() => {
@@ -283,7 +270,7 @@
 				from="/progress"
 			/>
 			<StreakPreviewCard {streak} trainedDays={logDays} skippedDays={skippedDaySet} {todayIso} from="/progress" />
-			<VolumePreviewCard doneKm={weekDoneKm} plannedKm={weekKm} {weekly} from="/progress" />
+			<VolumePreviewCard current={volume.current} recent={volume.recent} upcoming={volume.upcoming} from="/progress" />
 		</div>
 	</section>
 
