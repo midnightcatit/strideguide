@@ -289,17 +289,15 @@
 					? 'border-hairline'
 					: 'border-transparent opacity-40'}"
 			>
-				<span class="tabular text-xs">{cell.day}</span>
-				{#if cell.km}<span class="tabular text-[9px]">{fmtDistance(cell.km)}</span>{/if}
-				{#if cell.running}
-					<span class="absolute left-1/2 top-1 -translate-x-1/2" aria-hidden="true"><ModalityMark modality="running" /></span>
+				{#if cell.running || cell.strength || cell.mobility}
+					<span class="flex h-2 items-center justify-center gap-0.5" aria-hidden="true">
+						{#if cell.running}<ModalityMark modality="running" />{/if}
+						{#if cell.strength}<ModalityMark modality="strength" />{/if}
+						{#if cell.mobility}<ModalityMark modality="mobility" />{/if}
+					</span>
 				{/if}
-				{#if cell.strength}
-					<span class="absolute left-1 top-1" aria-hidden="true"><ModalityMark modality="strength" /></span>
-				{/if}
-				{#if cell.mobility}
-					<span class="absolute right-1 top-1" aria-hidden="true"><ModalityMark modality="mobility" /></span>
-				{/if}
+				<span class="tabular text-xs leading-none">{cell.day}</span>
+				{#if cell.km}<span class="tabular text-[9px] leading-none">{fmtDistance(cell.km)}</span>{/if}
 				{#if cell.done}
 					<span
 						class="absolute bottom-1 right-1 h-1.5 w-1.5 rounded-full"
@@ -326,7 +324,7 @@
 		<span>Skipped</span>
 		<InfoButton
 			term="Pressure"
-			definition="How much a day asks of you, from the length and intensity of its sessions. A stronger tint is a harder day. A running figure in the top middle marks a run, a dumbbell in the top left marks strength, and a stretching figure in the top right marks mobility. A green dot means it is done. A grey dot means it has a skipped session."
+			definition="How much a day asks of you, from the length and intensity of its sessions. A stronger tint is a harder day. A running figure at the top of the day marks a run, a dumbbell marks strength and a stretching figure marks mobility. A green dot means it is done. A grey dot means it has a skipped session."
 		/>
 	</div>
 	</div>
