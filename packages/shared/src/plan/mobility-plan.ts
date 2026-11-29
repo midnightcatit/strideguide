@@ -20,6 +20,7 @@
 import type { Baseline, TerrainPreference } from '../types';
 import { COOLDOWN_STRETCHES, EXTRA_STRETCHES, WARMUP_DRILLS, type Drill } from './mobility';
 import { DYNAMIC_DRILLS, findDrill } from './stretches';
+import { STRETCH_PARTS, stretchPartsForTerms, type StretchPart } from './workout-filters';
 
 /** The area a stretch session can bias toward. */
 export type StretchFocus =
@@ -481,11 +482,30 @@ export function pickRoamingIndex(
 	startIndex: number,
 	exclude: string[] = [],
 ): number {
-	const blocked = new Set([...ANCHOR_STRETCHES[focus], ...exclude]);
+	return pickRoamingIndexFrom([...ANCHOR_STRETCHES[focus], ...exclude], ledger, startIndex);
+}
+
+/**
+ * The roaming cursor over one set of held-out names. The scan walks the shared
+ * order from the cursor and returns the first stretch that is not held out, works
+ * none of the avoided parts, and whose targets all still fit under the weekly
+ * plateau, or -1 when none does. Passing the names directly lets the part-based
+ * builder hold out the day's own anchors, and the avoided parts let its roam
+ * cover the parts not anchored that day.
+ */
+export function pickRoamingIndexFrom(
+	blockedNames: Iterable<string>,
+	ledger: Map<string, number>,
+	startIndex: number,
+	avoidParts: Iterable<StretchPart> = [],
+): number {
+	const blocked = new Set(blockedNames);
+	const avoid = new Set(avoidParts);
 	for (let i = 0; i < ROAMING_ORDER.length; i++) {
 		const index = (startIndex + i) % ROAMING_ORDER.length;
 		const name = ROAMING_ORDER[index]!;
 		if (blocked.has(name)) continue;
+		if (stretchPartsForDrill(name).some((part) => avoid.has(part))) continue;
 		const drill = findDrill(name);
 		if (!drill) continue;
 		const add = drill.durationSec * HOLD_ROUNDS;
@@ -542,6 +562,236 @@ export function mobilityAnchorFocuses(baseline: Baseline): MobilityAnchorFocuses
 	const secondary =
 		ranked[1] ?? STRETCH_FOCUSES.find((f) => f !== 'general' && f !== primary) ?? primary;
 	return { primary, secondary };
+}
+
+/* ---------------- finer stretch parts, chosen by the runner (17b) ---------------- */
+
+/**
+ * The finer parts a drill stretches, folded to the stretch vocabulary from the
+ * drill's own targets, through the same body-part map the workout filter uses. A
+ * hold that names several muscles (a hip flexor hold that also reaches the
+ * rectus femoris) files under each part it works.
+ */
+export function stretchPartsForDrill(name: string): StretchPart[] {
+	const drill = findDrill(name);
+	if (!drill) return [];
+	return stretchPartsForTerms(drill.targets);
+}
+
+/**
+ * The isolating holds added to the library for the parts whose own holds cannot
+ * make a disjoint anchor pair. A part's two anchors must share no target, or a
+ * single part anchoring every session would run one muscle past the weekly
+ * plateau (17b); the leg parts in the library all share their headline muscle, so
+ * each gets one added hold that names a different muscle of the same part. Each
+ * is a real, runnable hold and cites the stretch library it extends.
+ */
+export const ADDED_HOLDS: string[] = [
+	'Side-lying vastus lateralis stretch',
+	'Seated hamstring stretch with leg rotation',
+	'Standing gracilis stretch',
+	'Soleus wall stretch',
+	'Couch stretch for the hip flexors',
+	'Corner chest stretch',
+];
+
+/**
+ * The static holds the part routines draw from: the classic roaming order plus
+ * the added isolating holds. Movement drills stay out, since they are warm-up
+ * work and never count toward the static dose.
+ */
+export const STRETCH_HOLD_POOL: string[] = [...ROAMING_ORDER, ...ADDED_HOLDS];
+
+/** Every static hold that works a part, in library order. */
+export const STRETCH_PART_HOLDS: Record<StretchPart, string[]> = (() => {
+	const out = {} as Record<StretchPart, string[]>;
+	for (const part of STRETCH_PARTS) {
+		out[part] = STRETCH_HOLD_POOL.filter((name) => stretchPartsForDrill(name).includes(part));
+	}
+	return out;
+})();
+
+/**
+ * The two signature holds a part anchors on. Both work the part and share no
+ * canonical target with each other, so the part's weekly dose splits across two
+ * muscles and stays under the static plateau even when one part anchors every
+ * session. Where the library cannot give a disjoint pair the added hold fills the
+ * gap; a hold that reaches across parts (the glute hold that also opens the hip)
+ * is used only where it keeps the pair disjoint.
+ */
+export const STRETCH_PART_ANCHORS: Record<StretchPart, string[]> = {
+	quads: ['Standing quad stretch', 'Side-lying vastus lateralis stretch'],
+	hamstrings: ['Standing hamstring stretch', 'Seated hamstring stretch with leg rotation'],
+	glutes: ['Seated glute figure-4 stretch', 'Standing cross-over abductor stretch'],
+	calves: ['Standing straight-knee calf stretch', 'Soleus wall stretch'],
+	adductors: ['Seated butterfly adductor stretch', 'Standing gracilis stretch'],
+	hips: ['Hip flexor stretch', 'Couch stretch for the hip flexors'],
+	chest: ['Doorway chest stretch', 'Corner chest stretch'],
+	back: ['Kneeling lat stretch', 'Neck side bend (upper trapezius stretch)'],
+	shoulders: ['Cross-body shoulder stretch', 'Neck side bend (upper trapezius stretch)'],
+};
+
+/** Two dynamic loosen-up drills per part, run before the holds. */
+export const STRETCH_PART_DYNAMIC: Record<StretchPart, string[]> = {
+	quads: ['High knees', 'Leg swings (front to back)'],
+	hamstrings: ['Leg swings (front to back)', 'Straight-leg runs'],
+	glutes: ['Walking hip openers', 'Hip circles'],
+	calves: ['Ankling', 'Ankle rocks'],
+	adductors: ['Leg swings (side to side)', 'Carioca'],
+	hips: ['Hip circles', 'Walking hip openers'],
+	chest: ['Arm circles', 'Cat-cow'],
+	back: ['Cat-cow', 'Thoracic rotations (quadruped t-spine)'],
+	shoulders: ['Arm circles', 'Thoracic rotations (quadruped t-spine)'],
+};
+
+/** The area name a part-based session title carries. */
+export const STRETCH_PART_TITLE: Record<StretchPart, string> = {
+	quads: 'Quads',
+	hamstrings: 'Hamstrings',
+	glutes: 'Glutes',
+	calves: 'Calves',
+	adductors: 'Adductors',
+	hips: 'Hips and hip flexors',
+	chest: 'Chest',
+	back: 'Back and lats',
+	shoulders: 'Shoulders',
+};
+
+/** The same parts, phrased to sit inside a sentence. */
+export const STRETCH_PART_PHRASE: Record<StretchPart, string> = {
+	quads: 'your quads',
+	hamstrings: 'your hamstrings',
+	glutes: 'your glutes',
+	calves: 'your calves',
+	adductors: 'your inner thighs',
+	hips: 'your hips and hip flexors',
+	chest: 'your chest',
+	back: 'your back and lats',
+	shoulders: 'your shoulders',
+};
+
+/**
+ * The parts the runner selected in onboarding, all that apply, in vocabulary
+ * order. Undefined when nothing was selected, which is the signal to keep the
+ * older vote-driven focus so an existing plan does not change.
+ */
+export function selectedStretchParts(baseline: Baseline): StretchPart[] | undefined {
+	const selected = baseline.stretchParts;
+	if (!selected || selected.length === 0) return undefined;
+	const chosen = STRETCH_PARTS.filter((part) => selected.includes(part));
+	return chosen.length > 0 ? chosen : undefined;
+}
+
+/** Niggle keywords and the finer parts each points at, a named niggle counting most. */
+export const NIGGLE_PARTS: { keyword: string; parts: StretchPart[] }[] = [
+	{ keyword: 'knee', parts: ['hips', 'quads'] },
+	{ keyword: 'itb', parts: ['glutes', 'hips'] },
+	{ keyword: 'iliotibial', parts: ['glutes', 'hips'] },
+	{ keyword: 'hip', parts: ['hips'] },
+	{ keyword: 'glute', parts: ['glutes'] },
+	{ keyword: 'piriformis', parts: ['glutes'] },
+	{ keyword: 'groin', parts: ['adductors'] },
+	{ keyword: 'hamstring', parts: ['hamstrings'] },
+	{ keyword: 'calf', parts: ['calves'] },
+	{ keyword: 'calves', parts: ['calves'] },
+	{ keyword: 'achilles', parts: ['calves'] },
+	{ keyword: 'quad', parts: ['quads'] },
+	{ keyword: 'ankle', parts: ['calves'] },
+	{ keyword: 'foot', parts: ['calves'] },
+	{ keyword: 'plantar', parts: ['calves'] },
+	{ keyword: 'shin', parts: ['calves'] },
+	{ keyword: 'back', parts: ['back'] },
+	{ keyword: 'neck', parts: ['shoulders', 'back'] },
+	{ keyword: 'shoulder', parts: ['shoulders'] },
+	{ keyword: 'posture', parts: ['back', 'chest'] },
+	{ keyword: 'chest', parts: ['chest'] },
+];
+
+/** Terrain and the finer parts it loads. */
+export const TERRAIN_PARTS: Record<TerrainPreference, StretchPart[]> = {
+	hilly: ['calves', 'hamstrings'],
+	flat: ['calves'],
+	mixed: ['hips', 'glutes'],
+};
+
+/** Sports and the finer parts each points at, a lighter signal than a niggle. */
+export const ACTIVITY_PARTS: { keyword: string; parts: StretchPart[] }[] = [
+	{ keyword: 'bike', parts: ['hips', 'glutes'] },
+	{ keyword: 'cycle', parts: ['hips', 'glutes'] },
+	{ keyword: 'soccer', parts: ['hamstrings', 'quads'] },
+	{ keyword: 'football', parts: ['hamstrings', 'quads'] },
+	{ keyword: 'rugby', parts: ['hamstrings', 'quads'] },
+	{ keyword: 'run', parts: ['hamstrings', 'calves'] },
+	{ keyword: 'swim', parts: ['shoulders', 'back'] },
+	{ keyword: 'row', parts: ['back', 'shoulders'] },
+	{ keyword: 'tennis', parts: ['shoulders', 'chest'] },
+	{ keyword: 'climb', parts: ['back', 'shoulders'] },
+];
+
+/** The vote each selected part carries: a niggle three, the terrain two, a sport one. */
+export function mobilityPartVotes(baseline: Baseline): Map<StretchPart, number> {
+	const votes = new Map<StretchPart, number>();
+	const add = (parts: StretchPart[], weight: number) =>
+		parts.forEach((p) => votes.set(p, (votes.get(p) ?? 0) + weight));
+
+	const niggles = (baseline.niggles ?? '').toLowerCase();
+	for (const { keyword, parts } of NIGGLE_PARTS) if (niggles.includes(keyword)) add(parts, 3);
+
+	if (baseline.terrain) add(TERRAIN_PARTS[baseline.terrain], 2);
+
+	const activities = [
+		...(baseline.crossTraining ?? []),
+		...(baseline.crossTrainingSchedule ?? []).map((s) => s.activity),
+		baseline.customActivity ?? '',
+	]
+		.join(' ')
+		.toLowerCase();
+	for (const { keyword, parts } of ACTIVITY_PARTS) if (activities.includes(keyword)) add(parts, 1);
+
+	return votes;
+}
+
+/**
+ * The selected parts ordered by the runner's own answers: the part with the most
+ * votes anchors first, ties kept in vocabulary order, and a part with no votes
+ * sits after the voted ones. This is the order the anchor rotates through, so the
+ * niggle, terrain and activity votes still decide which part anchors first (17b).
+ */
+export function orderStretchParts(parts: StretchPart[], baseline: Baseline): StretchPart[] {
+	const votes = mobilityPartVotes(baseline);
+	return [...parts].sort((a, b) => (votes.get(b) ?? 0) - (votes.get(a) ?? 0));
+}
+
+/** A part's anchor holds, each at the 17b dose of two rounds. */
+export function partAnchorHolds(part: StretchPart): Drill[] {
+	return STRETCH_PART_ANCHORS[part]
+		.map((name) => findDrill(name))
+		.filter((d): d is Drill => Boolean(d))
+		.map((d) => ({ ...d, rounds: HOLD_ROUNDS }));
+}
+
+/**
+ * One part-based session's routine: the anchor part's two dynamic drills, then
+ * the anchor holds of every covered part at two rounds each, then the roaming
+ * hold when there is one. A hold shared by two covered parts runs once. Each
+ * covered part keeps its full 17b dose; the rotation only changes which parts a
+ * session covers, never the dose they get.
+ */
+export function partSessionRoutine(
+	anchor: StretchPart,
+	covered: StretchPart[],
+	roaming: string | undefined,
+): Drill[] {
+	const dynamic = STRETCH_PART_DYNAMIC[anchor]
+		.map((name) => findDrill(name))
+		.filter((d): d is Drill => Boolean(d))
+		.slice(0, 2);
+	const anchorNames = [...new Set(covered.flatMap((part) => STRETCH_PART_ANCHORS[part]))];
+	const holds = [...anchorNames, ...(roaming ? [roaming] : [])]
+		.map((name) => findDrill(name))
+		.filter((d): d is Drill => Boolean(d))
+		.map((d) => ({ ...d, rounds: HOLD_ROUNDS }));
+	return [...dynamic, ...holds];
 }
 
 /* ------------------- run warm-up and cool-down rotation ------------------ */

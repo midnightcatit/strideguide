@@ -1,5 +1,7 @@
 /** Shared domain types for Stride Guide. */
 
+import type { StretchPart } from './plan/workout-filters';
+
 /**
  * Every modality the plan and imported activities can carry, as one shared set.
  * A planned session and a connector activity both draw from this list, so the
@@ -161,6 +163,13 @@ export interface Baseline {
 	flexibility?: { current: number; goal: number };
 	/** When the user wants stretching. */
 	stretching?: StretchingPreference;
+	/**
+	 * The body parts the runner wants mobility to cover, all that apply, chosen in
+	 * onboarding. Each selected part anchors its own session across the week and the
+	 * rest are covered by the roaming stretch. When it is missing the engine keeps
+	 * the older vote-driven focus, so an existing plan does not change.
+	 */
+	stretchParts?: StretchPart[];
 	/** Cross-training the user can do, e.g. bike, swim, soccer. */
 	crossTraining?: string[];
 	/** Any other activity, in the user's words. */

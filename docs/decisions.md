@@ -10,6 +10,58 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## Mobility anchors on the parts the runner selected, and varies in parts and length
+
+2026-11-29
+
+Decided: mobility can be built from a new `Baseline.stretchParts` field, the parts
+the runner picks in onboarding, all that apply, in the finer stretch vocabulary
+(quads, hamstrings, glutes, calves, adductors, hips, chest, back, shoulders; a
+subset of the body-part list in `workout-filters.ts`). Each existing drill is
+mapped to the parts it works through its own targets and that same body-part map.
+The anchor then rotates across the selected parts, so each selected part anchors
+its own session across the week at the 17b dose (two holds of two rounds at 30 to
+45 seconds), rather than one focus forever. Each part's two anchor holds share no
+canonical target, so a part that anchors every session still splits its dose
+across two muscles and stays under the static plateau. Where the library holds for
+a part all share one target (the leg parts, whose holds all name the same
+headline muscle), a real, runnable isolating hold was added to the stretch
+library: `Side-lying vastus lateralis stretch`, `Seated hamstring stretch with leg
+rotation`, `Standing gracilis stretch`, `Soleus wall stretch`, `Couch stretch for
+the hip flexors`, `Corner chest stretch`. The session length varies: the roaming
+stretch covers the parts not anchored that day, and on a week with room a session
+covers a second part as well, so a single-part session runs about five minutes and
+a two-part session about eight. The niggle, terrain and activity votes still order
+which selected part anchors first, through a fine-part vote map. With no selection
+the engine keeps the older vote-driven focus path unchanged, so an existing plan
+does not change.
+
+Why: a real plan gave the runner the same five-minute "Hips and glutes" session
+every time, because the focus was chosen once and never varied. Research/wave-7/17b
+says variety's value is coverage and adherence, and that a stretch programme works
+best when it reaches the parts a runner actually tightens, at two to three sets of
+30 to 45 seconds per stretch and about five to ten minutes a week per muscle, never
+past the plateau. Letting the runner choose the parts and rotating the anchor
+across them gives each chosen part its own session and its dose, while the roaming
+stretch keeps coverage of the rest and the second-part session keeps the work long
+enough on the weeks with room. The added holds fill the only gap the library had:
+without them a part could not anchor a disjoint pair, and one part anchoring every
+session would run its single shared muscle past the plateau. The vote map keeps the
+old signals (a named niggle counts most, then terrain, then the sports) deciding
+which part leads.
+
+Rules out: one fixed focus for every session; a selection that shortens the anchor
+or drops a part's dose; an anchor pair that shares a target; a week that passes the
+static plateau on any target; and any change to the no-selection focus path, so an
+existing plan rebuilds the same. See `research/wave-7/17b-stretch-variety-dose.json`,
+`packages/shared/src/plan/mobility-plan.ts` (`STRETCH_PART_ANCHORS`,
+`STRETCH_PART_HOLDS`, `orderStretchParts`, `partSessionRoutine`),
+`packages/shared/src/plan/engine.ts` (the part-based mobility branch),
+`packages/shared/src/plan/stretches.ts` (the added holds), and the tests in
+`packages/shared/src/plan/stretch-parts.test.ts`.
+
+---
+
 ## The half-marathon long run now builds to the race distance
 
 2026-11-29
