@@ -4,13 +4,14 @@
 	import { fitnessState } from '@strideguide/shared/plan';
 	import { getGoalProfile } from '@strideguide/shared/profiles';
 	import { store, ensurePlan } from '$lib/planStore.svelte';
-	import { type ClientLog, type ClientSession, addDaysIso } from '$lib/plan';
+	import { type ClientLog, type ClientSession, addDaysIso, sessionsByDate } from '$lib/plan';
+	import { startOfWeekIso, weekDates } from '$lib/calendarWeek';
 	import { today } from '$lib/today.svelte';
 	import { isSkipped, skippedIds } from '$lib/skipped.svelte';
 	import { auth } from '$lib/auth.svelte';
 	import { ensureHealth, healthFor } from '$lib/healthCache.svelte';
 	import { summary, ensureSummary } from '$lib/summaryStore.svelte';
-	import { fmtDistance, fmtPace, convertPaceDelta, paceDeltaUnit, sessionLabel } from '$lib/prefs.svelte';
+	import { fmtDistance, fmtPace, convertPaceDelta, paceDeltaUnit, sessionLabel, prefs } from '$lib/prefs.svelte';
 	import { weekPreview, trainedDays, currentStreak, logMs } from '$lib/metrics';
 	import { planWeekVolumes, volumeWindow } from '$lib/volume';
 	import { TRAINING_LOAD, TRAINING_PACE } from '$lib/chartPalette';
@@ -68,20 +69,17 @@
 	);
 	const hasLogs = $derived(store.logs.length > 0);
 
-	// The current-week preview. Both this page's preview cards read from the same
-	// helper and the same components, so they cannot drift apart.
-	const todayWeek = $derived(
-		(store.plan?.weeks ?? []).find(
-			(w) => w.startDate && w.endDate && todayIso >= w.startDate && todayIso <= w.endDate,
-		) ?? store.plan?.weeks?.[0],
-	);
+	// The current-week preview reads the runner's calendar week, the same seven
+	// days the Today strip shows, so the two surfaces cannot disagree on where a
+	// week begins. The plan's own week stays for the plan structure and phases.
+	const weekStartIso = $derived(startOfWeekIso(todayIso, prefs.weekStart));
+	const byDate = $derived(sessionsByDate(store.plan?.weeks ?? []));
+	const weekSessions = $derived(weekDates(weekStartIso).flatMap((d) => byDate.get(d) ?? []));
 	const loggedIds = $derived(
 		new Set(store.logs.filter((l) => l.sessionId).map((l) => l.sessionId as string)),
 	);
 	const skippedSet = $derived(new Set<string>(skippedIds()));
-	const week = $derived(
-		weekPreview(todayWeek?.sessions.map((s) => s.id) ?? [], loggedIds, skippedSet),
-	);
+	const week = $derived(weekPreview(weekSessions.map((s) => s.id), loggedIds, skippedSet));
 	// The volume surface reads its own plan-week window: the headline stands on
 	// the plan's target for the current week, and the strip on the completed weeks
 	// around it.
@@ -97,6 +95,7 @@
 		}
 		return out;
 	});
+
 	// The last three logged sessions, one row each: a re-log or an edit replaces
 	// the previous entry for that session.
 	const recentLogs = $derived.by(() => {
