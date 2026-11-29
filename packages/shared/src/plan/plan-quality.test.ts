@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GOAL_PROFILES } from '../goal-profiles';
-import { generatePlan, longRunShareCeiling, minRealRunKm } from './engine';
+import { CATCHUP_STEP_CEILING, generatePlan, longRunShareCeiling, minRealRunKm } from './engine';
 import type { PlanDraft } from './types';
 import type { ScheduleBlock } from '../units';
 
@@ -275,16 +275,21 @@ function checkPlan(c: Case, plan: PlanDraft): Record<Invariant, string[]> {
 		}
 	}
 
-	// Weekly progression: no two-week rise in a build week exceeds thirty percent
-	// over the week two before. A deload steps down, so a one-week rebound from it
-	// is expected and is caught by this two-week window, not a single step.
+	// Weekly progression: no two-week rise in a build week exceeds the ceiling the
+	// ramp actually used. A gentle plan keeps the thirty percent two-week ceiling
+	// (a bridge step of about eight percent fits inside it across a stepback week).
+	// A catch-up plan builds continuously at up to the catch-up ceiling, so its
+	// two-week bound is the square of that ceiling.
+	const twoWeekCeiling = plan.meta.catchUp
+		? Math.pow(1 + CATCHUP_STEP_CEILING, 2)
+		: 1.3;
 	for (let i = 2; i < weeks.length; i++) {
 		const base = weeks[i - 2]!;
 		const cur = weeks[i]!;
 		if (!BUILD_PHASES.has(base.phase) || !BUILD_PHASES.has(cur.phase)) continue;
-		if (cur.targetVolumeKm > base.targetVolumeKm * 1.3 + 0.5) {
+		if (cur.targetVolumeKm > base.targetVolumeKm * twoWeekCeiling + 0.5) {
 			out.progression.push(
-				`week ${cur.weekNumber} volume ${cur.targetVolumeKm} km is over thirty percent above week ${base.weekNumber} ${base.targetVolumeKm} km`,
+				`week ${cur.weekNumber} volume ${cur.targetVolumeKm} km is over ${Math.round((twoWeekCeiling - 1) * 100)} percent above week ${base.weekNumber} ${base.targetVolumeKm} km`,
 			);
 		}
 	}
