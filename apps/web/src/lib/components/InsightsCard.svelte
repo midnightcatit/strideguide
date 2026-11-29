@@ -64,14 +64,18 @@
 	});
 
 	async function write() {
+		// The date this request is for, so a fast day switch cannot land its reply.
+		const d = date;
 		writing = true;
 		note = null;
 		try {
-			const res = await api.generateDayInsight(date);
+			const res = await api.generateDayInsight(d);
+			if (shownDate !== d) return;
 			body = res.insight?.body ?? null;
 			kind = res.insight?.kind ?? 'insight';
 			stale = res.insight?.stale ?? false;
 		} catch (e) {
+			if (shownDate !== d) return;
 			note = e instanceof Error ? e.message : 'Could not write an insight just now. Try again.';
 		} finally {
 			writing = false;
@@ -86,16 +90,20 @@
 			{#if body}
 				{#if kind === 'empty'}
 					<p class="text-sm text-steel">{body}</p>
-					{#if stale && ready}
-						<button
-							type="button"
-							onclick={write}
-							disabled={writing}
-							class="mt-3 rounded-md border border-hairline px-3 py-2 text-sm text-signal-ink hover:border-signal disabled:opacity-60"
-						>
-							{writing ? 'Checking…' : 'Check again'}
-						</button>
-						<p class="mt-2 text-xs text-steel">You added to this day since the last check.</p>
+					{#if stale}
+						{#if ready}
+							<button
+								type="button"
+								onclick={write}
+								disabled={writing}
+								class="mt-3 flex min-h-11 items-center rounded-md border border-hairline px-3 text-sm text-signal-ink hover:border-signal disabled:opacity-60"
+							>
+								{writing ? 'Checking…' : 'Check again'}
+							</button>
+							<p class="mt-2 text-xs text-steel">You added to this day since the last check.</p>
+						{:else}
+							<p class="mt-3 text-sm text-steel">{hint}</p>
+						{/if}
 					{/if}
 				{:else}
 					<p class="text-sm">{body}</p>
@@ -105,7 +113,7 @@
 								type="button"
 								onclick={write}
 								disabled={writing}
-								class="mt-3 rounded-md border border-hairline px-3 py-2 text-sm text-signal-ink hover:border-signal disabled:opacity-60"
+								class="mt-3 flex min-h-11 items-center rounded-md border border-hairline px-3 text-sm text-signal-ink hover:border-signal disabled:opacity-60"
 							>
 								{writing ? 'Updating…' : 'Update insight'}
 							</button>

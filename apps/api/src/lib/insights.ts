@@ -276,18 +276,22 @@ export function selectInsightFocus(
 		};
 	}
 
-	// 4. Easy days logged hard, twice or more across the week.
-	const hardEasy = runs
-		.filter((s) => s.state === 'logged' && isEasyRun(s) && s.rpe != null && s.rpe >= EFFORT_RPE)
-		.sort((a, b) => a.day - b.day);
-	if (hardEasy.length >= 2) {
-		const days = hardEasy
+	// 4. Easy days logged hard, on two or more distinct days across the week.
+	// Counted per day: two easy or recovery runs added to one day are one day.
+	const hardEasyByDay = new Map<number, InsightWeekSessionInput>();
+	for (const s of runs) {
+		if (s.state !== 'logged' || !isEasyRun(s) || s.rpe == null || s.rpe < EFFORT_RPE) continue;
+		if (!hardEasyByDay.has(s.day)) hardEasyByDay.set(s.day, s);
+	}
+	const hardDays = [...hardEasyByDay.values()].sort((a, b) => a.day - b.day);
+	if (hardDays.length >= 2) {
+		const days = hardDays
 			.slice(0, 3)
 			.map((s) => `${s.title} on ${weekdayName(s.date)} at RPE ${s.rpe}`)
 			.join(', ');
 		return {
 			kind: 'effort_pattern',
-			summary: `Easy runs logged hard this week: ${days}.`,
+			summary: `Easy days logged hard this week: ${days}.`,
 		};
 	}
 

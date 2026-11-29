@@ -105,7 +105,7 @@ it('does not flag a small overshoot', () => {
 	expect(selectInsightFocus(input({ week }), metric)).toBeNull();
 });
 
-it('flags easy days logged hard, twice or more', () => {
+it('flags easy days logged hard, on two or more days', () => {
 	const week = [
 		weekRun({ day: 1, rpe: 7 }),
 		weekRun({ day: 2, rpe: 8 }),
@@ -117,6 +117,14 @@ it('flags easy days logged hard, twice or more', () => {
 
 it('does not flag a single hard easy day as a pattern', () => {
 	const week = [weekRun({ day: 1, rpe: 9 })];
+	expect(selectInsightFocus(input({ week }), metric)).toBeNull();
+});
+
+it('counts effort-pattern days, not easy runs on one day', () => {
+	const week = [
+		weekRun({ day: 1, rpe: 7 }),
+		weekRun({ day: 1, rpe: 8 }),
+	];
 	expect(selectInsightFocus(input({ week }), metric)).toBeNull();
 });
 
