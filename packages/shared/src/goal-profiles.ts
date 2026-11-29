@@ -50,8 +50,13 @@ export const GOAL_PROFILES: GoalProfileData[] = [
 		requiredInputs: ['targetDate', 'baseline', 'availableDays'],
 		sessionTypes: ['easy', 'long', 'tempo', 'threshold', 'interval', 'strides', 'race'],
 		defaultWeeks: 17,
-		// A half long run builds to about 19 km (12 mi), well short of the race.
-		longRun: { peakFractionOfRace: 0.9, maxKm: 20 },
+		// A half long run builds to the race distance, 21.1 km. In 556 half
+		// marathoners, a longest run past 21 km was associated with a finish about
+		// four minutes faster, less pace decline and no extra running injury
+		// (research/wave-2/6a, Fokkema 2020). It is an observed association rather
+		// than a prescription, so this sets the distance to the race and nothing
+		// else. maxKm sits above 21.1 so the cap never clips the target.
+		longRun: { peakFractionOfRace: 1.0, maxKm: 23 },
 		recoveryWeeks: 2,
 	},
 	{
