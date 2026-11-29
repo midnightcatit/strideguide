@@ -1710,9 +1710,9 @@
 					<p class="mt-4 rounded-lg bg-sunken p-3 text-sm leading-relaxed text-steel">{flexCadence}</p>
 					<p class="tabular mt-5 text-xs uppercase tracking-widest text-steel">Areas to cover</p>
 					<p class="mt-1 text-xs leading-relaxed text-steel">
-						Pick the areas you want the mobility work to reach, all that apply. Each area you choose
-						leads its own session across the week, and the rest of the session roams over the others.
-						A longer session adds a second area. Leave them all off and we choose the focus from your
+						Pick the areas you want the mobility work to reach, all that apply. The focus rotates
+						across the ones you choose, session to session, and a session covers more of them when the
+						week has fewer mobility sessions. Leave them all off and we choose the focus from your
 						niggles, terrain and sports instead.
 					</p>
 					<div class="mt-2 flex flex-wrap gap-2">
