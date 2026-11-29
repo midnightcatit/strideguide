@@ -10,6 +10,47 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## Mobility ramps its sets with the plan phase, and each session is sized to what it covers
+
+2026-11-29
+
+Decided: mobility holds now run a set count that ramps with the plan phase rather
+than a fixed two rounds: base one set, build two, peak three, recovery one. The
+set count is capped so no target muscle passes the weekly static plateau (about
+600 seconds, ten minutes a week per muscle) and no single session passes a
+fifteen-minute ceiling. A session covers more parts when the week has few sessions
+for the selection, and one more on the longer session of a week with room, so the
+length scales with coverage and varies session to session rather than sitting at
+four to five minutes. The anchor holds are committed up front at the session's set
+count and are never trimmed by the roaming stretch or by the coverage. The
+low-volume running weeks and the run warm-up and cool-down paths are untouched.
+
+Why: research/wave-7/17b says the chronic range gain is driven by cumulative
+stretch time per muscle and plateaus at about ten minutes a week per muscle
+(Ingram 2025), that the acute effect is maximised at about four minutes per
+session, that the weekly distribution barely matters once a muscle gets its total
+(Konrad 2024), and that a programme can progress by adding a second and then a
+third set inside that budget (Warneke 2025). The old fixed two rounds made every
+session about the same length, so stretches could not ramp the way running volume
+does. This entry supersedes the "two holds of two rounds" dose and the fixed
+session lengths in the entry "Mobility anchors on the parts the runner selected,
+and varies in parts and length"; it also lifts that entry's rule against changing
+the no-selection focus path, so both mobility paths ramp.
+
+Rules out: a session that runs past the weekly plateau on any target; a session
+that runs past fifteen minutes; a session that shrinks when it covers more parts;
+a fixed two-round session; and any change to the low-volume running weeks or the
+run warm-up and cool-down rotation.
+
+See `research/wave-7/17b-stretch-variety-dose.json`,
+`packages/shared/src/plan/mobility-plan.ts` (`HOLD_ROUNDS_BY_PHASE`,
+`plannedHoldRounds`, `roundsWithinBudget`, `roundsWithinSession`,
+`sessionCoverage`), `packages/shared/src/plan/engine.ts` (the mobility branch and
+the composed session builders), and the tests in
+`packages/shared/src/plan/stretch-parts.test.ts`.
+
+---
+
 ## Mobility anchors on the parts the runner selected, and varies in parts and length
 
 2026-11-29

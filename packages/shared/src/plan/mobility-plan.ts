@@ -314,11 +314,77 @@ export const ANCHOR_STRETCHES: Record<StretchFocus, string[]> = {
 	'upper-back': ['Open book thoracic rotation', 'Cross-body shoulder stretch'],
 };
 
-/** Sets per hold: the 17b prescription of two sets of 30 to 45 seconds. */
+/**
+ * The 17b set progression: how many sets a hold runs by plan phase. A stretch
+ * starts at one set and builds to two and then three as the phase advances, so
+ * the session length grows with the plan the way running volume does. The
+ * consensus recipe is two to three sets of 30 to 45 seconds, and the weekly
+ * plateau caps the useful volume, so three is the top of the ramp
+ * (research/wave-7/17b; Warneke 2025, Ingram 2025).
+ */
+export const HOLD_ROUNDS_BY_PHASE: Record<string, number> = {
+	base: 1,
+	build: 2,
+	peak: 3,
+	recovery: 1,
+};
+
+/** The 17b prescription at its middle: two sets of 30 to 45 seconds per hold. */
 export const HOLD_ROUNDS = 2;
+
+/** The top of the 17b set progression. */
+export const HOLD_ROUNDS_MAX = 3;
 
 /** The static plateau: about ten minutes a week per target muscle (17b). */
 export const WEEKLY_STRETCH_PLATEAU_SEC = 600;
+
+/** The roaming stretch's own length, held back when a session is sized (17b). */
+export const ROAM_HOLD_SEC = 40;
+
+/**
+ * The ceiling on a single session's holds, about fifteen minutes. A three or
+ * four part session can reach this; a wider one runs fewer sets rather than run
+ * long (17b).
+ */
+export const MOBILITY_HOLD_CEILING_SEC = 840;
+
+/** The rounds a phase plans for a hold, before the weekly budget caps them. */
+export function plannedHoldRounds(phase: string | undefined): number {
+	return HOLD_ROUNDS_BY_PHASE[phase ?? ''] ?? HOLD_ROUNDS;
+}
+
+/**
+ * The rounds a week may run so no target muscle passes the static plateau.
+ * `perTargetSeconds` is the total time the week's holds spend on each target at
+ * one round; the phase's rounds are used unless that would take a target past
+ * the plateau, in which case the whole week drops to fit, so the plateau is
+ * never passed and the distribution is left free (17b).
+ */
+export function roundsWithinBudget(
+	perTargetSeconds: Iterable<number>,
+	phaseRounds: number,
+): number {
+	let rounds = Math.min(HOLD_ROUNDS_MAX, Math.max(1, phaseRounds));
+	for (const seconds of perTargetSeconds) {
+		if (seconds <= 0) continue;
+		rounds = Math.min(rounds, Math.floor(WEEKLY_STRETCH_PLATEAU_SEC / seconds));
+	}
+	return Math.max(1, rounds);
+}
+
+/**
+ * The rounds a single session may run so its holds stay inside the session
+ * ceiling. A narrow session is not capped; a wide one runs fewer sets instead of
+ * running long (17b).
+ */
+export function roundsWithinSession(
+	holdSecondsAtOneRound: number,
+	phaseRounds: number,
+): number {
+	const want = Math.min(HOLD_ROUNDS_MAX, Math.max(1, phaseRounds));
+	if (holdSecondsAtOneRound <= 0) return want;
+	return Math.max(1, Math.min(want, Math.floor(MOBILITY_HOLD_CEILING_SEC / holdSecondsAtOneRound)));
+}
 
 /**
  * Routines list a few drills that are movements, not holds: a rocking or
@@ -481,8 +547,15 @@ export function pickRoamingIndex(
 	ledger: Map<string, number>,
 	startIndex: number,
 	exclude: string[] = [],
+	rounds: number = HOLD_ROUNDS,
 ): number {
-	return pickRoamingIndexFrom([...ANCHOR_STRETCHES[focus], ...exclude], ledger, startIndex);
+	return pickRoamingIndexFrom(
+		[...ANCHOR_STRETCHES[focus], ...exclude],
+		ledger,
+		startIndex,
+		[],
+		rounds,
+	);
 }
 
 /**
@@ -498,6 +571,7 @@ export function pickRoamingIndexFrom(
 	ledger: Map<string, number>,
 	startIndex: number,
 	avoidParts: Iterable<StretchPart> = [],
+	rounds: number = HOLD_ROUNDS,
 ): number {
 	const blocked = new Set(blockedNames);
 	const avoid = new Set(avoidParts);
@@ -508,7 +582,7 @@ export function pickRoamingIndexFrom(
 		if (stretchPartsForDrill(name).some((part) => avoid.has(part))) continue;
 		const drill = findDrill(name);
 		if (!drill) continue;
-		const add = drill.durationSec * HOLD_ROUNDS;
+		const add = drill.durationSec * rounds;
 		const fits = stretchTargets(name).every(
 			(target) => (ledger.get(target) ?? 0) + add <= WEEKLY_STRETCH_PLATEAU_SEC,
 		);
@@ -519,14 +593,15 @@ export function pickRoamingIndexFrom(
 
 /**
  * One session's routine: the focus's two dynamic drills, then the anchor holds
- * at two rounds each, then the roaming stretch when there is one. The anchors
- * default to the focus's fixed pair and are passed in when the second hold has
- * rotated. The anchor is never shortened; the roam only adds.
+ * at the session's set count, then the roaming stretch when there is one. The
+ * anchors default to the focus's fixed pair and are passed in when the second
+ * hold has rotated. The anchor is never shortened; the roam only adds.
  */
 export function mobilitySessionRoutine(
 	focus: StretchFocus,
 	roaming: string | undefined,
 	anchors: [string, string] = [ANCHOR_STRETCHES[focus][0]!, ANCHOR_STRETCHES[focus][1]!],
+	rounds: number = HOLD_ROUNDS,
 ): Drill[] {
 	const dynamic = FOCUS_DYNAMIC[focus]
 		.map((name) => findDrill(name))
@@ -535,7 +610,7 @@ export function mobilitySessionRoutine(
 	const holds = [...anchors, ...(roaming ? [roaming] : [])]
 		.map((name) => findDrill(name))
 		.filter((d): d is Drill => Boolean(d))
-		.map((d) => ({ ...d, rounds: HOLD_ROUNDS }));
+		.map((d) => ({ ...d, rounds }));
 	return [...dynamic, ...holds];
 }
 
@@ -762,35 +837,104 @@ export function orderStretchParts(parts: StretchPart[], baseline: Baseline): Str
 	return [...parts].sort((a, b) => (votes.get(b) ?? 0) - (votes.get(a) ?? 0));
 }
 
-/** A part's anchor holds, each at the 17b dose of two rounds. */
-export function partAnchorHolds(part: StretchPart): Drill[] {
+/** A part's anchor holds, each at the week's set count (17b). */
+export function partAnchorHolds(part: StretchPart, rounds: number = HOLD_ROUNDS): Drill[] {
 	return STRETCH_PART_ANCHORS[part]
 		.map((name) => findDrill(name))
 		.filter((d): d is Drill => Boolean(d))
-		.map((d) => ({ ...d, rounds: HOLD_ROUNDS }));
+		.map((d) => ({ ...d, rounds }));
+}
+
+/** The distinct anchor holds for a set of covered parts, in part order. */
+export function partAnchorNames(parts: readonly StretchPart[]): string[] {
+	return [...new Set(parts.flatMap((part) => STRETCH_PART_ANCHORS[part]))];
+}
+
+/** A hold's length in seconds, or 0 for a name the library does not carry. */
+export function holdDurationSec(name: string): number {
+	return findDrill(name)?.durationSec ?? 0;
+}
+
+/** The time a covered session's holds run at one round, with room for the roam. */
+export function holdSecondsAtOneRound(parts: readonly StretchPart[]): number {
+	const anchorSec = partAnchorNames(parts).reduce(
+		(sum, name) => sum + (findDrill(name)?.durationSec ?? 0),
+		0,
+	);
+	return anchorSec + ROAM_HOLD_SEC;
+}
+
+/**
+ * Add the one-round seconds a set of holds spends on each target to the map, for
+ * the weekly budget check. A movement drill holds nothing, so it adds nothing.
+ */
+export function holdSecondsByTarget(perTarget: Map<string, number>, names: Iterable<string>): void {
+	for (const name of names) {
+		addHoldDose(perTarget, name, findDrill(name)?.durationSec ?? 0);
+	}
+}
+
+/**
+ * The parts a session covers: its anchor part, plus enough of the other selected
+ * parts that the week's composed sessions cover them all, and one more on the
+ * longer session of a week with room. So a session covering more parts runs
+ * longer, a week with few sessions spreads the selection across longer sessions,
+ * and the anchor part still leads every session it covers (17b: the weekly
+ * distribution is free). When the selection cannot top the session up (a single
+ * selected part) the rest comes from the wider part list, so the length can
+ * still vary.
+ */
+export function sessionCoverage(
+	order: StretchPart[],
+	index: number,
+	perWeek: number,
+	composedCount: number,
+	pool: readonly StretchPart[] = STRETCH_PARTS,
+): StretchPart[] {
+	const n = order.length;
+	if (n === 0) return [];
+	const anchor = order[index % n]!;
+	const perSession = composedCount > 0 ? Math.ceil(n / composedCount) : n;
+	const long = perWeek >= 2 && index % 2 === 1;
+	const want = Math.max(1, perSession + (long ? 1 : 0));
+	const out: StretchPart[] = [anchor];
+	const others = order.filter((p) => p !== anchor);
+	for (let k = 0; k < others.length && out.length < Math.min(want, n); k++) {
+		const part = others[(index + k) % others.length]!;
+		if (!out.includes(part)) out.push(part);
+	}
+	if (out.length < want) {
+		const rest = pool.filter((p) => !out.includes(p));
+		for (let k = 0; k < rest.length && out.length < want; k++) {
+			const part = rest[(index + k) % rest.length]!;
+			if (!out.includes(part)) out.push(part);
+		}
+	}
+	return out;
 }
 
 /**
  * One part-based session's routine: the anchor part's two dynamic drills, then
- * the anchor holds of every covered part at two rounds each, then the roaming
- * hold when there is one. A hold shared by two covered parts runs once. Each
- * covered part keeps its full 17b dose; the rotation only changes which parts a
- * session covers, never the dose they get.
+ * the anchor holds of every covered part at the session's set count, then the
+ * roaming hold when there is one. A hold shared by two covered parts runs once.
+ * Each covered part keeps its full 17b dose; the rotation only changes which
+ * parts a session covers, never the dose they get.
  */
 export function partSessionRoutine(
 	anchor: StretchPart,
 	covered: StretchPart[],
 	roaming: string | undefined,
+	rounds: number = HOLD_ROUNDS,
 ): Drill[] {
 	const dynamic = STRETCH_PART_DYNAMIC[anchor]
 		.map((name) => findDrill(name))
 		.filter((d): d is Drill => Boolean(d))
 		.slice(0, 2);
-	const anchorNames = [...new Set(covered.flatMap((part) => STRETCH_PART_ANCHORS[part]))];
+	const anchorNames = partAnchorNames(covered);
 	const holds = [...anchorNames, ...(roaming ? [roaming] : [])]
 		.map((name) => findDrill(name))
 		.filter((d): d is Drill => Boolean(d))
-		.map((d) => ({ ...d, rounds: HOLD_ROUNDS }));
+		.map((d) => ({ ...d, rounds }));
 	return [...dynamic, ...holds];
 }
 
