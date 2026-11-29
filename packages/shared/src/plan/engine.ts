@@ -57,7 +57,7 @@ import {
 	sessionCoverage,
 	STRETCH_PART_ANCHORS,
 	STRETCH_PART_PHRASE,
-	STRETCH_PART_TITLE,
+	stretchPartsBadge,
 	type StretchFocus,
 } from './mobility-plan';
 import { type StretchPart } from './workout-filters';
@@ -2997,11 +2997,13 @@ function composedMobilitySession(
 /**
  * A composed mobility session built from the runner's selected stretch parts:
  * the anchor part's holds at the week's set count, plus the holds of every other
- * part the session covers, plus the roaming stretch. The title names the anchor
- * part and the summary names every part the session covers, so a run of sessions
- * reads as different work even on the same area. Built from the drill data, so
- * the parts, the set count and the length can vary per session while each
- * covered part keeps its full 17b dose.
+ * part the session covers, plus the roaming stretch. The title is the plain
+ * "Mobility", so a roaming stretch from another part never makes it a lie, and
+ * the parts the session covers become a badge (the anchor part first). The
+ * summary names the parts in prose, so a run of sessions reads as different work
+ * even on the same area. Built from the drill data, so the parts, the set count
+ * and the length can vary per session while each covered part keeps its full 17b
+ * dose.
  */
 function composedPartMobilitySession(
 	day: number,
@@ -3029,7 +3031,7 @@ function composedPartMobilitySession(
 		slot,
 		modality: 'mobility',
 		type: 'mobility',
-		title: STRETCH_PART_TITLE[anchor],
+		title: TITLE.mobility,
 		purpose: `Range of motion for ${STRETCH_PART_PHRASE[anchor]}, with the other areas you chose covered across the week.`,
 		prescription: {
 			summary: roaming
@@ -3037,6 +3039,9 @@ function composedPartMobilitySession(
 				: `${anchorLine} for ${STRETCH_PART_PHRASE[anchor]}, ${doseLine}${extraLine}.`,
 			intensity: 'easy',
 			targetRpe: [1, 3],
+			// The parts the session's holds cover, as a badge, so the card and the
+			// detail name them without the title claiming one part the roam leaves.
+			focus: stretchPartsBadge(covered),
 			workout: { ...mobilityWorkout(routine), estimatedDurationMin: minutes },
 			notes: roaming
 				? 'The anchor holds keep the area you chose. The last stretch moves around the body from session to session.'

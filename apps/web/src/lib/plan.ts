@@ -2,6 +2,12 @@
 
 import { findDrill, type Drill } from '@strideguide/shared/plan';
 import type { Modality, SessionWhy } from '@strideguide/shared';
+import { startOfWeekIso, weekColumn, weekdayIndexFromIso } from './calendarWeek';
+
+// The runner's calendar week lives in its own module. These are re-exported so
+// the rest of the app keeps importing them from the plan module, and the week
+// boundary has one implementation.
+export { startOfWeekIso, weekColumn, weekdayIndexFromIso };
 
 // The one shared modality set (running, walking, strength, mobility, recovery,
 // cross-train), so the client never drifts from what the API stores.
@@ -245,31 +251,24 @@ export function dayIndexInWeek(weekStart: string, iso: string): number {
 	return ((days % 7) + 7) % 7;
 }
 
-/** 0 = Monday … 6 = Sunday for an ISO date (yyyy-mm-dd), UTC-safe. */
-export function weekdayIndexFromIso(iso: string): number {
-	return (new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7;
-}
-
 /**
- * The column an ISO date sits in for the runner's week, 0 for the week's first
- * day. The calendar view groups and labels by this, Monday by default and
- * Sunday when the runner set that. It reads the date only: a session's own
- * date still comes from its plan week's start plus its day offset, so the plan
- * is untouched.
+ * Every session across the plan's weeks, keyed by the date it falls on: its plan
+ * week's start date plus the session's own day offset. A calendar week can span
+ * two plan weeks, so grouping by date, not by plan week, finds each session on
+ * its real day.
  */
-export function weekColumn(iso: string, weekStart: 0 | 1): number {
-	const firstWeekday = weekStart === 1 ? 6 : 0;
-	return (weekdayIndexFromIso(iso) - firstWeekday + 7) % 7;
-}
-
-/**
- * The first day of the runner's week on or before an ISO date: the column-zero
- * day the calendar groups by. Monday by default and Sunday when the runner set
- * that. The month grid and the Today strip both start their rows here, so the
- * two views can never disagree on where a week begins.
- */
-export function startOfWeekIso(iso: string, weekStart: 0 | 1): string {
-	return addDaysIso(iso, -weekColumn(iso, weekStart));
+export function sessionsByDate(weeks: ClientWeek[]): Map<string, ClientSession[]> {
+	const map = new Map<string, ClientSession[]>();
+	for (const w of weeks) {
+		if (!w.startDate) continue;
+		for (const s of w.sessions) {
+			const key = addDaysIso(w.startDate, s.day);
+			const list = map.get(key);
+			if (list) list.push(s);
+			else map.set(key, [s]);
+		}
+	}
+	return map;
 }
 
 /** The calendar column headers for the runner's week, first day first. */

@@ -745,6 +745,23 @@ export const STRETCH_PART_PHRASE: Record<StretchPart, string> = {
 	shoulders: 'your shoulders',
 };
 
+/** The most parts a session's badge names, so it reads at a glance. */
+export const PART_BADGE_MAX = 3;
+
+/**
+ * The badge a mobility session carries: the parts its holds cover, named in the
+ * session's own vocabulary, the anchor part first, joined with " + ". Capped at
+ * three the way the strength lean pill is, so a badge never becomes a sentence;
+ * a session that covers more parts still runs every one of their holds, the
+ * badge just names the leading ones. The session title stays the plain
+ * "Mobility", so a roaming stretch from another part can never make it a lie.
+ */
+export function stretchPartsBadge(parts: readonly StretchPart[]): string {
+	const seen: StretchPart[] = [];
+	for (const part of parts) if (!seen.includes(part)) seen.push(part);
+	return seen.slice(0, PART_BADGE_MAX).map((part) => STRETCH_PART_TITLE[part]).join(' + ');
+}
+
 /**
  * The parts the runner selected in onboarding, all that apply, in vocabulary
  * order. Undefined when nothing was selected, which is the signal to keep the

@@ -93,6 +93,7 @@
 	);
 	const isRun = $derived(session.modality === 'running');
 	const isStrength = $derived(session.modality === 'strength');
+	const isMobility = $derived(session.modality === 'mobility');
 	// The badge stays to five plain words, so a card reads as a type at a glance.
 	const category = $derived.by(() => {
 		if (session.type === 'cross-train') return 'Cross';
@@ -118,6 +119,10 @@
 			if (p.focus) out.push({ text: p.focus });
 			return out;
 		}
+		// A composed mobility session carries the parts it covers as a badge, so
+		// the plain "Mobility" title and the pill read together rather than the
+		// title claiming one part the roaming stretch may leave.
+		if (isMobility && p.focus) out.push({ text: p.focus });
 		const scheme = repSchemeLabel(session);
 		if (scheme) out.push({ text: scheme });
 		if (p.targetDistanceKm != null) out.push({ text: fmtDistance(p.targetDistanceKm) });

@@ -67,6 +67,84 @@ unit tested).
 
 ---
 
+## A mobility session is titled Mobility, and the parts it covers are a badge
+
+2026-11-29
+
+Decided: a composed mobility session built from the runner's selected stretch
+parts is now titled the plain "Mobility" and carries the parts it covers as a
+badge on the prescription (`focus`), the way a strength day carries its lean as
+a pill. The badge names the parts the session's own holds cover, the anchor part
+first, joined with " + " and capped at three so it reads at a glance; a session
+that covers more still runs every covered part's holds, the badge just names the
+leading ones. The session card and the detail show "Mobility" with the parts in
+the badge; the guided player shows the title alone, "Mobility", and names each
+hold in its steps. So the roaming stretch, which cycles the whole library, can
+never make the title claim one part the session does not. The drill-to-part
+mapping was checked and is honest: a calves anchor is built from calf holds
+only, and the doorway chest stretch reaches a calves session as the roaming
+stretch, not through a mislabelled drill, so the title change is the whole fix.
+The runs, the strength composition titles and the walks are untouched, and the
+no-selection vote-driven focus path keeps its area titles (the entry "Mobility
+anchors on the parts the runner selected, and varies in parts and length" froze
+that path so an existing plan does not change).
+
+Why: a real plan titled a session after the part its anchor covered ("Calves"),
+but the session also carried the roaming stretch, which can come from another
+part, so a runner saw a session titled "Calves" that contained a doorway chest
+stretch. The title was the lie; the parts belong in a badge, the same way the
+strength lean became a pill so the composition title and the lean never clash.
+
+Rules out: a mobility session titled after one part while it covers another; a
+badge that names more than three parts; any change to the runs, the strength
+composition titles or the walks; and any change to the no-selection focus path's
+titles.
+
+See `packages/shared/src/plan/engine.ts` (`composedPartMobilitySession`),
+`packages/shared/src/plan/mobility-plan.ts` (`stretchPartsBadge`),
+`apps/web/src/lib/components/SessionCard.svelte` and `SessionDetail.svelte`, and
+`packages/shared/src/plan/stretch-parts.test.ts`.
+
+---
+
+## The calendar week drives the week stats, the plan week stays for the plan
+
+2026-11-29
+
+Decided: the Today week-so-far card and the Progress week metrics group by the
+runner's calendar week (their week start, Monday by default and Sunday when they
+set it), not the plan's own week. A calendar week runs from the runner's week
+start to the day before the next one, so in its first week a plan that began on a
+Sunday shows only that Sunday when the week starts on Monday: that calendar week
+ends on the plan's first day, and the Monday after opens the next one. The week
+boundary is extracted into
+`apps/web/src/lib/calendarWeek.ts` (`calendarWeek`, `startOfWeekIso`,
+`weekColumn`, `weekdayIndexFromIso`, `weekDates`) with a colocated test, and
+`plan.ts` re-exports the week helpers so there is one implementation. The weekly
+distance bucket and the last-weeks series in `metrics.ts` take the runner's week
+start too. The plan's own week is kept where it is the right unit: the plan
+structure, the phases, the calendar's plan-week sections (`calendarWeeks.ts`)
+and the day panel's week number.
+
+Why: the two weeks are different ideas and the card conflated them. The plan week
+begins on the plan's start day and drives the plan; the runner's week is the
+calendar week they are living in. When a plan starts on a Sunday and the runner's
+week starts on Monday, the card showed a week that began on the Sunday, so its
+numbers were not the week the runner was in. The Today strip already read the
+calendar week; the stats now agree with it, and the progress week metrics agree
+with the strip.
+
+Rules out: a week stat grouped by the plan's start day when it should follow the
+runner's week start; a second implementation of the week boundary; and reading
+the calendar's plan-week sections or the plan structure as the runner's week.
+
+See `apps/web/src/lib/calendarWeek.ts`, `apps/web/src/lib/plan.ts`
+(`sessionsByDate` and the re-exports), `apps/web/src/lib/metrics.ts`
+(`weeklyKmSeries`, `volumeBuckets`), the today and progress routes, and the test
+`apps/web/src/lib/calendarWeek.test.ts`.
+
+---
+
 ## Mobility ramps its sets with the plan phase, and each session is sized to what it covers
 
 2026-11-29
