@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calendarWeek, startOfWeekIso, weekDates } from './calendarWeek';
+import { calendarWeek, planWeekOpenIso, startOfWeekIso, weekDates } from './calendarWeek';
 
 describe('calendarWeek', () => {
 	it('reads a date into the Monday-start week that holds it', () => {
@@ -47,5 +47,26 @@ describe('calendarWeek', () => {
 			'2026-01-10',
 			'2026-01-11',
 		]);
+	});
+});
+
+describe('planWeekOpenIso', () => {
+	it('opens a plan week on the runner week start, Monday by default', () => {
+		// A plan week that starts on a Monday opens on that Monday.
+		expect(planWeekOpenIso('2026-01-05', 0)).toBe('2026-01-05');
+		// A plan week that starts mid-week opens on the Monday before it.
+		expect(planWeekOpenIso('2026-01-08', 0)).toBe('2026-01-05');
+		// A plan week that starts on a Sunday opens on the Monday before it.
+		expect(planWeekOpenIso('2026-01-11', 0)).toBe('2026-01-05');
+	});
+
+	it('opens a plan week on the Sunday when the runner set that', () => {
+		expect(planWeekOpenIso('2026-01-04', 1)).toBe('2026-01-04');
+		expect(planWeekOpenIso('2026-01-10', 1)).toBe('2026-01-04');
+	});
+
+	it('returns null when the plan week has no start', () => {
+		expect(planWeekOpenIso(null, 0)).toBeNull();
+		expect(planWeekOpenIso(undefined, 1)).toBeNull();
 	});
 });

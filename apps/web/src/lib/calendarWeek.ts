@@ -43,6 +43,19 @@ export function startOfWeekIso(iso: string, weekStart: WeekStart): string {
 	return addDaysIso(iso, -weekColumn(iso, weekStart));
 }
 
+/**
+ * The Today date a plan week opens on: the plan week's own first day snapped to
+ * the runner's week start. The Progress plan cards use it to open a week on the
+ * Today page, so a card lands on the runner's calendar week start rather than on
+ * the plan week's first day mid-week. Null when the plan week has no start.
+ */
+export function planWeekOpenIso(
+	planWeekStart: string | null | undefined,
+	weekStart: WeekStart,
+): string | null {
+	return planWeekStart ? startOfWeekIso(planWeekStart, weekStart) : null;
+}
+
 export interface CalendarWeek {
 	/** The runner's week start day, inclusive. */
 	start: string;
