@@ -1593,6 +1593,13 @@ describe('a profile with no progression rules', () => {
 
 describe('race-relative long run and post-race recovery', () => {
 	const half = GOAL_PROFILES.find((g) => g.slug === 'half-marathon')!;
+	// The half profile's long-run goal: the fraction of the race distance, inside
+	// the profile's own cap. Read from the profile so a profile change (the half
+	// long run now builds to the race distance) does not silently break these.
+	const halfPeak = Math.min(
+		(half.longRun?.peakFractionOfRace ?? 0) * 21.0975,
+		half.longRun?.maxKm ?? 0,
+	);
 
 	it('builds the long run to the goal when a catch-up fits the runway', () => {
 		// The regression this protects: a beginner at 12.9 km a week (8 miles) used
@@ -1611,8 +1618,8 @@ describe('race-relative long run and post-race recovery', () => {
 			(w) => w.sessions.find((s) => s.type === 'long')?.prescription.targetDistanceKm ?? 0,
 		);
 		const peak = Math.max(...longs);
-		// The goal peak: 0.9 of the half marathon distance, inside the goal's cap.
-		expect(peak).toBeCloseTo(Math.min(0.9 * 21.0975, 20), 0);
+		// The goal peak: the fraction of the half marathon distance, inside the cap.
+		expect(peak).toBeCloseTo(halfPeak, 0);
 		// Reaching the goal means no "close the gap" warning.
 		expect((p.meta.warnings ?? []).some((w) => w.includes('close the gap'))).toBe(false);
 		// The plan used the catch-up ramp, not the gentle one.
@@ -1637,7 +1644,7 @@ describe('race-relative long run and post-race recovery', () => {
 		const longs = p.weeks.map(
 			(w) => w.sessions.find((s) => s.type === 'long')?.prescription.targetDistanceKm ?? 0,
 		);
-		expect(Math.max(...longs)).toBeGreaterThanOrEqual(0.9 * 21.0975 - 0.5);
+		expect(Math.max(...longs)).toBeGreaterThanOrEqual(halfPeak - 0.5);
 		expect((p.meta.warnings ?? []).some((w) => w.includes('close the gap'))).toBe(false);
 		const vols = p.weeks.filter((w) => w.phase !== 'recovery').map((w) => w.targetVolumeKm);
 		for (let i = 2; i < vols.length; i++) {
@@ -1663,7 +1670,7 @@ describe('race-relative long run and post-race recovery', () => {
 		const longs = p.weeks.map(
 			(w) => w.sessions.find((s) => s.type === 'long')?.prescription.targetDistanceKm ?? 0,
 		);
-		expect(Math.max(...longs)).toBeCloseTo(Math.min(0.9 * 21.0975, 20), 0);
+		expect(Math.max(...longs)).toBeCloseTo(halfPeak, 0);
 		// Kept gentle: every full build week holds the normal ceiling, a stepback
 		// week measured over two. Week one is the short ease-in week, exempt.
 		const vols = p.weeks

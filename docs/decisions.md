@@ -23,14 +23,27 @@ never pushed.
 
 - "Below par" is a starting week lighter than the week the goal's own peak must
   sit inside at the normal share ceiling, `peak / LONG_RUN_SHARE_CEILING` (about
-  38 km for a half marathon, whose peak is 19 km). "Runway too short" is the
-  long run the gentle ten percent ceiling could reach in the build weeks still
-  landing under the goal peak. Both must hold; the catch-up is off otherwise.
+  42 km for a half marathon, whose peak is now the race distance, 21.1 km).
+  "Runway too short" is the reach the gentle plan actually delivers in the build
+  weeks landing under the goal peak. Both must hold; the catch-up is off
+  otherwise.
+- The gentle reach is the delivered reach, not a bare ten percent long-run climb:
+  the long run cannot outrun the week that carries it, so it is the smaller of
+  the long-run arc's ten percent climb and the week the eight percent bridge
+  reaches, times the week's long-run share ceiling. A half-marathon beginner at
+  12.6 km a week on steady with fifteen build weeks used to be judged reachable
+  (the arc alone cleared the peak) while the delivered long run was about 87
+  percent of the goal; the delivered reach turns the catch-up on for it.
 - The catch-up ceiling is 20 percent a week (`CATCHUP_STEP_CEILING`), applied to
   both the week bridge and the long-run arc. A catch-up builds continuously, so
   its stepback weeks are dropped and its two-week progression bound is the square
   of the ceiling (about 44 percent), which the backtest now checks as the ceiling
   in use.
+- A catch-up holds the ceiling on the weeks the runner actually gets, across an
+  eased or held week: session shaping can dip a single week while the bridge
+  trend keeps climbing, so the week after an ease or hold is capped against the
+  delivered week before and the week two before. Before this, an ease then a hold
+  then a resume reached a two-week rise of 1.48, past the 1.44 ceiling.
 - Both ramps anchor on the runner's intended ease-in week volume read straight
   from the base and the build preference, not from the delivered first week. For
   a very low start the low-volume floor had lifted the delivered week, and
@@ -43,20 +56,22 @@ Why: a real half-marathon plan for a beginner at 6.4 km a week peaked its long r
 at 7.7 km and then raced 21.1 km, warning it built to about 41 percent of what the
 goal wants. The cause was the conservative step: the bridge cap of eight percent
 and the weekly cap of ten left no way to reach the profile's own long-run target
-(0.9 of the half, 19 km) from a low start in seventeen build weeks. The science
+(the race distance, 21.1 km) from a low start in seventeen build weeks. The science
 does not support the ten percent rule that tightly: the 10 percent rule has weak
 direct support, a systematic review found no difference between a 10 and a 24
 percent average weekly increase (Damsted et al. 2018), and a half-marathon cohort
 found more injury only at 20 to 60 percent weekly increases (Damsted et al. 2019),
 with increases over about 30 percent across two weeks raising early risk (Nielsen
 et al. 2014). About 20 percent a week is therefore the defensible ceiling for a
-genuine catch-up. With it, the reported plan peaks the long run at 19 km and no
+genuine catch-up. With it, the reported plan peaks the long run at 21.1 km and no
 longer warns; a runner already at 30 km a week reaches the same peak on the
 gentle ramp with no step past about eight percent.
 
 Rules out: a plan that ships a long run far under the goal long run and only warns;
 a catch-up applied to a runner already at or above par; a catch-up that keeps
-stepback weeks and so exceeds the weekly ceiling twice over; and an anchor taken
+stepback weeks and so exceeds the weekly ceiling twice over; an ease or hold that
+lets the delivered week rebound past the ceiling; an eligibility test that reads
+the long-run arc alone and ignores the week that carries it; and an anchor taken
 from the pro-rated or floored delivery week rather than the runner's intended
 ease-in volume.
 
@@ -64,6 +79,39 @@ Cites: research/wave-1/1a-periodization.json; packages/shared/src/plan/engine.ts
 (CATCHUP_STEP_CEILING, planTargets, volumeCurve); the ramp tests in
 packages/shared/src/plan/volume-ramp.test.ts, engine.test.ts and
 plan-quality.test.ts.
+
+## The half-marathon long run now builds to the race distance
+
+2026-11-29
+
+Decided: the half-marathon profile's long run peaks at the race distance,
+`peakFractionOfRace` 1.0 (21.1 km), up from 0.9 (about 19 km), and its `maxKm`
+cap rises from 20 to 23 so the cap does not clip the target. Nothing else in the
+half profile changes, and no other profile changes. The goal-derived peak, the
+runway sizing the bridge, the partial-week rule and the long-run share ceiling
+all stay as they are.
+
+Why: research/wave-2/6a (Fokkema et al, 2020, 556 half-marathon participants).
+In that cohort, runners whose longest run exceeded 21 km finished about four
+minutes faster (beta -3.87 min, 95% CI -6.31 to -1.44), with less decline in
+pace during the race and no increase in running-related injury; a weekly volume
+above about 32 km was associated with a similar gain. The finding is
+observational, so reverse causation is possible: faster runners may simply train
+longer. It is an association, not a proven prescription, and it is treated that
+way here. That is why the change touches the one number the evidence speaks to,
+the race distance the long run builds to, and nothing further. The classic half
+peak of about 19 km is a coaching convention, the way the marathon's 0.8 of 42.2
+km is the researched classic at about 33.8 km. The corpus gives no figure for
+the 5k or 10k long runs, so those factors stay as they are rather than moving on
+a guess.
+
+Rules out: a half long run that stops short of the race distance; raising
+`maxKm` without the fraction or the fraction without a cap that clears it; and
+reading the finding as causal, or as support for raising the other profiles.
+
+Cites: research/wave-2/6a-10k-half-specifics.json ("Half marathon - volume and
+long run"); `packages/shared/src/goal-profiles.ts`; the profile test in
+`packages/shared/src/goal-profiles.test.ts`.
 
 ---
 

@@ -541,18 +541,27 @@ function planTargets(
 	// Whether this plan needs a catch-up ramp. The runner is below par when their
 	// first full week is lighter than the week the goal's own peak must sit inside
 	// at the normal share ceiling (the volume a runner at par already holds), and
-	// the runway is short when even the gentle weekly ceiling cannot carry the
-	// long run to the goal peak across the build weeks. Only a runner who is both
-	// below par and short on runway gets the steeper ramp; a runner at or above
-	// par, or one with the weeks to build at the gentle rate, keeps the steady
-	// ramp and is never pushed.
+	// the runway is short when the gentle plan would fall short of the goal peak
+	// across the build weeks. Only a runner who is both below par and short on
+	// runway gets the steeper ramp; a runner at or above par, or one with the weeks
+	// to build at the gentle rate, keeps the steady ramp and is never pushed.
 	const goalWeekTarget = peak / LONG_RUN_SHARE_CEILING;
 	const belowPar = startVol < goalWeekTarget;
-	const gentleReach = start * Math.pow(1 + WEEKLY_STEP_CEILING, rampEnd);
+	// The gentle plan's delivered reach, not a bare ten percent long-run climb.
+	// The long run cannot outrun the week that carries it: the bridge grows at
+	// most BRIDGE_STEP_CEILING a week, and the long run is capped at its share of
+	// that week. So the gentle reach is the smaller of the long-run arc's own ten
+	// percent climb and the week the eight percent bridge reaches, times the
+	// week's long-run share ceiling. The goal is compared against this, so the
+	// catch-up turns on exactly when the gentle plan would fall short of the goal
+	// peak (the same fall-short the "close the gap" warning speaks to), not only
+	// when the long-run arc alone cannot make it.
+	const gentleArcLong = start * Math.pow(1 + WEEKLY_STEP_CEILING, rampEnd);
+	const gentleWeekVol = startVol * Math.pow(1 + BRIDGE_STEP_CEILING, rampEnd);
+	const gentleReach = Math.min(gentleArcLong, gentleWeekVol * longRunShareCeiling(gentleWeekVol));
 	// Only a race goal catches up. Its long-run peak is a fraction of the race and
 	// the goal the plan is judged against, which is the target the catch-up exists
-	// to reach (the same race target the "close the gap" warning speaks to). A
-	// whole-fitness goal keeps its own gentle ramp.
+	// to reach. A whole-fitness goal keeps its own gentle ramp.
 	const catchUp =
 		input.profile.longRun?.peakFractionOfRace !== undefined && belowPar && gentleReach < peak;
 	const stepCeiling = catchUp ? CATCHUP_STEP_CEILING : WEEKLY_STEP_CEILING;
@@ -1656,6 +1665,9 @@ export function generatePlan(input: PlanInput): PlanDraft {
 	// run sits on the plan's arc. The taper is left out of the peak.
 	const buildPeakLongKm = Math.max(...longTargets.slice(0, Math.max(1, buildWeeks)));
 	let prevVolumeKm: number | undefined;
+	// The delivered target volume per week, so a catch-up can hold its ceiling
+	// against what the runner actually gets, not the internal curve.
+	const deliveredVolume: number[] = [];
 	for (let w = 0; w < totalWeeks; w++) {
 		const phase = phases[w]!;
 		const isRecovery = phase === 'recovery';
@@ -1686,6 +1698,26 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		if (shaped && intent === 'ease') volume = volume * 0.9;
 		else if (shaped && intent === 'hold') {
 			volume = Math.min(volumes[w - 1] ?? volume, volume);
+		}
+		// On a catch-up ramp the bridge trend keeps climbing through an eased or
+		// held week, so without this the week after one can jump back past the
+		// catch-up ceiling. Hold each delivered catch-up week to that ceiling, over
+		// the week before and over the week two before, measured on the delivered
+		// volumes, so an ease or hold is kept and its rebound stays inside the
+		// ceiling. Week one is a pro-rated delivery week, deliberately short and
+		// exempt from the ceiling, so the windows that reach back to it are skipped
+		// (as everywhere else), or a mid-week start would drag the whole ramp down.
+		// A gentle plan keeps its own build-then-lighter shape, so this only
+		// touches a catch-up.
+		if (shaped && catchUp && w >= 2) {
+			const prev = deliveredVolume[w - 1];
+			if (prev !== undefined) volume = Math.min(volume, prev * (1 + CATCHUP_STEP_CEILING));
+			if (w >= 3) {
+				const prev2 = deliveredVolume[w - 2];
+				if (prev2 !== undefined) {
+					volume = Math.min(volume, prev2 * Math.pow(1 + CATCHUP_STEP_CEILING, 2));
+				}
+			}
 		}
 		if (isRecovery) {
 			// The easy weeks that follow the race come down from the peak the
@@ -1720,6 +1752,7 @@ export function generatePlan(input: PlanInput): PlanDraft {
 			volume = round1(builtPeak * taperFraction(taperStep, taperIdx));
 		}
 		volume = clamp(round1(volume), weekFloor, 160);
+		deliveredVolume[w] = volume;
 		// Each week is seven days from the start day: week one runs from the chosen
 		// start date, and every later week follows it, so the stored dates roll with
 		// the start day rather than snapping to a Monday.
