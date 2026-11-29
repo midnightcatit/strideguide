@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GOAL_PROFILES } from '../goal-profiles';
-import { generatePlan } from './engine';
-import type { PlanDraft, PlanInput } from './types';
+import { CATCHUP_STEP_CEILING, generatePlan } from './engine';
+import type { PlanDraft, PlanInput, WeekShape } from './types';
 import { planProjection } from './projection';
 
 const profile = (slug: string) => GOAL_PROFILES.find((p) => p.slug === slug)!;
@@ -77,7 +77,8 @@ describe('the ramp starts from the ease-in week, with no jump', () => {
 	const CEILING = 0.1;
 	// A stepback week dips, so the week that follows it is measured over two weeks
 	// against the week before the dip (the two-week-safe check), never against the
-	// dip itself.
+	// dip itself. A catch-up holds a steeper step (CATCHUP_STEP_CEILING), and its
+	// two-week bound is the square of that ceiling because it builds continuously.
 	const TWO_WEEK_CEILING = 0.3;
 	// Session rounding moves a delivered week a little off its own target.
 	const TOL = 0.35;
@@ -95,6 +96,10 @@ describe('the ramp starts from the ease-in week, with no jump', () => {
 		for (const slug of ['5k', '10k', 'half-marathon', 'marathon']) {
 			for (const startDate of [start, '2026-12-04']) {
 				const draft = build(slug, startDate, 19.3);
+				const stepCeiling = draft.meta.catchUp ? CATCHUP_STEP_CEILING : CEILING;
+				const twoWeekCeiling = draft.meta.catchUp
+					? Math.pow(1 + CATCHUP_STEP_CEILING, 2)
+					: 1 + TWO_WEEK_CEILING;
 				// The post-race recovery weeks are easy weeks, not part of the build.
 				const vols = draft.weeks
 					.filter((w) => w.phase !== 'recovery')
@@ -111,12 +116,12 @@ describe('the ramp starts from the ease-in week, with no jump', () => {
 						expect(
 							vols[i]!,
 							`${slug} ${startDate} week ${i + 1}: ${vols[i]} km over two weeks from ${prev2} km`,
-						).toBeLessThanOrEqual(prev2 * (1 + TWO_WEEK_CEILING) + TOL);
+						).toBeLessThanOrEqual(prev2 * twoWeekCeiling + TOL);
 					} else {
 						expect(
 							vols[i]!,
 							`${slug} ${startDate} week ${i + 1}: ${vols[i]} km over ${prev} km`,
-						).toBeLessThanOrEqual(prev * (1 + CEILING) + TOL);
+						).toBeLessThanOrEqual(prev * (1 + stepCeiling) + TOL);
 					}
 				}
 			}
@@ -132,6 +137,42 @@ describe('the ramp starts from the ease-in week, with no jump', () => {
 		expect(draft.weeks[1]!.targetVolumeKm).toBeGreaterThan(draft.weeks[0]!.targetVolumeKm);
 		expect(draft.weeks[1]!.targetVolumeKm).toBeLessThanOrEqual(19.3 * 0.7 + 0.5);
 		expect(draft.weeks[1]!.targetVolumeKm).toBeLessThan(peak);
+	});
+
+	it('holds the catch-up ceiling through an eased and a held week', () => {
+		// A catch-up builds continuously, so an eased or held week is a dip the
+		// bridge climbs back out of. Without a delivered-week cap the week after the
+		// ease and hold jumped back over the catch-up ceiling: the two-week rise
+		// reached 1.48, past the 1.44 ceiling. The delivered weeks now hold it.
+		const shapes: (WeekShape | undefined)[] = [];
+		shapes[8] = { volumeIntent: 'ease' };
+		shapes[9] = { volumeIntent: 'hold' };
+		const draft = generatePlan({
+			profile: profile('half-marathon'),
+			baseline: { experience: 'beginner', weeklyKm: 6.4, buildPreference: 'ease-in' },
+			availableDays: [0, 2, 4, 6],
+			startDate: '2026-11-27',
+			targetDate: '2027-04-04',
+			weekShapes: shapes,
+		});
+		expect(draft.meta.catchUp).toBe(true);
+		const vols = buildWeeks(draft).map((w) => w.targetVolumeKm);
+		const twoWeekCeiling = Math.pow(1 + CATCHUP_STEP_CEILING, 2);
+		// Every full build week holds the catch-up ceiling over the week before and
+		// over the week two before. Week one is the pro-rated delivery week, so the
+		// windows that reach back to it are exempt, as everywhere else.
+		for (let i = 2; i < vols.length; i++) {
+			expect(
+				vols[i]!,
+				`week ${i + 1}: ${vols[i]} km over week ${i} ${vols[i - 1]} km`,
+			).toBeLessThanOrEqual(vols[i - 1]! * (1 + CATCHUP_STEP_CEILING) + TOL);
+			if (i >= 3) {
+				expect(
+					vols[i]!,
+					`week ${i + 1}: ${vols[i]} km over two weeks from week ${i - 1} ${vols[i - 2]} km`,
+				).toBeLessThanOrEqual(vols[i - 2]! * twoWeekCeiling + TOL);
+			}
+		}
 	});
 });
 

@@ -35,6 +35,13 @@ export interface PlanDraft {
 		vdot?: number;
 		baseWeeklyKm: number;
 		/**
+		 * Set when the ramp had to catch up to the goal: the runner started below
+		 * par and the weeks available could not reach the goal peak at the gentle
+		 * weekly ceiling, so a steeper, evidence-bounded weekly step was used.
+		 * Absent on a plan that built at the gentle rate.
+		 */
+		catchUp?: boolean;
+		/**
 		 * Non-fatal notes about how the plan was shaped, e.g. a race date that
 		 * forced the length up to the four-week floor or down to the thirty-week
 		 * ceiling. Absent when the plan needed no adjustment.

@@ -336,12 +336,21 @@ function taperFraction(volumeStep: number, idx: number): number {
  * never past the weekly ceiling, and a deload week is left alone: its whole point
  * is to be lighter. The growth happens here, in the same pass as the taper, so a
  * taper is always computed from the peak the build actually reached.
+ *
+ * `growthStep` drives the bridge from the runner's first week to the plan's peak.
+ * `bridgeCeiling` caps that step: the gentle BRIDGE_STEP_CEILING by default, or
+ * the catch-up ceiling when the runner has to catch up to the goal.
+ * `stepbacks` keeps the build-then-lighter rhythm; a catch-up passes false,
+ * because a runner starting well below par builds continuously to reach par in
+ * the weeks available rather than dipping every fourth week.
  */
 function volumeCurve(
 	input: PlanInput,
 	phases: string[],
 	longFloorKm?: number[],
 	growthStep?: number,
+	bridgeCeiling: number = BRIDGE_STEP_CEILING,
+	stepbacks: boolean = true,
 ): number[] {
 	const base = baseWeeklyKm(input);
 	const rules = input.profile.progressionRules;
@@ -377,7 +386,7 @@ function volumeCurve(
 		const rule = byPhase.get(phase) ?? { phase, weeks: 1, volumeStep: 0.05, deload: false };
 		const idx = withinPhase.get(phase) ?? 0;
 		withinPhase.set(phase, idx + 1);
-		const isDeload = Boolean(rule.deload) && (idx + 1) % 4 === 0;
+		const isDeload = stepbacks && Boolean(rule.deload) && (idx + 1) % 4 === 0;
 		const isPartialFirstWeek = w === 0 && weekOneFactor < 1;
 		let vol: number;
 		if (w === 0) {
@@ -395,7 +404,7 @@ function volumeCurve(
 			// ceiling. The step cap keeps the two-week rise (across a stepback) under
 			// the progression ceiling the plan-quality backtest enforces.
 			if (phase !== 'recovery') {
-				trend = trend * (1 + clamp(growthStep, 0, BRIDGE_STEP_CEILING));
+				trend = trend * (1 + clamp(growthStep, 0, bridgeCeiling));
 			}
 			vol = isDeload ? trend * STEPBACK_FACTOR : trend;
 		} else if (isDeload) {
@@ -479,7 +488,7 @@ function runwayStep(startVol: number, peakVol: number, rampEnd: number): number 
 function planTargets(
 	input: PlanInput,
 	phases: string[],
-): { volumes: number[]; longKm: number[]; warnings: string[] } {
+): { volumes: number[]; longKm: number[]; warnings: string[]; catchUp: boolean } {
 	const warnings: string[] = [];
 	const buildWeeks = phases.filter((p) => p !== 'taper' && p !== 'recovery').length;
 	const peak = peakLongKm(input);
@@ -496,7 +505,12 @@ function planTargets(
 	// first weeks, so those weeks would under-deliver and then jump when the
 	// low-volume floor lifted the long run to fill the week.
 	const weekOneFactor = firstWeekFraction(weekdayIndex(input.startDate));
-	const normalWeekOne = (v: number) => (weekOneFactor > 0 ? v / weekOneFactor : v);
+	// The anchor both ramps build from: the runner's own ease-in week volume, the
+	// first week before the partial-week pro-rate and the low-volume floor. Read
+	// straight from the base and the build preference, the same value volumeCurve
+	// opens its trend on, so a delivery week that a floor lifted or a mid-week
+	// start pro-rated cannot shift the ramp's starting point.
+	const easeInVol = baseWeeklyKm(input) * buildPreset(input.baseline.buildPreference).start;
 
 	// The plain curve, which is also what a goal with no peak of its own keeps.
 	const seedVolumes = volumeCurve(input, phases);
@@ -506,27 +520,62 @@ function planTargets(
 		// A short first week can only hold so much long run: keep it inside half of
 		// the week the runner actually sees, even if that is under the usual floor.
 		if (weekOneFactor < 1 && volumes[0] !== undefined && phases[0] !== 'recovery') {
-			longKm[0] = round1(Math.min(longKm[0]!, volumes[0]! * longRunShareCeiling(volumes[0]!)));
+			longKm[0] = round1(Math.min(longKm[0]!, volumes[0]! * longRunShareCeiling(volumes[0]!) - ROUND_EPSILON));
 		}
-		return { volumes, longKm, warnings };
+		return { volumes, longKm, warnings, catchUp: false };
 	}
 
 	// The long run's arc: a geometric ramp from the plan's own first week to the
 	// goal's peak at the last week before the taper, dipping on deload weeks and
-	// never jumping over the weekly ceiling. It starts from the runner's own first
-	// week, the same anchor the volume bridge uses, so the long run keeps a steady
-	// share of the week it is delivered in rather than trailing far under it.
+	// never jumping over the weekly ceiling in use. It starts from the runner's
+	// own first week, the same anchor the volume bridge uses, so the long run
+	// keeps a steady share of the week it is delivered in rather than trailing
+	// far under it.
 	const rampEnd = buildWeeks - 1;
-	const start = shareOfWeek(normalWeekOne(seedVolumes[0]!));
-	const reachable = round1(Math.min(peak, start * Math.pow(1 + WEEKLY_STEP_CEILING, rampEnd)));
+	const start = shareOfWeek(easeInVol);
+	// The bridge starts from the runner's own ease-in volume (see easeInVol), not
+	// from the pro-rated delivery week, so a mid-week start does not under-start
+	// the whole plan. Week one still delivers its short share; week two is the
+	// first full week at that intended level.
+	const startVol = easeInVol;
+	// Whether this plan needs a catch-up ramp. The runner is below par when their
+	// first full week is lighter than the week the goal's own peak must sit inside
+	// at the normal share ceiling (the volume a runner at par already holds), and
+	// the runway is short when the gentle plan would fall short of the goal peak
+	// across the build weeks. Only a runner who is both below par and short on
+	// runway gets the steeper ramp; a runner at or above par, or one with the weeks
+	// to build at the gentle rate, keeps the steady ramp and is never pushed.
+	const goalWeekTarget = peak / LONG_RUN_SHARE_CEILING;
+	const belowPar = startVol < goalWeekTarget;
+	// The gentle plan's delivered reach, not a bare ten percent long-run climb.
+	// The long run cannot outrun the week that carries it: the bridge grows at
+	// most BRIDGE_STEP_CEILING a week, and the long run is capped at its share of
+	// that week. So the gentle reach is the smaller of the long-run arc's own ten
+	// percent climb and the week the eight percent bridge reaches, times the
+	// week's long-run share ceiling. The goal is compared against this, so the
+	// catch-up turns on exactly when the gentle plan would fall short of the goal
+	// peak (the same fall-short the "close the gap" warning speaks to), not only
+	// when the long-run arc alone cannot make it.
+	const gentleArcLong = start * Math.pow(1 + WEEKLY_STEP_CEILING, rampEnd);
+	const gentleWeekVol = startVol * Math.pow(1 + BRIDGE_STEP_CEILING, rampEnd);
+	const gentleReach = Math.min(gentleArcLong, gentleWeekVol * longRunShareCeiling(gentleWeekVol));
+	// Only a race goal catches up. Its long-run peak is a fraction of the race and
+	// the goal the plan is judged against, which is the target the catch-up exists
+	// to reach. A whole-fitness goal keeps its own gentle ramp.
+	const catchUp =
+		input.profile.longRun?.peakFractionOfRace !== undefined && belowPar && gentleReach < peak;
+	const stepCeiling = catchUp ? CATCHUP_STEP_CEILING : WEEKLY_STEP_CEILING;
+	const reachable = round1(Math.min(peak, start * Math.pow(1 + stepCeiling, rampEnd)));
 	const ratio = Math.pow(reachable / start, 1 / rampEnd);
 	const arc = seedVolumes.map((v) => shareOfWeek(v));
 	let prev = start;
 	for (let w = 0; w < buildWeeks; w++) {
-		const dip = w > 0 && seedVolumes[w]! < seedVolumes[w - 1]!;
+		// A catch-up builds continuously, so its arc holds the line instead of
+		// dipping on the plain curve's stepback weeks and having to climb back.
+		const dip = !catchUp && w > 0 && seedVolumes[w]! < seedVolumes[w - 1]!;
 		let want = start * Math.pow(ratio, w);
 		if (dip) want *= 0.85;
-		if (w > 0) want = Math.min(want, prev * (1 + WEEKLY_STEP_CEILING));
+		if (w > 0) want = Math.min(want, prev * (1 + stepCeiling));
 		want = round1(clamp(Math.min(want, peak), minLongRunKm(seedVolumes[w]!), 38));
 		arc[w] = want;
 		prev = want;
@@ -543,16 +592,20 @@ function planTargets(
 	const plainPeak = Math.max(...seedVolumes.slice(0, Math.max(1, buildWeeks)));
 	const arcPeak = Math.max(...arc.slice(0, Math.max(1, buildWeeks)));
 	const peakVol = round1(Math.max(plainPeak, arcPeak / LONG_RUN_SHARE_CEILING));
-	// The bridge starts from the runner's own weekly volume as the ease-in sets it,
-	// not from the pro-rated delivery week, so a mid-week start does not under-start
-	// the whole plan. Week one still delivers its short share; week two is the first
-	// full week at that intended level.
-	const startVol = normalWeekOne(seedVolumes[0]!);
 	const growthStep = runwayStep(startVol, peakVol, rampEnd);
 
 	// Grow the weeks across the bridge, in the same pass as the taper, so the
-	// taper follows the peak the build actually reached.
-	const volumes = volumeCurve(input, phases, undefined, growthStep);
+	// taper follows the peak the build actually reached. The bridge uses the
+	// catch-up ceiling only for a catch-up, and drops stepback weeks then, so a
+	// gentle plan keeps its build-then-lighter shape untouched.
+	const volumes = volumeCurve(
+		input,
+		phases,
+		undefined,
+		growthStep,
+		catchUp ? CATCHUP_STEP_CEILING : BRIDGE_STEP_CEILING,
+		!catchUp,
+	);
 
 	// The long run is the arc, held inside its week, but never less than the plain
 	// share would give: an adequate plan is left as it was, and the arc only lifts
@@ -563,7 +616,7 @@ function planTargets(
 			clamp(
 				Math.min(
 					peak,
-					Math.max(shareOfWeek(volumes[w]!), Math.min(arc[w]!, volumes[w]! * longRunShareCeiling(volumes[w]!))),
+					Math.max(shareOfWeek(volumes[w]!), Math.min(arc[w]!, volumes[w]! * longRunShareCeiling(volumes[w]!) - ROUND_EPSILON)),
 				),
 				minLongRunKm(volumes[w]!),
 				38,
@@ -574,20 +627,20 @@ function planTargets(
 	// The short first week is held inside half of what the runner sees, even when
 	// that puts it under the usual long-run floor, so no single run dominates it.
 	if (weekOneFactor < 1 && volumes[0] !== undefined && phases[0] !== 'recovery') {
-		longKm[0] = round1(Math.min(longKm[0]!, volumes[0]! * longRunShareCeiling(volumes[0]!)));
+		longKm[0] = round1(Math.min(longKm[0]!, volumes[0]! * longRunShareCeiling(volumes[0]!) - ROUND_EPSILON));
 	}
 
-	// The long run never jumps past the weekly ceiling from one build week to the
-	// next, even where a week's own share would allow it, so a rebound off a
-	// stepback week cannot overshoot the ~10 percent rule the rest of the ramp
-	// holds to. A short first week is compared at its full-week size, the anchor
-	// the arc uses, so a mid-week start does not drag the whole arc down from a
-	// prorated day count and clamp the weeks after it.
+	// The long run never jumps past the weekly ceiling in use from one build week
+	// to the next, even where a week's own share would allow it, so a rebound off
+	// a stepback week cannot overshoot the rule the rest of the ramp holds to. A
+	// short first week is compared at its full-week size, the anchor the arc uses,
+	// so a mid-week start does not drag the whole arc down from a prorated day
+	// count and clamp the weeks after it.
 	let prevLong = weekOneFactor < 1 ? round1((longKm[0] ?? 0) / weekOneFactor) : (longKm[0] ?? 0);
 	for (let w = 1; w < buildWeeks; w++) {
 		const cur = longKm[w]!;
-		if (cur > prevLong * (1 + WEEKLY_STEP_CEILING)) {
-			longKm[w] = round1(prevLong * (1 + WEEKLY_STEP_CEILING));
+		if (cur > prevLong * (1 + stepCeiling)) {
+			longKm[w] = round1(prevLong * (1 + stepCeiling));
 		}
 		prevLong = longKm[w]!;
 	}
@@ -621,7 +674,7 @@ function planTargets(
 	// The "cannot reach the goal" warning is raised in generatePlan, from the long
 	// runs the runner actually gets, so a week where the long run gave way to the
 	// rest of the week is counted honestly rather than against the internal arc.
-	return { volumes, longKm, warnings };
+	return { volumes, longKm, warnings, catchUp };
 }
 
 /* --------------------------- session allocation --------------------------- */
@@ -873,6 +926,14 @@ const LONG_RUN_SHARE_CEILING = 0.5;
 const WEEKLY_STEP_CEILING = 0.1;
 
 /**
+ * A hair under the long-run share bound. round1 rounds a half up, so a value
+ * that sits exactly on the share ceiling (say 7.35 against a 14.7 km week) would
+ * round to 7.4 and land a tenth past it. Subtract this before rounding so the
+ * share bound is never rounded up over.
+ */
+const ROUND_EPSILON = 1e-6;
+
+/**
  * The most a bridge week may grow over the one before it, so that a two-week
  * window that spans a stepback week still lands under the thirty percent
  * progression ceiling the plan-quality backtest enforces: (1 + s)^2 / 0.9 stays
@@ -880,6 +941,22 @@ const WEEKLY_STEP_CEILING = 0.1;
  * compounds from the dipped week; the bridge holds a steady trend instead.
  */
 const BRIDGE_STEP_CEILING = 0.08;
+
+/**
+ * The most the week bridge, or the long-run arc, may grow in one step when the
+ * plan is catching up to a goal from well below par. The "10 percent rule" has
+ * weak direct support (research/wave-1/1a): a systematic review found no
+ * difference between a 10 and a 24 percent average weekly increase (Damsted et
+ * al. 2018, doi:10.26603/ijspt20180931), and a half-marathon cohort found more
+ * injury only when weekly distance rose 20 to 60 percent, not below (Damsted et
+ * al. 2019, doi:10.2519/jospt.2019.8541), while increases over about 30 percent
+ * across two weeks raised early risk in novice runners (Nielsen et al. 2014,
+ * doi:10.2519/jospt.2014.5164). So about 20 percent is the defensible ceiling
+ * for a genuine catch-up; every ramp that does not need to catch up keeps the
+ * gentle roughly ten percent ceiling. Used only when the start is below par and
+ * the runway is short (see planTargets).
+ */
+export const CATCHUP_STEP_CEILING = 0.2;
 
 /**
  * How far a stepback week drops from the week before. The ramp builds for about
@@ -1488,7 +1565,7 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		...phaseSequence(input.profile.progressionRules, buildWeeks),
 		...Array.from({ length: recoveryWeeks }, () => 'recovery'),
 	];
-	const { volumes, longKm: longTargets, warnings: shapeWarnings } = planTargets(input, phases);
+	const { volumes, longKm: longTargets, warnings: shapeWarnings, catchUp } = planTargets(input, phases);
 	warnings.push(...shapeWarnings);
 
 	// The strength rotation is seeded by (plan seed, week, day, slot). A fixed
@@ -1588,6 +1665,9 @@ export function generatePlan(input: PlanInput): PlanDraft {
 	// run sits on the plan's arc. The taper is left out of the peak.
 	const buildPeakLongKm = Math.max(...longTargets.slice(0, Math.max(1, buildWeeks)));
 	let prevVolumeKm: number | undefined;
+	// The delivered target volume per week, so a catch-up can hold its ceiling
+	// against what the runner actually gets, not the internal curve.
+	const deliveredVolume: number[] = [];
 	for (let w = 0; w < totalWeeks; w++) {
 		const phase = phases[w]!;
 		const isRecovery = phase === 'recovery';
@@ -1618,6 +1698,26 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		if (shaped && intent === 'ease') volume = volume * 0.9;
 		else if (shaped && intent === 'hold') {
 			volume = Math.min(volumes[w - 1] ?? volume, volume);
+		}
+		// On a catch-up ramp the bridge trend keeps climbing through an eased or
+		// held week, so without this the week after one can jump back past the
+		// catch-up ceiling. Hold each delivered catch-up week to that ceiling, over
+		// the week before and over the week two before, measured on the delivered
+		// volumes, so an ease or hold is kept and its rebound stays inside the
+		// ceiling. Week one is a pro-rated delivery week, deliberately short and
+		// exempt from the ceiling, so the windows that reach back to it are skipped
+		// (as everywhere else), or a mid-week start would drag the whole ramp down.
+		// A gentle plan keeps its own build-then-lighter shape, so this only
+		// touches a catch-up.
+		if (shaped && catchUp && w >= 2) {
+			const prev = deliveredVolume[w - 1];
+			if (prev !== undefined) volume = Math.min(volume, prev * (1 + CATCHUP_STEP_CEILING));
+			if (w >= 3) {
+				const prev2 = deliveredVolume[w - 2];
+				if (prev2 !== undefined) {
+					volume = Math.min(volume, prev2 * Math.pow(1 + CATCHUP_STEP_CEILING, 2));
+				}
+			}
 		}
 		if (isRecovery) {
 			// The easy weeks that follow the race come down from the peak the
@@ -1652,6 +1752,7 @@ export function generatePlan(input: PlanInput): PlanDraft {
 			volume = round1(builtPeak * taperFraction(taperStep, taperIdx));
 		}
 		volume = clamp(round1(volume), weekFloor, 160);
+		deliveredVolume[w] = volume;
 		// Each week is seven days from the start day: week one runs from the chosen
 		// start date, and every later week follows it, so the stored dates roll with
 		// the start day rather than snapping to a Monday.
@@ -2497,6 +2598,7 @@ export function generatePlan(input: PlanInput): PlanDraft {
 			targetDate: input.targetDate,
 			vdot,
 			baseWeeklyKm: baseWeeklyKm(input),
+			...(catchUp ? { catchUp: true } : {}),
 			...(warnings.length ? { warnings } : {}),
 		},
 	};
