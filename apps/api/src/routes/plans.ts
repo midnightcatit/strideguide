@@ -52,8 +52,15 @@ import type {
 import { DEFAULT_PREFS, ageFromBirthYear, type Prefs } from '@strideguide/shared/units';
 import { schema } from '../db';
 import type { Db } from '../db';
-import { narrateAndStore, reviewPlan, templateWeekSummary } from '../lib/narration';
-import { rephraseAndStore, type StoredWhyInput } from '../lib/session-why';
+import { reviewPlan, templateWeekSummary } from '../lib/narration';
+import {
+	creationWhyTargets,
+	onDemandWhyTargets,
+	rephraseAndStore,
+	toStoredWhyInputs,
+	type WhySessionRow,
+} from '../lib/session-why';
+import { narrateAndStoreWeeks, weekFactsFromPlan } from '../lib/week-narration';
 import { shapePlan } from '../lib/plan-shape';
 import { equipmentPrefsPatchSchema } from '../lib/prefs-schema';
 import { changeStoredPrefs, d1PrefsStore, type PrefsChange } from '../lib/prefs-store';
@@ -109,6 +116,8 @@ export interface DesiredWeek {
 	phase: string;
 	focus: string;
 	summaryText: string;
+	/** The model-written week paragraph, or null while it finalises. */
+	narrationText: string | null;
 	startDate: string;
 	endDate: string;
 	sessions: DesiredSessionRow[];
@@ -156,6 +165,7 @@ export async function replaceWeeks(
 					phase: week.phase,
 					focus: week.focus,
 					summaryText: week.summaryText,
+					narrationText: week.narrationText,
 					startDate: week.startDate,
 					endDate: week.endDate,
 				})
@@ -168,6 +178,7 @@ export async function replaceWeeks(
 				phase: week.phase,
 				focus: week.focus,
 				summaryText: week.summaryText,
+				narrationText: week.narrationText,
 				startDate: week.startDate,
 				endDate: week.endDate,
 			});
@@ -857,6 +868,83 @@ plans.delete('/sessions/:id', async (c) => {
 	return c.json({ ok: true });
 });
 
+/** The body of POST /why: the sessions the runner just opened. */
+const whyRequestBodySchema = z.object({
+	sessionIds: z.array(z.string().min(1).max(60)).min(1).max(50),
+});
+
+/**
+ * POST /why: write the model's reason for the sessions the runner just opened,
+ * in one batch, and cache them. The opening weeks are written at creation; the
+ * rest are written here on demand, so a long plan spends a model call only on
+ * the weeks the runner reads. Every line is gated, and the engine's structural
+ * reason stays as the fallback shown instantly, so nothing ever blocks or shows
+ * an empty why. Returns the cached why for every session asked about, so the
+ * caller shows the model's wording where it landed and the structural why
+ * otherwise.
+ */
+plans.post('/why', zValidator('json', whyRequestBodySchema), async (c) => {
+	const user = c.get('user')!;
+	const db = c.get('db');
+	const { sessionIds } = c.req.valid('json');
+
+	const found = await currentPlanWithWeeks(db, user.id);
+	if (!found) return c.json({ whys: sessionIds.map((id) => ({ sessionId: id, whyText: null })) });
+
+	const { goal, weeks } = found;
+	const profile = GOAL_PROFILES.find((p) => p.slug === goal.goalProfileSlug);
+	const weekById = new Map(weeks.map((w) => [w.id, w]));
+
+	const sessions = weekById.size
+		? (
+				await Promise.all(
+					chunk(
+						weeks.map((w) => w.id),
+						90,
+					).map((part) =>
+						db.select().from(schema.sessionsPlan).where(inArray(schema.sessionsPlan.planWeekId, part)),
+					),
+				)
+			).flat()
+		: [];
+	const want = new Set(sessionIds);
+	const mine = sessions.filter((s) => want.has(s.id));
+
+	const rows: WhySessionRow[] = mine.map((s) => {
+		const week = weekById.get(s.planWeekId)!;
+		const whyText = s.prescription?.whyText;
+		return {
+			sessionId: s.id,
+			weekNumber: week.weekNumber,
+			day: s.day,
+			title: s.title ?? s.type,
+			modality: s.modality,
+			phase: week.phase ?? 'base',
+			goalName: profile?.name,
+			reason: s.prescription?.whyStructured ?? {},
+			hasWhy: !!whyText && Object.keys(whyText).length > 0,
+		};
+	});
+
+	const targets = onDemandWhyTargets(rows, sessionIds);
+	let accepted: Awaited<ReturnType<typeof rephraseAndStore>> = [];
+	if (targets.length) {
+		const rl = await checkRateLimit(c.env.DB, `why:${user.id}`, 60, 3600);
+		if (!rl.ok) return c.json({ error: 'rate_limited' }, 429, { 'Retry-After': '600' });
+		accepted = await rephraseAndStore(c.env, db, toStoredWhyInputs(targets), {
+			userId: user.id,
+			path: c.req.path,
+		});
+	}
+
+	const cached = new Map(mine.map((s) => [s.id, s.prescription?.whyText ?? null]));
+	for (const r of accepted) cached.set(r.sessionId, r.whyText);
+
+	return c.json({
+		whys: sessionIds.map((id) => ({ sessionId: id, whyText: cached.get(id) ?? null })),
+	});
+});
+
 /** POST generate: create a goal plus a generated, narrated plan. */
 plans.post(
 	'/generate',
@@ -1096,7 +1184,9 @@ plans.post(
 			version: 1,
 			generatedAt: new Date(),
 			model: usedAi ? 'engine+ai' : 'engine',
-			params: planParams(draft, review, loadRead),
+			// The week paragraphs are written after the response, so the plan opens
+			// with the narration marked pending and the page shows a finalise state.
+			params: { ...planParams(draft, review, loadRead), narrationState: 'pending' as const },
 			status: 'active',
 		});
 
@@ -1110,6 +1200,8 @@ plans.post(
 				// The model's week line if it shaped this week; otherwise a template.
 				summaryText:
 					shapes?.[i]?.emphasis ?? templateWeekSummary(w.weekNumber, w.phase, w.targetVolumeKm),
+				// The week paragraph is written after the response; null until it lands.
+				narrationText: null,
 				startDate: w.startDate,
 				endDate: w.endDate,
 				phase: w.phase,
@@ -1140,39 +1232,46 @@ plans.post(
 			await db.insert(schema.sessionsPlan).values(part);
 		}
 
-		// Narrate after responding, so the user never waits on the model.
+		// Narrate after responding, so the user never waits on the model. One
+		// grounded paragraph per week, from the week's own data; the deterministic
+		// template stands where the model fails, and the plan is marked ready either
+		// way, so the plan page stops showing its finalise state.
+		const narrationFacts = weekFactsFromPlan(draft.weeks, {
+			goalName: profile.name,
+			targetDate: body.targetDate,
+		});
 		c.executionCtx.waitUntil(
-			narrateAndStore(
+			narrateAndStoreWeeks(
 				c.env,
 				db,
-				weekRows.map((w) => ({
-					id: w.id,
-					weekNumber: w.weekNumber,
-					phase: w.phase,
-					targetVolumeKm: w.targetVolumeKm,
-				})),
+				planId,
+				weekRows.map((w, i) => ({ id: w.id, facts: narrationFacts[i]! })),
 			),
 		);
 
-		// Rewrite each session's reason with the model as a second pass, after the
-		// plan is saved, so onboarding never waits on it. Every line is gated before
-		// it is stored, and the deterministic whyStructured stays as the fallback.
-		const whyInputs: StoredWhyInput[] = weekRows.flatMap((w) =>
+		// Reword each session's reason with the model as a second pass, after the
+		// plan is saved, so onboarding never waits on it. Only the opening weeks are
+		// written here; the rest are written on demand when a session is opened, and
+		// cached. Every line is gated before it is stored, and the deterministic
+		// whyStructured stays as the fallback shown instantly.
+		const whyRows: WhySessionRow[] = weekRows.flatMap((w) =>
 			w.sessionRows.map((s) => ({
 				sessionId: s.id,
-				input: {
-					day: s.day,
-					title: s.title,
-					weekNumber: w.weekNumber,
-					phase: w.phase,
-					modality: s.modality,
-					goalName: profile.name,
-					reason: s.prescription.whyStructured ?? {},
-				},
+				weekNumber: w.weekNumber,
+				day: s.day,
+				title: s.title,
+				modality: s.modality,
+				phase: w.phase,
+				goalName: profile.name,
+				reason: s.prescription.whyStructured ?? {},
+				hasWhy: false,
 			})),
 		);
 		c.executionCtx.waitUntil(
-			rephraseAndStore(c.env, db, whyInputs, { userId: user.id, path: c.req.path }),
+			rephraseAndStore(c.env, db, toStoredWhyInputs(creationWhyTargets(whyRows)), {
+				userId: user.id,
+				path: c.req.path,
+			}),
 		);
 
 		return c.json({ planId, goalId, weeks: draft.weeks.length, usedAi }, 201);
@@ -1440,6 +1539,9 @@ plans.post('/adapt', zValidator('json', adaptBodySchema), async (c) => {
 			phase: w.phase,
 			focus: w.focus,
 			summaryText: templateWeekSummary(w.weekNumber, w.phase, w.targetVolumeKm),
+			// The rebuilt week's old paragraph described the old numbers, so it is
+			// cleared here and rewritten after the response, from the new week's data.
+			narrationText: null,
 			startDate: w.startDate,
 			endDate: w.endDate,
 			sessions: w.sessions.map((s) => ({
@@ -1454,7 +1556,21 @@ plans.post('/adapt', zValidator('json', adaptBodySchema), async (c) => {
 			})),
 		};
 	});
-	await replaceWeeks(db, plan.id, stored, desired);
+	const weekIdByNumber = await replaceWeeks(db, plan.id, stored, desired);
+
+	// Rewrite the changed weeks' paragraphs after responding, from their new data.
+	const adaptFacts = weekFactsFromPlan(changed, {
+		goalName: profile.name,
+		targetDate: goal.targetDate ?? undefined,
+	});
+	c.executionCtx.waitUntil(
+		narrateAndStoreWeeks(
+			c.env,
+			db,
+			plan.id,
+			changed.map((w, i) => ({ id: weekIdByNumber.get(w.weekNumber)!, facts: adaptFacts[i]! })),
+		),
+	);
 
 	await db
 		.update(schema.plans)
@@ -1463,6 +1579,9 @@ plans.post('/adapt', zValidator('json', adaptBodySchema), async (c) => {
 			params: {
 				...(plan.params ?? {}),
 				adaptedAt: new Date().toISOString(),
+				// The changed weeks' paragraphs are being rewritten, so the page shows
+				// the finalise state until they land.
+				narrationState: 'pending' as const,
 				...(loadModel ? { loadModel } : {}),
 				...(change
 					? { adaptedWithAi: true, changeReasons: change.reasons, changeDecisions: change.decisions }
@@ -1710,6 +1829,9 @@ plans.post(
 			phase: w.phase,
 			focus: w.focus,
 			summaryText: templateWeekSummary(w.weekNumber, w.phase, w.targetVolumeKm),
+			// Cleared here and rewritten after the response, so no old paragraph
+			// describes the rebuilt week's new numbers.
+			narrationText: null,
 			startDate: w.startDate,
 			endDate: w.endDate,
 			sessions: w.sessions.map((s) => ({
@@ -1725,13 +1847,6 @@ plans.post(
 		}));
 		const weekIdByNumber = await replaceWeeks(db, plan.id, stored, laterDesired);
 
-		const weekRows = laterWeeks.map((w) => ({
-			id: weekIdByNumber.get(w.weekNumber)!,
-			weekNumber: w.weekNumber,
-			phase: w.phase,
-			targetVolumeKm: w.targetVolumeKm,
-		}));
-
 		await db
 			.update(schema.plans)
 			.set({
@@ -1740,12 +1855,25 @@ plans.post(
 				params: {
 					...(plan.params ?? {}),
 					previewedAt: new Date().toISOString(),
+					narrationState: 'pending' as const,
 				},
 			})
 			.where(eq(schema.plans.id, plan.id));
 
-		// Narrate the rebuilt weeks after responding, so the user never waits.
-		c.executionCtx.waitUntil(narrateAndStore(c.env, db, weekRows));
+		// Narrate the rebuilt weeks after responding, so the user never waits. The
+		// paragraph is written from each rebuilt week's own new data.
+		const previewFacts = weekFactsFromPlan(laterWeeks, {
+			goalName: profile.name,
+			targetDate: goal.targetDate ?? undefined,
+		});
+		c.executionCtx.waitUntil(
+			narrateAndStoreWeeks(
+				c.env,
+				db,
+				plan.id,
+				laterWeeks.map((w, i) => ({ id: weekIdByNumber.get(w.weekNumber)!, facts: previewFacts[i]! })),
+			),
+		);
 
 		// The projection rides back with the preview: the peak the plan is heading
 		// for, read off the engine's own draft, and the reported volume a goal-based

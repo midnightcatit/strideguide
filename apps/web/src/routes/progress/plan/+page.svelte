@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { store, ensurePlan } from '$lib/planStore.svelte';
+	import { store, ensurePlan, refreshPlan } from '$lib/planStore.svelte';
 	import { fmtDistance } from '$lib/prefs.svelte';
 	import { metricOrigin } from '$lib/metrics';
 	import { formatIsoDay, type ClientWeek } from '$lib/plan';
 	import { composeWeekWhy } from '@strideguide/shared/plan';
+	import { weekBlurb, isFinalising } from '$lib/weekNarration';
+	import { narrationPun } from '$lib/narrationPuns';
 	import { today } from '$lib/today.svelte';
 	import { TRAINING_LOAD } from '$lib/chartPalette';
 	import Card from '$lib/components/Card.svelte';
@@ -104,19 +106,11 @@
 		return `${f(start)} to ${f(end)}`;
 	}
 
-	// The week's own summary, when the plan stored one, minus a leading "Week N:"
-	// label so it does not repeat the heading right above it. The deterministic
-	// fallback always stores that label; an AI summary may not.
-	function weekSummary(w: ClientWeek): string | null {
-		const text = w.summaryText?.trim();
-		if (!text) return null;
-		return text.replace(/^Week\s+\d+\s*:\s*/i, '');
-	}
-
 	// Each week's reason, composed from the plan's own shape (see why.ts): what
 	// the phase is for, how its volume moves, where its long run sits on the arc,
-	// and what comes next. The long run's distance is read only to compare weeks,
-	// never printed: fmtDistance converts it for display.
+	// and what comes next. It is the fallback for a week whose model paragraph is
+	// not stored yet. The long run's distance is read only to compare weeks, never
+	// printed: fmtDistance converts it for display.
 	const longRunKm = (w: ClientWeek): number =>
 		w.sessions.find((s) => s.type === 'long')?.prescription?.targetDistanceKm ?? 0;
 	const peakLongKm = $derived(Math.max(0, ...weeks.map(longRunKm)));
@@ -139,6 +133,33 @@
 		});
 		return out;
 	});
+
+	// While the plan is still writing its week paragraphs, the page shows a light
+	// cycling line instead of a bare spinner, and quietly re-reads until the
+	// paragraphs land, or gives up after a few tries so a stuck finalise never
+	// leaves the line running forever. After that the fallback text stands.
+	const pending = $derived(isFinalising(plan?.plan?.params));
+	let finaliseTicks = $state(0);
+	let finaliseTimedOut = $state(false);
+	let finaliseAttempts = 0;
+	$effect(() => {
+		if (!pending || finaliseTimedOut) return;
+		finaliseAttempts = 0;
+		const tick = setInterval(() => (finaliseTicks += 1), 1600);
+		const poll = setInterval(() => {
+			finaliseAttempts += 1;
+			if (finaliseAttempts >= 6) {
+				finaliseTimedOut = true;
+				return;
+			}
+			void refreshPlan();
+		}, 2500);
+		return () => {
+			clearInterval(tick);
+			clearInterval(poll);
+		};
+	});
+	const showFinalising = $derived(pending && !finaliseTimedOut);
 </script>
 
 <MetricHeader title="Plan overview" {from} />
@@ -173,6 +194,20 @@
 			</div>
 		</Card>
 	</section>
+
+	{#if showFinalising}
+		<section aria-labelledby="pl-finalising" class="mb-7">
+			<Card>
+				<div role="status" aria-live="polite" class="flex items-center gap-3">
+					<span class="breathe h-2.5 w-2.5 shrink-0 rounded-full bg-signal-ink" aria-hidden="true"></span>
+					<div>
+						<p id="pl-finalising" class="text-sm font-medium">{narrationPun(finaliseTicks)}</p>
+						<p class="mt-0.5 text-xs text-steel">Writing the story behind each week. This takes a moment.</p>
+					</div>
+				</div>
+			</Card>
+		</section>
+	{/if}
 
 	{#if planWarnings.length}
 		<section aria-labelledby="pl-notes" class="mb-7">
@@ -234,11 +269,8 @@
 							{#if w.focus}
 								<p class="mt-0.5 break-words text-sm text-steel">{w.focus}</p>
 							{/if}
-							{#if weekSummary(w)}
-								<p class="mt-0.5 break-words text-xs leading-relaxed text-steel">{weekSummary(w)}</p>
-							{/if}
-							{#if weekWhys.get(w.id)}
-								<p class="mt-1 break-words text-xs leading-relaxed text-steel">{weekWhys.get(w.id)}</p>
+							{#if weekBlurb(w, weekWhys.get(w.id))}
+								<p class="mt-0.5 break-words text-xs leading-relaxed text-steel">{weekBlurb(w, weekWhys.get(w.id))}</p>
 							{/if}
 							<p class="tabular mt-0.5 text-xs text-steel">
 								{weekRange(w.startDate, w.endDate)}{#if w.phase} · {w.phase}{/if}

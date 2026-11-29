@@ -6,7 +6,7 @@ import {
 	type WhyRejectReason,
 	type WhyRephraseInput,
 } from '@strideguide/shared/plan';
-import type { SessionWhy } from '@strideguide/shared';
+import type { Modality, SessionWhy } from '@strideguide/shared';
 import { schema } from '../db';
 import type { Db } from '../db';
 import type { Env } from '../env';
@@ -154,6 +154,78 @@ export interface StoredWhyInput {
 	input: WhyRephraseInput;
 }
 
+/** One accepted rewording, ready to store or hand back to the runner. */
+export interface StoredWhyResult {
+	sessionId: string;
+	whyText: SessionWhy;
+}
+
+/**
+ * The first weeks whose session reasons are reworded at plan creation. The rest
+ * are written on demand when a session or its week is first opened, so a runner
+ * pays for the model only on the weeks they actually read, and onboarding never
+ * waits on the whole plan.
+ */
+export const WHY_WEEKS_AT_CREATION = 2;
+
+/** One stored session as the scheduler sees it, with the reason it would reword. */
+export interface WhySessionRow {
+	sessionId: string;
+	weekNumber: number;
+	day: number;
+	title: string;
+	modality?: Modality;
+	phase: string;
+	goalName?: string;
+	/** The deterministic reason, the only thing the model may reword. */
+	reason: SessionWhy;
+	/** True when the session already carries the model's rewording. */
+	hasWhy: boolean;
+}
+
+/** True when a row has a reason worth rewording and has not been reworded yet. */
+function needsWhy(row: WhySessionRow): boolean {
+	return !row.hasWhy && Object.keys(row.reason ?? {}).length > 0;
+}
+
+/**
+ * The sessions to reword at creation: the opening weeks only, still missing their
+ * why. The rest of the plan is written on demand, so a long plan does not spend a
+ * model call on weeks the runner may never open.
+ */
+export function creationWhyTargets(
+	rows: WhySessionRow[],
+	maxWeek: number = WHY_WEEKS_AT_CREATION,
+): WhySessionRow[] {
+	return rows.filter((r) => r.weekNumber <= maxWeek && needsWhy(r));
+}
+
+/**
+ * The sessions to reword on demand: the ones the runner just opened (or whose
+ * week they opened), still missing their why. Cached sessions are skipped, so a
+ * second open costs nothing.
+ */
+export function onDemandWhyTargets(rows: WhySessionRow[], sessionIds: string[]): WhySessionRow[] {
+	const want = new Set(sessionIds);
+	return rows.filter((r) => want.has(r.sessionId) && needsWhy(r));
+}
+
+/** Turn the selected rows into the inputs the reword pass runs on. */
+export function toStoredWhyInputs(rows: WhySessionRow[]): StoredWhyInput[] {
+	return rows.map((r) => ({
+		sessionId: r.sessionId,
+		input: {
+			day: r.day,
+			title: r.title,
+			weekNumber: r.weekNumber,
+			phase: r.phase,
+			modality: r.modality,
+			goalName: r.goalName,
+			reason: r.reason,
+		},
+	}));
+}
+
 /** The request context a failure record is filed under, so it can be triaged. */
 export interface WhyPassMeta {
 	userId?: string | null;
@@ -211,16 +283,17 @@ async function recordWhyPassFailure(
  * prescription with the accepted text on `whyText`, leaving `whyStructured` in
  * place as the fallback. Best effort: on any failure the stored plan keeps the
  * deterministic reasons, and a run that kept nothing is written to the error
- * table, so a silent failure becomes a visible one.
+ * table, so a silent failure becomes a visible one. Returns the accepted lines
+ * so an on-demand caller can hand them straight back to the runner.
  */
 export async function rephraseAndStore(
 	env: Env,
 	db: Db,
 	rows: StoredWhyInput[],
 	meta: WhyPassMeta = {},
-): Promise<void> {
+): Promise<StoredWhyResult[]> {
 	const usable = rows.filter((r) => Object.keys(r.input.reason).length > 0);
-	if (!usable.length) return;
+	if (!usable.length) return [];
 	try {
 		const report = await rephraseSessionWhysDetailed(
 			env,
@@ -235,7 +308,7 @@ export async function rephraseAndStore(
 		// terms is not: that is the gate doing its job, not the pass falling over.
 		const hardFailure = report.modelErrors + report.parseErrors > 0;
 		if (!accepted.length || hardFailure) await recordWhyPassFailure(db, report, meta);
-		if (!accepted.length) return;
+		if (!accepted.length) return [];
 
 		const ids = [...new Set(accepted.map((a) => a.sessionId))];
 		const stored = (
@@ -258,7 +331,9 @@ export async function rephraseAndStore(
 				.set({ prescription: { ...prescription, whyText } })
 				.where(eq(schema.sessionsPlan.id, sessionId));
 		}
+		return accepted;
 	} catch {
 		// The deterministic reasons already stand.
+		return [];
 	}
 }

@@ -3,6 +3,13 @@ import type { WhyRephraseInput } from '@strideguide/shared/plan';
 import type { Env } from '../env';
 import type { Db } from '../db';
 import { rephraseAndStore, rephraseSessionWhys, WHY_BATCH_SIZE } from './session-why';
+import {
+	creationWhyTargets,
+	onDemandWhyTargets,
+	toStoredWhyInputs,
+	WHY_WEEKS_AT_CREATION,
+	type WhySessionRow,
+} from './session-why';
 
 /** A stub Env whose Workers AI binding is whatever the test hands it. */
 function envWithAi(run: (model: unknown, opts: unknown) => Promise<unknown>): Env {
@@ -179,4 +186,52 @@ it('writes no failure row when at least one reason lands', async () => {
 	const db = fakeDb({ inserted, selectRows: [{ id: 's1', prescription: { whyStructured: {} } }] });
 	await rephraseAndStore(env, db, [{ sessionId: 's1', input }], { userId: 'u1' });
 	expect(inserted).toHaveLength(0);
+});
+
+/* ------------------------------ scheduling -------------------------------- */
+
+/** A stored session row as the scheduler sees it. */
+function row(partial: Partial<WhySessionRow> & { sessionId: string; weekNumber: number }): WhySessionRow {
+	return {
+		day: 0,
+		title: 'Easy run',
+		phase: 'base',
+		reason: { role: 'An easy run.' },
+		hasWhy: false,
+		...partial,
+	};
+}
+
+it('rewords the opening weeks at creation, and only the ones still missing a why', () => {
+	const rows: WhySessionRow[] = [
+		row({ sessionId: 'w1a', weekNumber: 1 }),
+		row({ sessionId: 'w1b', weekNumber: 1, hasWhy: true }),
+		row({ sessionId: 'w2a', weekNumber: WHY_WEEKS_AT_CREATION }),
+		row({ sessionId: 'w3a', weekNumber: WHY_WEEKS_AT_CREATION + 1 }),
+	];
+	expect(creationWhyTargets(rows).map((r) => r.sessionId)).toEqual(['w1a', 'w2a']);
+});
+
+it('rewords only the sessions asked for on demand, skipping the cached ones', () => {
+	const rows: WhySessionRow[] = [
+		row({ sessionId: 'a', weekNumber: 5 }),
+		row({ sessionId: 'b', weekNumber: 5, hasWhy: true }),
+		row({ sessionId: 'c', weekNumber: 6 }),
+	];
+	expect(onDemandWhyTargets(rows, ['a', 'b', 'c']).map((r) => r.sessionId)).toEqual(['a', 'c']);
+});
+
+it('skips a session with no reason to reword', () => {
+	const rows: WhySessionRow[] = [row({ sessionId: 'a', weekNumber: 1, reason: {} })];
+	expect(creationWhyTargets(rows)).toHaveLength(0);
+	expect(onDemandWhyTargets(rows, ['a'])).toHaveLength(0);
+});
+
+it('maps selected rows back to the reword inputs', () => {
+	const rows: WhySessionRow[] = [
+		row({ sessionId: 'a', weekNumber: 3, day: 2, title: 'Tempo run', phase: 'build' }),
+	];
+	const [input] = toStoredWhyInputs(rows);
+	expect(input!.sessionId).toBe('a');
+	expect(input!.input).toMatchObject({ day: 2, title: 'Tempo run', weekNumber: 3, phase: 'build' });
 });
