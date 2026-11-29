@@ -10,7 +10,7 @@
 	import { summary, ensureSummary } from '$lib/summaryStore.svelte';
 	import { store, ensurePlan, mergeLogs, reloadPlan, upsertLog } from '$lib/planStore.svelte';
 	import { readView, saveView } from '$lib/viewState';
-	import { type ClientActivity, type ClientLog, type ClientSession, DAY_NAMES, addDaysIso, dayIndexInWeek, formatIsoDay, localIso, startOfWeekIso, weekColumn, weekdayIndexFromIso } from '$lib/plan';
+	import { type ClientActivity, type ClientLog, type ClientSession, DAY_NAMES, addDaysIso, dayIndexInWeek, formatIsoDay, localIso, sessionsByDate, startOfWeekIso, weekColumn, weekdayIndexFromIso } from '$lib/plan';
 	import { today } from '$lib/today.svelte';
 	import { isSkipped, unskipSession } from '$lib/skipped.svelte';
 	import { clearStarted, markStarted } from '$lib/started.svelte';
@@ -137,25 +137,13 @@
 	// two plan weeks still finds each session on its real day. A session's date
 	// is its plan week's start plus its day offset, exactly as the calendar
 	// builds it.
-	const sessionsByDate = $derived.by(() => {
-		const map = new Map<string, ClientSession[]>();
-		for (const w of weeks) {
-			if (!w.startDate) continue;
-			for (const s of w.sessions) {
-				const key = addDaysIso(w.startDate, s.day);
-				const list = map.get(key);
-				if (list) list.push(s);
-				else map.set(key, [s]);
-			}
-		}
-		return map;
-	});
+	const byDate = $derived(sessionsByDate(weeks));
 	// The seven columns of the week on screen, first day first in the runner's
 	// order, each with its date and the sessions on that date.
 	const stripDays = $derived(
 		[0, 1, 2, 3, 4, 5, 6].map((i) => {
 			const iso = addDaysIso(weekStartIso, i);
-			return { iso, sessions: sessionsByDate.get(iso) ?? [] };
+			return { iso, sessions: byDate.get(iso) ?? [] };
 		}),
 	);
 	const daySessions = $derived(selWeek ? selWeek.sessions.filter((s) => s.day === selDay) : []);
@@ -186,19 +174,26 @@
 		formatIsoDay(selectedIso, { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase(),
 	);
 
-	const weekLogged = $derived(selWeek ? selWeek.sessions.filter((s) => loggedBySession.has(s.id)).length : 0);
-	const weekPlanned = $derived(selWeek?.sessions.length ?? 0);
+	// The week-so-far card reads the runner's calendar week, the same seven days
+	// the strip shows, so a plan that began mid-week still reads as the week the
+	// runner is in. The plan's own week stays where it is the right unit (the day
+	// panel and its week number).
+	const weekSessions = $derived(stripDays.flatMap((d) => d.sessions));
+	const weekLogged = $derived(weekSessions.filter((s) => loggedBySession.has(s.id)).length);
+	const weekPlanned = $derived(weekSessions.length);
 	const weekSkipped = $derived(
-		selWeek ? selWeek.sessions.filter((s) => !loggedBySession.has(s.id) && isSkipped(s.id)).length : 0,
+		weekSessions.filter((s) => !loggedBySession.has(s.id) && isSkipped(s.id)).length,
 	);
-	const weekKm = $derived(
-		selWeek
-			? selWeek.sessions
-					.filter((s) => s.modality === 'running')
-					.reduce((sum, s) => sum + (s.prescription?.targetDistanceKm ?? 0), 0)
-			: 0,
+	const weekPlannedKm = $derived(
+		weekSessions
+			.filter((s) => s.modality === 'running')
+			.reduce((sum, s) => sum + (s.prescription?.targetDistanceKm ?? 0), 0),
 	);
-	const planCap = $derived(selWeek?.targetVolumeKm ?? weekKm);
+	const weekDoneKm = $derived(
+		weekSessions
+			.filter((s) => s.modality === 'running')
+			.reduce((sum, s) => sum + (loggedBySession.get(s.id)?.runStats?.distanceKm ?? 0), 0),
+	);
 	const dayMinutes = $derived(daySessions.reduce((m, s) => m + (s.durationMin ?? 0), 0));
 	// Today is in the week on screen when it shares the selected day's calendar
 	// week, whatever the plan week does.
@@ -612,7 +607,7 @@
 			</div>
 			<p class="tabular mt-2 text-sm">
 				{weekLogged} of {weekPlanned} done{#if weekSkipped}<span class="text-steel"> · {weekSkipped} skipped</span>{/if}
-				<span class="text-steel"> · {fmtDistance(weekKm)} of {fmtDistance(planCap)}</span>
+				<span class="text-steel"> · {fmtDistance(weekDoneKm)} of {fmtDistance(weekPlannedKm)}</span>
 			</p>
 
 			{#if daySessions[0]}
