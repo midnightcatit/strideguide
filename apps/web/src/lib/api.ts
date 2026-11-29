@@ -1,7 +1,7 @@
 /** Thin typed client for the Hono API. Same-origin: /api/* on the Worker. */
 import type { CustomWorkout, CustomWorkoutDraft, GoalProfileData } from '@strideguide/shared';
 import type { Prefs } from '@strideguide/shared/units';
-import type { RecoverySignal, HealthDay } from '@strideguide/shared/plan';
+import type { RecoverySignal, HealthDay, StretchPart } from '@strideguide/shared/plan';
 import type { ClientActivity, ClientLog, CurrentPlan } from './plan';
 import { cachePlan, cachedPlan, isOnline, outbox, queueLog, removeFromOutbox } from './offline';
 import { reportClientError } from './clientErrors';
@@ -365,6 +365,8 @@ export interface GeneratePlanInput {
 		strengthDays?: number;
 		sessionMinutes?: number;
 		flexibility?: { current: number; goal: number };
+		/** Body parts the runner wants mobility to cover, from onboarding. */
+		stretchParts?: StretchPart[];
 		stretching?: 'after-runs' | 'rest-days' | 'both' | 'none';
 		crossTraining?: string[];
 		terrain?: 'flat' | 'hilly' | 'mixed';
