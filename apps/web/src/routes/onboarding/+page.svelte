@@ -9,6 +9,7 @@
 	import FavoritePicker from '$lib/components/FavoritePicker.svelte';
 	import WorkoutComposer from '$lib/components/WorkoutComposer.svelte';
 	import WorkoutFilter from '$lib/components/WorkoutFilter.svelte';
+	import ScrollArea from '$lib/components/ScrollArea.svelte';
 	import { recommendSessionMinutes, recommendStrengthDays, recommendWeeklyKm, recommendBuildPreference, GYM_PRESETS, NAMED_WORKOUTS, bodyPartsForWorkout, bodyPartsIn, matchesBodyPart, workoutLengthLabel, type BodyPart, type StretchPart, type LibraryWorkout } from '@strideguide/shared/plan';
 	import { FAVORITE_CATEGORIES, categoryForLibraryWorkout, type FavoriteCategory } from '$lib/favorite-picker';
 	import { STRETCH_PART_OPTIONS, stretchPartsField } from '$lib/stretch-parts';
@@ -318,32 +319,31 @@
 		const out: Step[] = [
 			{
 				id: 'about',
-				title: 'First, a little about you',
-				lede: 'Your birth year shapes the plan. It sets how much weekly volume the plan builds and how gently it climbs, because recovery changes with age. Height, weight and resting heart rate are optional and stay private.',
+				title: 'A little about you',
+				lede: 'Your birth year sets how much weekly volume the plan builds and how gently it climbs, since recovery changes with age. Height, weight and resting heart rate are optional and stay private.',
 				guide: [
-					'The birth year tunes the training. Your name is only how we greet you.',
-					'Everything except the birth year is optional.',
-					'We never show these details to anyone else.',
+					'The birth year tunes the training. Your name is just how we greet you.',
+					'Everything else is optional.',
 				],
 			},
 			{
 				id: 'goal',
 				title: 'What are you training for?',
-				lede: 'Your goal decides the shape of the plan: how much easy running, how much quality, and how much strength work sits alongside it. Everything else is built backwards from here.',
+				lede: 'Your goal sets the plan shape: how much easy running, how much quality, and how much strength work sits alongside it. Everything else is built back from it.',
 				guide: [
-					'Race goals, from 5K to marathon, lean on easy running with one or two harder sessions a week.',
-					'General fitness spreads effort across running, strength and mobility instead of chasing a time.',
-					'Pick the goal you are actually training for, not the one that sounds best.',
+					'Race goals lean on easy running with one or two hard sessions a week.',
+					'General fitness spreads effort across running, strength and mobility.',
+					'Pick what you are training for, not what sounds best.',
 				],
 			},
 			{
 				id: 'start',
 				title: 'When should the plan start?',
-				lede: 'Pick the day week one begins. Today keeps things moving. Next week buys you a few days to clear your calendar. A custom date lines the plan up with a holiday or a return from a break.',
+				lede: 'Pick when week one starts. Today keeps things moving, next week gives you a few days to clear your calendar, and a custom date lines the plan up with a holiday or a break.',
 				guide: [
-					'Today is the default. Week one starts the day you finish here.',
-					'Next week starts on the day your week begins, so week one runs cleanly from there.',
-					'A custom date can be up to a month out. Past dates are not allowed.',
+					'Today is the default: week one starts the day you finish here.',
+					'Next week starts on your week-start day.',
+					'A custom date can be up to a month ahead. No past dates.',
 				],
 			},
 		];
@@ -351,10 +351,10 @@
 			out.push({
 				id: 'date',
 				title: 'When is your race?',
-				lede: 'We count backwards from race day to set the length of each block: a long base, a build, a short peak, then a taper, with easy recovery weeks after the race. A far-off date makes every phase longer, not just the base.',
+				lede: 'We count back from race day to set each block: a long base, a build, a short peak, a taper, then easy recovery weeks. A far-off date stretches every phase, not just the base.',
 				guide: [
 					'Most plans want 10 to 20 weeks. Under 8 weeks is a compressed build.',
-					'Unsure? Pick the date you are aiming for. You can rebuild later.',
+					'Not sure? Pick the date you are aiming for. You can rebuild later.',
 				],
 			});
 		}
@@ -362,71 +362,71 @@
 			{
 				id: 'race',
 				title: 'How fit are you right now?',
-				lede: 'A recent race or time trial is the best way to set your training paces, so easy days stay easy and hard days stay honest. It is a starting point, not a target you have to beat.',
+				lede: 'A recent race or time trial sets your training paces best, so easy days stay easy and hard days stay hard. It is a starting point, not a target.',
 				guide: [
-					'Any recent hard effort works: a race, a parkrun, or a solo time trial.',
-					'No recent effort? Skip it. We estimate from your weekly volume and adjust after your first runs.',
-					'A slow time is fine. We use the time you give us.',
+					'Any recent hard effort works: a race, a parkrun or a solo time trial.',
+					'No recent effort? Skip it; we estimate from your weekly volume and adjust after your first runs.',
+					'A slow time is fine; we use whatever you give us.',
 				],
 			},
 			{
 				id: 'experience',
 				title: 'How long have you been running?',
-				lede: 'This sets your starting weekly volume when you do not give one, and how quickly the plan builds.',
+				lede: 'This sets your starting weekly volume and how fast the plan builds.',
 				guide: [
 					'Match the last two months, not your best ever.',
-					'Each card shows a typical weekly range for that level.',
-					'When in doubt pick the lower level. The plan builds from where you are.',
+					'Each card shows a typical weekly range.',
+					'When in doubt, pick lower. The plan builds from where you are.',
 				],
 			},
 			{
 				id: 'volume',
 				title: `How many ${prefs.units === 'imperial' ? 'miles' : 'kilometres'} do you run now?`,
-				lede: `Your distance in a normal week right now, in ${distanceUnit()}. Week one eases in a little below it to start gently, then the plan builds from there with lighter weeks along the way. This is a starting point, not a limit.`,
+				lede: `Your distance in a normal week right now, in ${distanceUnit()}. Week one eases in below it to start gently, then the plan builds with lighter weeks along the way. A starting point, not a limit.`,
 				guide: [
 					'Use a recent week, not your biggest ever.',
-					'The plan builds gradually, around 10 percent a week, with a lighter week every fourth week.',
-					'Starting honest is the best way to stay injury-free.',
+					'The plan builds about 10 percent a week, with a lighter week every fourth.',
+					'An honest figure is the safest way to start.',
 				],
 			},
 			{
 				id: 'build',
 				title: 'How would you like the plan to build?',
-				lede: 'Your weekly distance grows from where you are now. This sets how boldly it climbs. It changes the pace of the build, never the hard sessions or the number of days.',
+				lede: 'Your weekly distance grows from where you are now. This sets how boldly it climbs; it never changes the hard sessions or the number of days.',
 				guide: [
-					'Ease me in ramps up slowly and takes more step-back weeks. Good when you are new or coming back.',
-					'Steady grows about 10 percent a week, the usual balance of progress and recovery.',
-					'Push me climbs a little faster. Best when you have raced recently and are handling the load.',
+					'Ease me in ramps slowly with more step-back weeks. Good when you are new or returning.',
+					'Steady grows about 10 percent a week, the usual balance.',
+					'Push me climbs faster. Best when you have raced recently and handle the load.',
 					'You can rebuild with a different choice any time.',
 				],
 			},
 			{
 				id: 'days',
 				title: 'When can you train?',
-				lede: 'Pick the days you can train, then block the hours you are usually free on those days, so the plan fits sessions into the time you actually have. The plan puts its long run on your last chosen day and spreads the harder sessions and strength work around it.',
+				lede: 'Pick the days you can train, then block the hours you are usually free. The plan fits sessions into that time, puts the long run on your last chosen day and spreads the hard sessions and strength work around it.',
 				guide: [
-					'Three or four days is enough to make progress. Fewer is fine: the plan scales to what you can do.',
-					'Block out each stretch of free time on those days, for example 6:00 to 7:30 before work.',
-					'The windows are optional. A training day with no window is treated as any time, and a day you leave unpicked is not used.',
-					'You can change both any time later in Settings, under Training.',
+					'Three or four days is enough to progress. Fewer is fine; the plan scales to what you can do.',
+					'Block each stretch of free time, for example 6:00 to 7:30 before work.',
+					'Windows are optional: a day with no window is any time, and an unpicked day is not used.',
+					'Change both any time in Settings, under Training.',
 				],
 			},
 			{
 				id: 'equipment',
 				title: 'What will you train strength with?',
-				lede: 'First pick the setup, the kind of strength work you want. Then tick what you actually have where you train. The setup decides how the circuit is built, and what you have narrows it to your kit.',
+				lede: 'Pick the setup, the kind of strength work you want, then tick the kit you actually have. The setup shapes the circuit; your kit narrows the moves.',
 				guide: [
-					'Machines fix the path, so it is easy to load and repeat week to week.',
-					'Bodyweight needs no equipment and trains balance and single-leg control.',
-					'Leave what you have blank to use everything the setup allows.',
+					'Machines fix the path, so they are easy to load and repeat week to week.',
+					'Bodyweight needs no kit and trains balance and single-leg control.',
+					'Leave your kit blank to use everything the setup allows.',
 				],
 			},
 			{
 				id: 'strength',
 				title: 'How should the strength work fit?',
-				lede: 'Strength protects joints and supports running economy. Two sessions a week is enough. Three helps if you have the time. The daily time sets how long a session can be, and we keep one workout a day, so a run and strength never share a day.',
+				lede: 'Strength protects joints and supports running economy. Two sessions a week is enough, three if you have the time. The daily time caps a session, and we keep one workout a day, so a run and strength never share a day.',
 				guide: [
-					'Two sessions a week is the sweet spot for most runners.',
+					'Two sessions a week is the sweet spot.',
 					'A 30 minute session is about 5 moves, 45 minutes about 6, and an hour about 8.',
 					'Make the lowering phase the slow part, then add load or harder variations over time.',
 				],
@@ -434,36 +434,35 @@
 			{
 				id: 'favorites',
 				title: 'Anything you would rather train?',
-				lede: 'Pick machines and workouts you enjoy. When they fit the day, the plan reaches for them first: strength sessions lean on your machines, and a mobility day names one of your workouts. Leave it blank if you have no preference.',
+				lede: 'Pick machines and workouts you enjoy. When they fit the day, the plan reaches for them first: strength leans on your machines, and a mobility day names one of your workouts. Leave it blank if you have no preference.',
 				guide: [
-					'A favorite only applies where it fits the day, so the plan is never forced into a session that does not suit it.',
-					'Pick as many or as few as you like. The plan fills the rest itself.',
+					'A favorite only applies where it fits, so the plan is never forced into a session that does not suit the day.',
+					'Pick as many or as few as you like; the plan fills the rest.',
 				],
 			},
 			{
 				id: 'flexibility',
 				title: 'How flexible are you, and where do you want to be?',
-				lede: 'Rate your flexibility today and the range you would like. Every workout starts with a dynamic warm-up and ends with gentle stretches. The gap between now and your goal sets how much mobility work we add.',
+				lede: 'Rate your flexibility today and the range you want. Every workout warms up dynamically and ends with gentle stretches. The gap between now and your goal sets how much mobility work we add.',
 				guide: [
-					'Every workout starts with a dynamic warm-up and ends with a short stretch.',
 					'For running, more range is not always better. Train toward the range you need, then hold it.',
-					'Tighter runners often gain the most from gentle, regular static stretching.',
+					'Tighter runners often gain the most from gentle, regular stretching.',
 					'Long static holds before hard running can cost a little power, so we place them after.',
 				],
 			},
 			{
 				id: 'crossTraining',
 				title: 'Any cross-training you can do?',
-				lede: 'Low-impact aerobic work builds fitness while sparing the running legs. Useful when you are sore, or building back from a break.',
+				lede: 'Low-impact aerobic work builds fitness while sparing the running legs. Useful when you are sore or building back from a break.',
 				guide: [
-					'Bike, pool or rower are the usual options. Pick any you can get to.',
+					'Bike, pool or rower are the usual picks. Choose any you can get to.',
 					'We only use it where it fits, never in place of key running.',
 				],
 			},
 			{
 				id: 'terrain',
 				title: 'What do you mostly run on?',
-				lede: 'Terrain shapes the harder sessions. Hills build power and economy, so on hilly ground we lean toward hill work.',
+				lede: 'Terrain shapes your hard sessions. Hills build power and economy, so on hilly ground we lean toward hill work.',
 				guide: [
 					'Flat: road speed work.',
 					'Hilly: hill reps that build strength-endurance.',
@@ -473,7 +472,7 @@
 			{
 				id: 'niggles',
 				title: 'Anything sore or tight?',
-				lede: 'Tell us what to be careful with and we keep it in mind when the plan is built. This is not medical advice.',
+				lede: 'Tell us what to be careful with and we keep it in mind. This is not medical advice.',
 				guide: [
 					'For example: a cranky Achilles, a knee that aches on downhills, a tight hamstring.',
 					'If something is sharp or getting worse, see a professional first.',
@@ -482,7 +481,7 @@
 			{
 				id: 'notes',
 				title: 'Anything your coach should know?',
-				lede: 'This goes straight into the prompt that writes your plan, so write it as a note to a coach.',
+				lede: 'This goes straight into the prompt that writes your plan, so write it like a note to a coach.',
 				guide: [
 					'For example: a hilly course, only dumbbells at home, a day you want kept free.',
 					'Leave it blank if there is nothing to add.',
@@ -493,6 +492,29 @@
 	});
 
 	const step = $derived(steps[Math.min(stepIndex, steps.length - 1)]);
+	// Steps whose lists or long body can push the page height around. Each gets a
+	// bounded scroll region so the question, not the list, sets the page height. The
+	// favourites picker caps only below sm, since its own lists take over scrolling
+	// from sm up; that keeps one vertical scroller live at any width, never two.
+	// Every step body carries a small inset so a focused control's outline is not
+	// clipped at the scroll edge. The horizontal inset uses a matching negative
+	// margin to leave content where it was; the vertical inset is padding, paired
+	// with a smaller frame top margin so the first row keeps its old spacing.
+	const stepScrollClass = $derived(
+		[
+			'px-1.5 -mx-1.5 py-1.5',
+			step.id === 'favorites'
+				? 'max-h-[45vh] sm:max-h-none'
+				: step.id === 'goal' ||
+					  step.id === 'equipment' ||
+					  step.id === 'flexibility' ||
+					  step.id === 'crossTraining'
+					? 'max-h-[45vh]'
+					: '',
+		]
+			.filter(Boolean)
+			.join(' '),
+	);
 	const isLast = $derived(stepIndex >= steps.length - 1);
 	const progress = $derived((Math.min(stepIndex, steps.length - 1) + 1) / steps.length);
 
@@ -945,7 +967,8 @@
 			}
 			node = node.parentElement;
 		}
-		// No inner scroller carries the flow today, so the document scrolls.
+		// The heading sits above the step's bounded scroll region, so no ancestor
+		// carries the flow and the document scrolls.
 		window.scrollTo({ top: 0, behavior });
 	}
 
@@ -1098,8 +1121,7 @@
 				Your plan is built
 			</h1>
 			<p class="sg-done-item mt-3 text-sm leading-relaxed text-steel" style="--i: 2">
-				Saved and ready. It keeps adapting as you train, so the plan meets the runner you are
-				becoming.
+				Saved and ready. It keeps adapting as you train, meeting the runner you are becoming.
 			</p>
 			{@render rebuildNotice()}
 			<button
@@ -1117,7 +1139,7 @@
 			<p class="tabular text-xs uppercase tracking-widest text-steel">One last thing</p>
 			<h1 class="font-display mt-1 text-2xl font-bold">Your plan is ready</h1>
 			<p class="mt-2 text-sm leading-relaxed text-steel">
-				Link Google Health to pull in the runs and rides you do outside the plan, so the work you actually do counts and the plan stays honest. It opens Google in a new tab, so this page stays put.
+				Link Google Health to pull in the runs and rides you do outside the plan, so your real work counts and the plan stays honest. It opens Google in a new tab, so this page stays put.
 			</p>
 			{@render rebuildNotice()}
 			<button type="button" onclick={connectFromFinish} class="mt-6 w-full rounded-md bg-ink px-5 py-3 text-sm font-medium text-paper hover:opacity-90">
@@ -1133,7 +1155,7 @@
 		<section class="mx-auto max-w-xl">
 			<p class="tabular text-xs uppercase tracking-widest text-steel">Preview</p>
 			<h1 class="font-display mt-1 text-2xl font-bold">Your first week</h1>
-			<p class="mt-2 text-sm text-steel">This is a model of your first week, built around what you told us. The training science comes first, then the engine's own choices and variety, then your preferences. Move a workout, add or remove a session, and the weeks ahead rebuild around your changes.</p>
+			<p class="mt-2 text-sm text-steel">A model of your first week, built around your answers. The training science comes first, then the engine's choices and variety, then your preferences. Move a workout or add and remove sessions, and the weeks ahead rebuild around your changes.</p>
 			<p class="mt-2 text-sm text-steel">Your plan starts {weekdayNameFor(resolvedStartDate)}, {fmtShortDate(resolvedStartDate)}.</p>
 
 			{#if planProjection}
@@ -1233,7 +1255,7 @@
 							</div>
 							<button type="button" onclick={closeAdd} aria-label="Close" class="flex h-11 w-11 shrink-0 items-center justify-center text-steel hover:text-ink">✕</button>
 						</div>
-						<div class="scroll-modern min-h-0 flex-1 overflow-y-auto p-4">
+						<ScrollArea frameClass="flex min-h-0 flex-1 flex-col" class="min-h-0 flex-1 p-4" label="Library workouts">
 							<button
 								type="button"
 								onclick={() => (addMode = 'compose')}
@@ -1284,7 +1306,7 @@
 									{/each}
 								</ul>
 							{/if}
-						</div>
+						</ScrollArea>
 					</div>
 				</div>
 			{/if}
@@ -1364,7 +1386,7 @@
 			<h1 bind:this={stepHeading} tabindex="-1" class="font-display mt-6 text-2xl font-bold outline-none">{step.title}</h1>
 			<p class="mt-2 text-sm leading-relaxed text-steel">{step.lede}</p>
 
-			<div class="mt-5">
+			<ScrollArea frameClass="mt-3.5" class={stepScrollClass} label={step.title}>
 				{#if step.id === 'about'}
 					<div class="grid gap-4">
 						<label class="block">
@@ -1427,7 +1449,7 @@
 								<span class="mt-1 block text-[10px] uppercase tracking-wide text-steel">bpm</span>
 							</label>
 						</div>
-						<p class="text-xs text-steel">Height, weight and resting heart rate are optional, and never shown to anyone else.</p>
+						<p class="text-xs text-steel">Height, weight and resting heart rate are optional and never shown to anyone else.</p>
 					</div>
 				{:else if step.id === 'goal'}
 					<div class="grid gap-2">
@@ -1561,7 +1583,7 @@
 						<span class="min-w-0 text-sm text-steel">{distanceUnit()} per week</span>
 					</div>
 					<p class="mt-3 text-sm leading-relaxed text-steel">
-						An estimate is fine. We adjust it after your first runs.
+						An estimate is fine; we adjust it after your first runs.
 					</p>
 				{:else if step.id === 'build'}
 					<div class="grid gap-2">
@@ -1602,10 +1624,9 @@
 						<div class="mt-4 border-t border-hairline pt-4">
 							<p class="tabular text-xs uppercase tracking-widest text-steel">Hours you are usually free</p>
 							<p class="mt-1 text-xs leading-relaxed text-steel">
-								Then block the hours you are usually free on those days, so the plan can fit sessions
-								into the time you actually have. Days you have not picked are dimmed, and a training
-								day with no window is treated as any time. This part is optional: skip it and any
-								time on a training day is open.
+								Block the hours you are usually free. Unpicked days are dimmed, and a training day
+								with no window counts as any time. Optional: skip it and any time on a training day
+								is open.
 							</p>
 							<div class="mt-3">
 								<ScheduleGrid blocks={schedule} onChange={(b) => (schedule = b)} activeDays={days} />
@@ -1614,7 +1635,7 @@
 					</div>
 				{:else if step.id === 'equipment'}
 					<p class="tabular text-xs uppercase tracking-widest text-steel">Your setup</p>
-					<p class="mt-1 text-xs text-steel">Pick the kind of strength work you want. This decides how a session is built.</p>
+					<p class="mt-1 text-xs text-steel">Pick the kind of strength work you want. This shapes each session.</p>
 					<div class="mt-2 grid gap-2">
 						{#each EQUIPMENT as opt (opt.v)}
 							<button
@@ -1632,7 +1653,7 @@
 					</div>
 					{#if equipment !== 'bodyweight'}
 						<p class="tabular mt-5 text-xs uppercase tracking-widest text-steel">What you have</p>
-						<p class="mt-1 text-xs text-steel">Now tick the kit that is really there when you train. It narrows the moves to what you can do. Leave it blank to use everything the setup allows.</p>
+						<p class="mt-1 text-xs text-steel">Now tick the kit that is really there when you train. Leave it blank to use everything the setup allows.</p>
 						<div class="mt-2 flex flex-wrap gap-2">
 							{#each EQUIPMENT_ITEMS as item (item.v)}
 								<button
@@ -1653,7 +1674,7 @@
 					{/if}
 					{#if equipment === 'machines' || equipment === 'both' || equipment === 'full-gym'}
 						<p class="tabular mt-5 text-xs uppercase tracking-widest text-steel">Your gym</p>
-						<p class="mt-1 text-xs text-steel">Optional. Pick the chain if you train at one, and we set your setup to match. You can change it any time in Settings.</p>
+						<p class="mt-1 text-xs text-steel">Optional. Pick your gym chain and we match your setup. Change it any time in Settings.</p>
 						<div class="mt-2 flex flex-wrap gap-2">
 							{#each GYM_PRESETS as gym (gym.id)}
 								<button
@@ -1710,10 +1731,9 @@
 					<p class="mt-4 rounded-lg bg-sunken p-3 text-sm leading-relaxed text-steel">{flexCadence}</p>
 					<p class="tabular mt-5 text-xs uppercase tracking-widest text-steel">Areas to cover</p>
 					<p class="mt-1 text-xs leading-relaxed text-steel">
-						Pick the areas you want the mobility work to reach, all that apply. The focus rotates
-						across the ones you choose, session to session, and a session covers more of them when the
-						week has fewer mobility sessions. Leave them all off and we choose the focus from your
-						niggles, terrain and sports instead.
+						Pick the areas you want mobility to reach, all that apply. The focus rotates across your
+						picks, session to session, and a session covers more of them on weeks with fewer mobility
+						sessions. Leave them off and we choose from your niggles, terrain and sports.
 					</p>
 					<div class="mt-2 flex flex-wrap gap-2">
 						{#each STRETCH_PART_OPTIONS as opt (opt.value)}
@@ -1753,7 +1773,7 @@
 							placeholder="e.g. rock climbing, paddle boarding"
 							class="mt-1 w-full rounded-xl border border-hairline bg-paper px-4 py-3 text-sm"
 						/>
-						<span class="mt-1 block text-xs text-steel">Your coach uses this to shape the plan. Anything you pick or write stays gentle, so it never crowds the running.</span>
+						<span class="mt-1 block text-xs text-steel">Your coach uses this to shape the plan. Whatever you add stays gentle, so it never crowds the running.</span>
 					</label>
 					{#if crossTraining.length || customActivity.trim()}
 						<div class="mt-5 grid gap-4">
@@ -1780,7 +1800,7 @@
 								</div>
 							{/each}
 							<p class="text-xs text-steel">
-								We keep the running off those days and put the sport there instead. Leave a row blank if it varies.
+								We keep running off those days and put the sport there instead. Leave a row blank if it varies.
 							</p>
 						</div>
 					{/if}
@@ -1812,7 +1832,7 @@
 						class="w-full rounded-xl border border-hairline bg-paper px-4 py-3 text-sm leading-relaxed"
 					></textarea>
 				{/if}
-			</div>
+			</ScrollArea>
 
 			<ul class="mt-5 space-y-1.5">
 				{#each step.guide as g (g)}
