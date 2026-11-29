@@ -20,16 +20,17 @@ badge on the prescription (`focus`), the way a strength day carries its lean as
 a pill. The badge names the parts the session's own holds cover, the anchor part
 first, joined with " + " and capped at three so it reads at a glance; a session
 that covers more still runs every covered part's holds, the badge just names the
-leading ones. The session card, the detail and the guided player all read
-"Mobility" with the parts in the badge, so the roaming stretch, which cycles the
-whole library, can never make the title claim one part the session does not. The
-drill-to-part mapping was checked and is honest: a calves anchor is built from
-calf holds only, and the doorway chest stretch reaches a calves session as the
-roaming stretch, not through a mislabelled drill, so the title change is the
-whole fix. The runs, the strength composition titles and the walks are untouched,
-and the no-selection vote-driven focus path keeps its area titles (the entry
-"Mobility anchors on the parts the runner selected, and varies in parts and
-length" froze that path so an existing plan does not change).
+leading ones. The session card and the detail show "Mobility" with the parts in
+the badge; the guided player shows the title alone, "Mobility", and names each
+hold in its steps. So the roaming stretch, which cycles the whole library, can
+never make the title claim one part the session does not. The drill-to-part
+mapping was checked and is honest: a calves anchor is built from calf holds
+only, and the doorway chest stretch reaches a calves session as the roaming
+stretch, not through a mislabelled drill, so the title change is the whole fix.
+The runs, the strength composition titles and the walks are untouched, and the
+no-selection vote-driven focus path keeps its area titles (the entry "Mobility
+anchors on the parts the runner selected, and varies in parts and length" froze
+that path so an existing plan does not change).
 
 Why: a real plan titled a session after the part its anchor covered ("Calves"),
 but the session also carried the roaming stretch, which can come from another
