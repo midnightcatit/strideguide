@@ -1,5 +1,4 @@
-import { eq } from 'drizzle-orm';
-import type { PlannedWeek } from '@strideguide/shared/plan';
+import { and, eq, inArray } from 'drizzle-orm';
 import { WRITING_RULES, sanitizeText } from '@strideguide/shared/writing';
 import { schema } from '../db';
 import type { Db } from '../db';
@@ -66,20 +65,38 @@ export interface WeekNarrationFacts {
 /** The session types the plan expects to be easy, so they are not named as key work. */
 const EASY_TYPES = new Set(['easy', 'recovery', 'walk']);
 
+/** The session fields the facts read, so any plan-week shape can be handed in. */
+export interface NarrationSessionLike {
+	day: number;
+	modality: string;
+	type: string;
+	title: string;
+	prescription?: { targetDistanceKm?: number } | null;
+}
+
+/** The week fields the facts read. `PlannedWeek` and stored rows both satisfy it. */
+export interface NarrationPlanWeek {
+	weekNumber: number;
+	phase: string;
+	startDate: string;
+	sessions: NarrationSessionLike[];
+}
+
 /**
  * Read a plan's weeks into the facts the pass writes from. The key sessions are
  * the long run and the quality days, in day order; the volume move is read
  * against the week before; the long-run arc is read against the plan peak.
+ *
+ * Hand in the complete plan, not a slice: `totalWeeks`, the previous week's
+ * volume and the long-run peak are all read from the whole sequence, so a facts
+ * list built from only the changed weeks would describe the wrong plan.
  */
 export function weekFactsFromPlan(
-	weeks: PlannedWeek[],
+	weeks: NarrationPlanWeek[],
 	opts: { goalName?: string; targetDate?: string } = {},
 ): WeekNarrationFacts[] {
 	const totalWeeks = weeks.length;
-	const peakLongKm = weeks.reduce(
-		(max, w) => Math.max(max, longRunKmOf(w)),
-		0,
-	);
+	const peakLongKm = weeks.reduce((max, w) => Math.max(max, longRunKmOf(w)), 0);
 	return weeks.map((w, i) => {
 		const prev = i > 0 ? weeks[i - 1] : undefined;
 		const long = longRunKmOf(w);
@@ -94,14 +111,17 @@ export function weekFactsFromPlan(
 				(Date.parse(`${opts.targetDate}T00:00:00Z`) - Date.parse(`${w.startDate}T00:00:00Z`)) /
 					86400000,
 			);
-			if (Number.isFinite(days)) weeksToRace = Math.round(days / 7);
+			// Completed seven-day intervals, so a race inside this week reads as race
+			// week (0) and a race at the start of the next week reads as one week away.
+			// Rounding would call a race six days out a week away.
+			if (Number.isFinite(days)) weeksToRace = Math.floor(days / 7);
 		}
 		return {
 			weekNumber: w.weekNumber,
 			totalWeeks,
 			phase: w.phase,
-			volumeKm: w.targetVolumeKm,
-			...(prev ? { prevVolumeKm: prev.targetVolumeKm } : {}),
+			volumeKm: runningVolumeKm(w),
+			...(prev ? { prevVolumeKm: runningVolumeKm(prev) } : {}),
 			...(long > 0 ? { longKm: long } : {}),
 			peakLongKm,
 			...(prevLong !== undefined && long > 0 && long < prevLong - 0.05
@@ -116,9 +136,21 @@ export function weekFactsFromPlan(
 }
 
 /** A week's long-run target in km, read from its own session. */
-function longRunKmOf(w: PlannedWeek): number {
+function longRunKmOf(w: NarrationPlanWeek): number {
 	const long = w.sessions.find((s) => s.type === 'long');
 	return long?.prescription?.targetDistanceKm ?? 0;
+}
+
+/**
+ * A week's running volume in km, summed from its own sessions (races excluded),
+ * the same way the engine computes it. Read from sessions rather than a stored
+ * total, so a week rebuilt from the runner's own sessions still reports a volume.
+ */
+function runningVolumeKm(w: NarrationPlanWeek): number {
+	const km = w.sessions
+		.filter((s) => s.modality === 'running' && s.type !== 'race')
+		.reduce((sum, s) => sum + (s.prescription?.targetDistanceKm ?? 0), 0);
+	return Math.round(km * 10) / 10;
 }
 
 /* --------------------------------- prompt --------------------------------- */
@@ -184,43 +216,64 @@ export function parseWeekNarrationReply(text: string, expected: number): (string
 /** One week's paragraph may not run long: it sits in a list. */
 const MAX_LEN = 700;
 
-// A baked distance or pace token, e.g. "5 km", "3.1 mi", "5:30 /km". The stored
-// paragraph is read in either unit, so a reply that carries one is rejected and
-// the deterministic template is used instead.
-const BAKED_UNIT =
-	/\d\s*(km|mi|kilometres?|kilometers?|miles?|metres?|meters?|yards?)\b|\b\d{1,2}:\d{2}\s*\/\s*(km|mi)\b/i;
-
-const NUM_WORDS: Record<string, string> = {
-	one: '1',
-	two: '2',
-	three: '3',
-	four: '4',
-	five: '5',
-	six: '6',
-	seven: '7',
-	eight: '8',
-	nine: '9',
-	ten: '10',
-	eleven: '11',
-	twelve: '12',
-	twenty: '20',
-	thirty: '30',
-	forty: '40',
-	fifty: '50',
-	hundred: '100',
+/**
+ * Every number word the guard understands, mapped to its value. Covers the teens
+ * and tens as well as the small words, so an unsupported quantity written in
+ * words ("thirteen hard sessions") is caught, not read as no number at all.
+ */
+const NUMBER_WORDS: Record<string, number> = {
+	zero: 0,
+	one: 1,
+	two: 2,
+	three: 3,
+	four: 4,
+	five: 5,
+	six: 6,
+	seven: 7,
+	eight: 8,
+	nine: 9,
+	ten: 10,
+	eleven: 11,
+	twelve: 12,
+	thirteen: 13,
+	fourteen: 14,
+	fifteen: 15,
+	sixteen: 16,
+	seventeen: 17,
+	eighteen: 18,
+	nineteen: 19,
+	twenty: 20,
+	thirty: 30,
+	forty: 40,
+	fifty: 50,
+	sixty: 60,
+	seventy: 70,
+	eighty: 80,
+	ninety: 90,
+	hundred: 100,
+	thousand: 1000,
 };
+
+/** Alternation of every number word, longest first so "fourteen" beats "four". */
+const NUMBER_WORD_ALT = Object.keys(NUMBER_WORDS)
+	.sort((a, b) => b.length - a.length)
+	.join('|');
+
+// A baked distance or pace token: a digit or a number word before a distance unit
+// ("5 km", "twelve kilometres"), or a clock pace ("5:30 /km"). Both forms are
+// rejected: the stored paragraph is read in either unit, so a reply that carries
+// a distance at all is dropped and the deterministic template is used instead.
+const BAKED_UNIT = new RegExp(
+	`(?:\\d|\\b(?:${NUMBER_WORD_ALT}))\\s*(?:km|mi|kilometres?|kilometers?|miles?|metres?|meters?|yards?)\\b|\\b\\d{1,2}:\\d{2}\\s*/\\s*(?:km|mi)\\b`,
+	'i',
+);
 
 /** Every number a text carries, digits and number words, as canonical digits. */
 function numberSet(text: string): Set<string> {
 	const out = new Set<string>();
 	for (const m of text.match(/\d[\d.:]*\d|\d/g) ?? []) out.add(m.replace(/^0+(?=\d)/, ''));
-	for (const m of text
-		.toLowerCase()
-		.match(
-			/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred)\b/g,
-		) ?? []) {
-		out.add(NUM_WORDS[m]!);
-	}
+	const words = new RegExp(`\\b(?:${NUMBER_WORD_ALT})\\b`, 'g');
+	for (const m of text.toLowerCase().match(words) ?? []) out.add(String(NUMBER_WORDS[m]!));
 	return out;
 }
 
@@ -359,20 +412,63 @@ export interface StoredNarrationWeek {
 	facts: WeekNarrationFacts;
 }
 
+/** Options for a narration pass. */
+export interface NarrateOptions {
+	/**
+	 * The token the plan carried when this pass was scheduled. The pass marks the
+	 * plan ready only while the plan still carries it, so a pass that a newer
+	 * rebuild has superseded cannot report the newer plan as done.
+	 */
+	token?: string;
+}
+
+/** Keep IN(...) queries under D1's bound-parameter cap. */
+function chunk<T>(items: T[], size: number): T[][] {
+	const out: T[][] = [];
+	for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+	return out;
+}
+
 /**
  * Write a plan's week paragraphs, run after the plan is saved (via waitUntil),
  * so no request waits on the model. Each paragraph is gated before it is
- * stored; the deterministic template stands where the model failed. Marks the
- * plan's narration ready so the plan page stops showing its in-progress state.
+ * stored; the deterministic template stands where the model failed.
+ *
+ * A rebuild replaces a week in place and keeps its row id, so a pass that was
+ * scheduled before a rebuild can finish after it. To stop that pass writing
+ * prose built from the old week, it reads each week's revision before it
+ * generates and writes only while the revision is unchanged: a rebuilt week has
+ * moved on, so the stale write matches no row. It then marks the plan ready only
+ * while its token is still the current one, so a superseded pass cannot flip the
+ * state while a newer pass is still to finish.
  */
 export async function narrateAndStoreWeeks(
 	env: Env,
 	db: Db,
 	planId: string,
 	weeks: StoredNarrationWeek[],
+	opts: NarrateOptions = {},
 ): Promise<void> {
 	if (!weeks.length) {
-		await markNarrationReady(db, planId);
+		await markNarrationReady(db, planId, opts.token);
+		return;
+	}
+	// Read the revisions now, so the write can be made conditional on them.
+	const revisions = new Map<string, number>();
+	try {
+		for (const part of chunk(
+			weeks.map((w) => w.id),
+			90,
+		)) {
+			const rows = await db
+				.select({ id: schema.planWeeks.id, narrationRevision: schema.planWeeks.narrationRevision })
+				.from(schema.planWeeks)
+				.where(inArray(schema.planWeeks.id, part));
+			for (const r of rows) revisions.set(r.id, r.narrationRevision);
+		}
+	} catch {
+		// Without a revision we cannot promise the write is current, so write nothing.
+		await markNarrationReady(db, planId, opts.token);
 		return;
 	}
 	try {
@@ -382,12 +478,17 @@ export async function narrateAndStoreWeeks(
 		);
 		for (let i = 0; i < weeks.length; i++) {
 			const text = result.narrations[i];
-			if (text) {
-				await db
-					.update(schema.planWeeks)
-					.set({ narrationText: text })
-					.where(eq(schema.planWeeks.id, weeks[i]!.id));
-			}
+			const revision = revisions.get(weeks[i]!.id);
+			if (!text || revision === undefined) continue;
+			await db
+				.update(schema.planWeeks)
+				.set({ narrationText: text })
+				.where(
+					and(
+						eq(schema.planWeeks.id, weeks[i]!.id),
+						eq(schema.planWeeks.narrationRevision, revision),
+					),
+				);
 		}
 		await db.insert(schema.aiJobs).values({
 			id: crypto.randomUUID(),
@@ -402,11 +503,16 @@ export async function narrateAndStoreWeeks(
 			.values({ id: crypto.randomUUID(), type: 'week_narration', status: 'error', modelUsed: 'template' })
 			.catch(() => {});
 	}
-	await markNarrationReady(db, planId);
+	await markNarrationReady(db, planId, opts.token);
 }
 
-/** Flip the plan's narration state to ready. Best-effort: a write failure is silent. */
-async function markNarrationReady(db: Db, planId: string): Promise<void> {
+/**
+ * Flip the plan's narration state to ready, but only for the pass that still
+ * owns it: when a token is given and the plan now carries a different one, a
+ * newer pass is in flight, so this pass leaves the state alone. Best-effort: a
+ * write failure is silent.
+ */
+async function markNarrationReady(db: Db, planId: string, token?: string): Promise<void> {
 	try {
 		const rows = await db
 			.select({ params: schema.plans.params })
@@ -414,6 +520,7 @@ async function markNarrationReady(db: Db, planId: string): Promise<void> {
 			.where(eq(schema.plans.id, planId))
 			.limit(1);
 		const params = rows[0]?.params ?? {};
+		if (token && params.narrationToken && params.narrationToken !== token) return;
 		await db
 			.update(schema.plans)
 			.set({ params: { ...params, narrationState: 'ready' } })

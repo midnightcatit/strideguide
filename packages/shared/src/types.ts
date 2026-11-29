@@ -213,6 +213,12 @@ export interface PlanParams {
 	 * falls back to the deterministic week reason once ready.
 	 */
 	narrationState?: 'pending' | 'ready';
+	/**
+	 * Identifies the narration pass that owns the plan's readiness. Each rebuild
+	 * sets a fresh token, and a pass marks the plan ready only while its token is
+	 * still the current one, so a slow pass cannot report a newer plan as done.
+	 */
+	narrationToken?: string;
 	/** ISO time of the last adapt rebuild. */
 	adaptedAt?: string;
 	/** ISO time of the last week-one preview rebuild. */

@@ -15,6 +15,11 @@ import { deleteUserAccount } from '../lib/account';
 import { requireAdmin } from '../middleware/auth';
 import { compareDaySessions } from '../lib/session-order';
 import { templateWeekSummary } from '../lib/narration';
+import {
+	narrateAndStoreWeeks,
+	weekFactsFromPlan,
+	type StoredNarrationWeek,
+} from '../lib/week-narration';
 import { manualSyncConnection } from '../lib/sync';
 import {
 	buildAdminAction,
@@ -395,7 +400,17 @@ async function adminUserDetailPayload(
 async function rebuildUserPlanFromWeekOne(
 	db: AppBindings['Variables']['db'],
 	userId: string,
-): Promise<{ ok: true; planId: string; weeks: number } | { ok: false; message: string }> {
+): Promise<
+	| {
+			ok: true;
+			planId: string;
+			weeks: number;
+			/** The rebuilt weeks to narrate after the caller responds. */
+			narrationWeeks: StoredNarrationWeek[];
+			narrationToken: string;
+	  }
+	| { ok: false; message: string }
+> {
 	const found = await currentPlanWithWeeks(db, userId);
 	if (!found) return { ok: false, message: 'This user has no plan to rebuild.' };
 	const { goal, plan, weeks } = found;
@@ -516,18 +531,40 @@ async function rebuildUserPlanFromWeekOne(
 			durationMin: s.durationMin,
 		})),
 	}));
-	await replaceWeeks(db, plan.id, stored, laterDesired);
+	const weekIdByNumber = await replaceWeeks(db, plan.id, stored, laterDesired);
 
+	// Mark the plan pending and carry a token, then hand the caller the rebuilt
+	// weeks to narrate after it responds, so the cleared paragraphs are rewritten
+	// rather than left as the deterministic fallback.
+	const narrationToken = crypto.randomUUID();
 	await db
 		.update(schema.plans)
 		.set({
 			generatedAt: new Date(),
 			model: 'engine',
-			params: { ...(plan.params ?? {}), rebuiltAt: new Date().toISOString() },
+			params: {
+				...(plan.params ?? {}),
+				rebuiltAt: new Date().toISOString(),
+				narrationState: 'pending',
+				narrationToken,
+			},
 		})
 		.where(eq(schema.plans.id, plan.id));
 
-	return { ok: true, planId: plan.id, weeks: rebuilt.length };
+	// Facts come from the complete rebuilt plan, so totalWeeks, the previous week's
+	// volume and the long-run peak read the whole sequence; only the rebuilt weeks
+	// are stored. Week one is untouched by an admin rebuild.
+	const completeFacts = weekFactsFromPlan(rebuilt, {
+		goalName: profile.name,
+		targetDate: goal.targetDate ?? undefined,
+	});
+	const factsByNumber = new Map(completeFacts.map((f) => [f.weekNumber, f]));
+	const narrationWeeks: StoredNarrationWeek[] = laterWeeks.map((w) => ({
+		id: weekIdByNumber.get(w.weekNumber)!,
+		facts: factsByNumber.get(w.weekNumber)!,
+	}));
+
+	return { ok: true, planId: plan.id, weeks: rebuilt.length, narrationWeeks, narrationToken };
 }
 
 /** One user's metadata-only detail. 404 for an unknown id. */
@@ -551,6 +588,15 @@ admin.post('/users/:id/rebuild-plan', requireAdmin, async (c) => {
 
 	const result = await rebuildUserPlanFromWeekOne(db, id);
 	if (!result.ok) return c.json({ error: 'no_plan', message: result.message }, 400);
+
+	// Rewrite the rebuilt weeks' paragraphs after responding, so the cleared
+	// narration does not sit as the deterministic fallback. The pass also marks
+	// the plan ready.
+	c.executionCtx.waitUntil(
+		narrateAndStoreWeeks(c.env, db, result.planId, result.narrationWeeks, {
+			token: result.narrationToken,
+		}),
+	);
 
 	await db.insert(schema.adminActions).values(
 		buildAdminAction({

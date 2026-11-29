@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
 import type { D1Database } from '@cloudflare/workers-types';
-import { asc, and, desc, eq, gte, inArray, isNotNull, isNull, or } from 'drizzle-orm';
+import { asc, and, desc, eq, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import {
 	GOAL_PROFILES,
 	customWorkoutArchetype,
@@ -60,7 +60,7 @@ import {
 	toStoredWhyInputs,
 	type WhySessionRow,
 } from '../lib/session-why';
-import { narrateAndStoreWeeks, weekFactsFromPlan } from '../lib/week-narration';
+import { narrateAndStoreWeeks, weekFactsFromPlan, type NarrationPlanWeek } from '../lib/week-narration';
 import { shapePlan } from '../lib/plan-shape';
 import { equipmentPrefsPatchSchema } from '../lib/prefs-schema';
 import { changeStoredPrefs, d1PrefsStore, type PrefsChange } from '../lib/prefs-store';
@@ -166,6 +166,9 @@ export async function replaceWeeks(
 					focus: week.focus,
 					summaryText: week.summaryText,
 					narrationText: week.narrationText,
+					// Advance the revision so a narration pass that started before this
+					// rebuild can recognise the week has moved on and refuse to write.
+					narrationRevision: sql`${schema.planWeeks.narrationRevision} + 1`,
 					startDate: week.startDate,
 					endDate: week.endDate,
 				})
@@ -1178,6 +1181,9 @@ plans.post(
 		});
 
 		const planId = crypto.randomUUID();
+		// Identifies this plan's narration pass, so a later rebuild that supersedes
+		// it can keep this pass from marking the newer plan ready.
+		const narrationToken = crypto.randomUUID();
 		await db.insert(schema.plans).values({
 			id: planId,
 			userGoalId: goalId,
@@ -1186,7 +1192,11 @@ plans.post(
 			model: usedAi ? 'engine+ai' : 'engine',
 			// The week paragraphs are written after the response, so the plan opens
 			// with the narration marked pending and the page shows a finalise state.
-			params: { ...planParams(draft, review, loadRead), narrationState: 'pending' as const },
+			params: {
+				...planParams(draft, review, loadRead),
+				narrationState: 'pending' as const,
+				narrationToken,
+			},
 			status: 'active',
 		});
 
@@ -1246,6 +1256,7 @@ plans.post(
 				db,
 				planId,
 				weekRows.map((w, i) => ({ id: w.id, facts: narrationFacts[i]! })),
+				{ token: narrationToken },
 			),
 		);
 
@@ -1558,20 +1569,10 @@ plans.post('/adapt', zValidator('json', adaptBodySchema), async (c) => {
 	});
 	const weekIdByNumber = await replaceWeeks(db, plan.id, stored, desired);
 
-	// Rewrite the changed weeks' paragraphs after responding, from their new data.
-	const adaptFacts = weekFactsFromPlan(changed, {
-		goalName: profile.name,
-		targetDate: goal.targetDate ?? undefined,
-	});
-	c.executionCtx.waitUntil(
-		narrateAndStoreWeeks(
-			c.env,
-			db,
-			plan.id,
-			changed.map((w, i) => ({ id: weekIdByNumber.get(w.weekNumber)!, facts: adaptFacts[i]! })),
-		),
-	);
-
+	// Mark the plan pending before scheduling the pass, and carry a token, so a
+	// pass that finishes fast cannot be overwritten back to pending by this write,
+	// and a superseded pass cannot mark the newer plan ready.
+	const narrationToken = crypto.randomUUID();
 	await db
 		.update(schema.plans)
 		.set({
@@ -1582,6 +1583,7 @@ plans.post('/adapt', zValidator('json', adaptBodySchema), async (c) => {
 				// The changed weeks' paragraphs are being rewritten, so the page shows
 				// the finalise state until they land.
 				narrationState: 'pending' as const,
+				narrationToken,
 				...(loadModel ? { loadModel } : {}),
 				...(change
 					? { adaptedWithAi: true, changeReasons: change.reasons, changeDecisions: change.decisions }
@@ -1589,6 +1591,28 @@ plans.post('/adapt', zValidator('json', adaptBodySchema), async (c) => {
 			},
 		})
 		.where(eq(schema.plans.id, plan.id));
+
+	// Rewrite the changed weeks' paragraphs after responding. The facts come from
+	// the complete updated plan, so totalWeeks, the previous week's volume and the
+	// long-run peak read the whole sequence rather than only the changed tail;
+	// only the changed weeks are stored.
+	const completeFacts = weekFactsFromPlan(result.weeks, {
+		goalName: profile.name,
+		targetDate: goal.targetDate ?? undefined,
+	});
+	const factsByNumber = new Map(completeFacts.map((f) => [f.weekNumber, f]));
+	c.executionCtx.waitUntil(
+		narrateAndStoreWeeks(
+			c.env,
+			db,
+			plan.id,
+			changed.map((w) => ({
+				id: weekIdByNumber.get(w.weekNumber)!,
+				facts: factsByNumber.get(w.weekNumber)!,
+			})),
+			{ token: narrationToken },
+		),
+	);
 
 	return c.json({
 		changed: true,
@@ -1659,6 +1683,30 @@ async function replaceWeekOneSessions(db: Db, weekId: string, sessions: PreviewS
 	for (const stale of pool) {
 		await db.delete(schema.sessionsPlan).where(eq(schema.sessionsPlan.id, stale.id));
 	}
+}
+
+/**
+ * A stable signature of a week's sessions, so the preview can tell whether the
+ * runner's edit changed week one and only then rewrite its paragraph.
+ */
+function sessionSignature(
+	sessions: {
+		day: number;
+		slot: string;
+		type: string;
+		title?: string | null;
+		durationMin?: number | null;
+		prescription?: unknown;
+	}[],
+): string {
+	return sessions
+		.map((s) => {
+			const km =
+				(s.prescription as { targetDistanceKm?: number } | undefined)?.targetDistanceKm ?? '';
+			return `${s.day}|${s.slot}|${s.type}|${s.title ?? ''}|${s.durationMin ?? ''}|${km}`;
+		})
+		.sort()
+		.join(';');
 }
 
 /**
@@ -1847,6 +1895,24 @@ plans.post(
 		}));
 		const weekIdByNumber = await replaceWeeks(db, plan.id, stored, laterDesired);
 
+		// Week one is saved by the runner's own edit, so its paragraph is stale when
+		// the sessions changed. Clear it and advance its revision so a pass already
+		// in flight for it cannot restore the old prose.
+		const weekOneChanged =
+			sessionSignature(existingWeeks[0]?.sessions ?? []) !== sessionSignature(sessions);
+		if (weekOneChanged) {
+			await db
+				.update(schema.planWeeks)
+				.set({
+					narrationText: null,
+					narrationRevision: sql`${schema.planWeeks.narrationRevision} + 1`,
+				})
+				.where(eq(schema.planWeeks.id, firstWeek.id));
+		}
+
+		// Mark the plan pending before scheduling the pass, and carry a token, so a
+		// fast completion cannot be overwritten back to pending by this write.
+		const narrationToken = crypto.randomUUID();
 		await db
 			.update(schema.plans)
 			.set({
@@ -1856,22 +1922,45 @@ plans.post(
 					...(plan.params ?? {}),
 					previewedAt: new Date().toISOString(),
 					narrationState: 'pending' as const,
+					narrationToken,
 				},
 			})
 			.where(eq(schema.plans.id, plan.id));
 
-		// Narrate the rebuilt weeks after responding, so the user never waits. The
-		// paragraph is written from each rebuilt week's own new data.
-		const previewFacts = weekFactsFromPlan(laterWeeks, {
+		// Narrate the weeks the preview changed, after responding. The facts come
+		// from the complete updated plan (the edited week one plus the rebuilt weeks)
+		// so totalWeeks, the previous week's volume and the long-run peak read the
+		// whole sequence; week one is included only when the edit changed it.
+		const updatedWeekOne: NarrationPlanWeek = {
+			weekNumber: firstWeek.weekNumber,
+			phase: firstWeek.phase ?? 'base',
+			startDate: firstWeek.startDate ?? '',
+			sessions: sessions.map((s) => ({
+				day: s.day,
+				modality: s.modality,
+				type: s.type,
+				title: s.title ?? '',
+				prescription: (s.prescription ?? {}) as { targetDistanceKm?: number },
+			})),
+		};
+		const completePreview: NarrationPlanWeek[] = [updatedWeekOne, ...laterWeeks];
+		const previewFacts = weekFactsFromPlan(completePreview, {
 			goalName: profile.name,
 			targetDate: goal.targetDate ?? undefined,
 		});
+		const factsByNumber = new Map(previewFacts.map((f) => [f.weekNumber, f]));
+		const idByNumber = new Map<number, string>(weekIdByNumber);
+		idByNumber.set(firstWeek.weekNumber, firstWeek.id);
+		const narrationTargets = weekOneChanged
+			? [firstWeek.weekNumber, ...laterWeeks.map((w) => w.weekNumber)]
+			: laterWeeks.map((w) => w.weekNumber);
 		c.executionCtx.waitUntil(
 			narrateAndStoreWeeks(
 				c.env,
 				db,
 				plan.id,
-				laterWeeks.map((w, i) => ({ id: weekIdByNumber.get(w.weekNumber)!, facts: previewFacts[i]! })),
+				narrationTargets.map((n) => ({ id: idByNumber.get(n)!, facts: factsByNumber.get(n)! })),
+				{ token: narrationToken },
 			),
 		);
 
