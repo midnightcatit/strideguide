@@ -5,11 +5,15 @@ import { generatePlan } from './engine';
 import { findDrill } from './stretches';
 import {
 	ADDED_HOLDS,
-	HOLD_ROUNDS,
+	HOLD_ROUNDS_MAX,
 	mobilityPartVotes,
 	orderStretchParts,
 	partSessionRoutine,
+	plannedHoldRounds,
+	roundsWithinBudget,
+	roundsWithinSession,
 	selectedStretchParts,
+	sessionCoverage,
 	STRETCH_PART_ANCHORS,
 	STRETCH_PART_HOLDS,
 	STRETCH_PART_TITLE,
@@ -37,6 +41,12 @@ const mobilitySessions = (week: PlannedWeek) => week.sessions.filter((s) => s.ty
 /** The static holds of a mobility session, in run order. */
 const holds = (s: PlannedSession) =>
 	s.prescription.workout!.blocks.flatMap((b) => b.steps).filter((st) => st.kind === 'cooldown');
+
+/** The set count a session runs its holds at: one when a step carries no `sets`. */
+const roundsOf = (s: PlannedSession) => holds(s)[0]?.sets ?? 1;
+
+/** The set count a single hold step carries: one when it carries no `sets`. */
+const stepRounds = (st: { sets?: number }) => st.sets ?? 1;
 
 /** The anchor part a session covers, read from the title the engine gave it. */
 const anchorOf = (s: PlannedSession): StretchPart => {
@@ -167,10 +177,12 @@ describe('mobility built from the selection (17b)', () => {
 		expect(sessions.length).toBeGreaterThan(0);
 		for (const s of sessions) {
 			const part = anchorOf(s);
+			expect(roundsOf(s), s.title).toBeGreaterThanOrEqual(1);
+			expect(roundsOf(s), s.title).toBeLessThanOrEqual(HOLD_ROUNDS_MAX);
 			for (const name of STRETCH_PART_ANCHORS[part]) {
 				const steps = holds(s).filter((st) => st.label === name);
 				expect(steps, `${s.title}: ${name}`).toHaveLength(1);
-				expect(steps[0]!.sets, `${s.title}: ${name}`).toBe(HOLD_ROUNDS);
+				expect(stepRounds(steps[0]!), `${s.title}: ${name}`).toBe(roundsOf(s));
 				expect(steps[0]!.durationSec).toBeGreaterThanOrEqual(30);
 				expect(steps[0]!.durationSec).toBeLessThanOrEqual(45);
 			}
@@ -192,13 +204,35 @@ describe('mobility built from the selection (17b)', () => {
 		const lengths = sessions.map((s) => s.durationMin ?? 0);
 		expect(Math.max(...lengths)).toBeGreaterThan(Math.min(...lengths));
 		// The shorter session covers the one part; the longer covers a second part,
-		// so it carries more holds.
+		// so it carries more holds and runs longer.
 		const [short, long] = [...sessions].sort((a, b) => (a.durationMin ?? 0) - (b.durationMin ?? 0));
 		expect(holds(long!).length).toBeGreaterThan(holds(short!).length);
-		expect(short!.durationMin).toBeGreaterThanOrEqual(4);
-		expect(short!.durationMin).toBeLessThanOrEqual(6);
-		expect(long!.durationMin).toBeGreaterThanOrEqual(7);
-		expect(long!.durationMin).toBeLessThanOrEqual(10);
+		expect(long!.durationMin).toBeGreaterThan(short!.durationMin ?? 0);
+	});
+
+	it('ramps the set count with the plan phase and grows the session with it', () => {
+		// The smallest gap earns one session a week, so one session per week shows
+		// the set ramp without the weekly budget cutting it back.
+		const p = planWith({
+			...daily,
+			flexibility: { current: 4, goal: 5 },
+			stretchParts: ['hips'],
+		});
+		const roundsByPhase = new Map<string, number>();
+		for (const w of p.weeks) {
+			const s = mobilitySessions(w)[0];
+			if (s) roundsByPhase.set(w.phase, roundsOf(s));
+		}
+		// Start at one set, build to two, reach three at the peak (17b).
+		expect(roundsByPhase.get('base')).toBe(1);
+		expect(roundsByPhase.get('build')).toBe(2);
+		expect(roundsByPhase.get('peak')).toBe(3);
+		// And the session length follows the ramp: a peak session runs longer than
+		// the opening base session.
+		const base = mobilitySessions(p.weeks[0]!)[0]!;
+		const peakWeek = p.weeks.find((w) => w.phase === 'peak')!;
+		const peak = mobilitySessions(peakWeek)[0]!;
+		expect(peak.durationMin).toBeGreaterThan(base.durationMin ?? 0);
 	});
 
 	it('keeps the roaming stretch covering a part not anchored that day', () => {
@@ -262,7 +296,7 @@ describe('mobility built from the selection (17b)', () => {
 
 describe('partSessionRoutine', () => {
 	it('runs the anchor part first, then the covered part, then the roam', () => {
-		const routine = partSessionRoutine('hips', ['hips', 'glutes'], 'Calf stretch');
+		const routine = partSessionRoutine('hips', ['hips', 'glutes'], 'Calf stretch', 3);
 		// Two dynamic drills, then the holds.
 		expect(routine.length).toBe(
 			2 + STRETCH_PART_ANCHORS.hips.length + STRETCH_PART_ANCHORS.glutes.length + 1,
@@ -271,8 +305,9 @@ describe('partSessionRoutine', () => {
 		expect(names.slice(0, 2)).toEqual(STRETCH_PART_ANCHORS.hips);
 		expect(names).toContain(STRETCH_PART_ANCHORS.glutes[0]);
 		expect(names.at(-1)).toBe('Calf stretch');
-		// Every hold runs at two rounds, so the dose is unchanged by the coverage.
-		for (const d of routine.slice(2)) expect(d.rounds).toBe(HOLD_ROUNDS);
+		// Every hold runs at the set count the session was given, so coverage and
+		// rotation never change the dose.
+		for (const d of routine.slice(2)) expect(d.rounds).toBe(3);
 	});
 
 	it('runs a hold shared by two covered parts only once', () => {
@@ -282,5 +317,48 @@ describe('partSessionRoutine', () => {
 			.slice(2)
 			.filter((d) => d.name === 'Neck side bend (upper trapezius stretch)');
 		expect(neck).toHaveLength(1);
+	});
+});
+
+describe('the 17b set ramp', () => {
+	it('plans one set for base and recovery and three at the peak', () => {
+		expect(plannedHoldRounds('base')).toBe(1);
+		expect(plannedHoldRounds('build')).toBe(2);
+		expect(plannedHoldRounds('peak')).toBe(3);
+		expect(plannedHoldRounds('recovery')).toBe(1);
+	});
+
+	it('caps the week below the static plateau on any target', () => {
+		// A target the week hits for 280 seconds at one round can run two sets, not
+		// three: 3 x 280 would pass the 600-second plateau, so the week drops to fit.
+		expect(roundsWithinBudget([280], 3)).toBe(2);
+		// A light week keeps the phase's rounds.
+		expect(roundsWithinBudget([80], 3)).toBe(3);
+		// Never below one set, and never above the top of the ramp.
+		expect(roundsWithinBudget([10000], 3)).toBe(1);
+		expect(roundsWithinBudget([10], 9)).toBe(HOLD_ROUNDS_MAX);
+	});
+
+	it('sizes a session to its holds, so a wide session runs fewer sets', () => {
+		// A narrow session is not capped; a wide one drops sets to stay in range.
+		expect(roundsWithinSession(120, 3)).toBe(3);
+		expect(roundsWithinSession(360, 3)).toBe(2);
+		expect(roundsWithinSession(1000, 3)).toBe(1);
+	});
+
+	it('covers more parts when the week has few sessions for the selection', () => {
+		// Three parts over two sessions: each session covers two, the longer three.
+		const three = ['hips', 'glutes', 'hamstrings'] as StretchPart[];
+		expect(sessionCoverage(three, 0, 2, 2)).toHaveLength(2);
+		expect(sessionCoverage(three, 1, 2, 2)).toHaveLength(3);
+		// The anchor part always leads the session it anchors.
+		expect(sessionCoverage(three, 1, 2, 2)[0]).toBe('glutes');
+		// A single part over two sessions still varies: the long session tops up
+		// from the wider part list.
+		const one = ['hips'] as StretchPart[];
+		expect(sessionCoverage(one, 0, 2, 2)).toEqual(['hips']);
+		expect(sessionCoverage(one, 1, 2, 2).length).toBeGreaterThan(1);
+		// A one-session week spreads the whole selection across the single session.
+		expect(sessionCoverage(three, 0, 1, 1)).toHaveLength(3);
 	});
 });

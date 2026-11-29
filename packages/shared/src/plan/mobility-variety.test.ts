@@ -5,7 +5,7 @@ import {
 	ANCHOR_SECOND_OPTIONS,
 	ANCHOR_STRETCHES,
 	FOCUS_AREA_TITLE,
-	HOLD_ROUNDS,
+	HOLD_ROUNDS_MAX,
 	MOVEMENT_DRILLS,
 	ROAMING_ORDER,
 	WEEKLY_STRETCH_PLATEAU_SEC,
@@ -37,6 +37,12 @@ const holds = (s: PlannedSession) =>
 
 /** The session's roaming stretch: the last hold, after the anchor holds. */
 const roamOf = (s: PlannedSession) => holds(s).at(-1)!.label;
+
+/** The set count a session runs its holds at: one when a step carries no `sets`. */
+const roundsOf = (s: PlannedSession) => holds(s)[0]?.sets ?? 1;
+
+/** The set count a single hold step carries: one when it carries no `sets`. */
+const stepRounds = (st: { sets?: number }) => st.sets ?? 1;
 
 /** The focus a session anchors on, read from the title the engine gave it. */
 const focusOf = (s: PlannedSession) => {
@@ -83,13 +89,15 @@ describe('mobility variety and dose (17b)', () => {
 			// focus's own holds and the session keeps the stated area.
 			const second = holds(s).find((st) => st.label !== first)!.label;
 			expect(ANCHOR_SECOND_OPTIONS[focus], `${s.title}: ${second}`).toContain(second);
-			// Each hold is one row carrying its rounds, so the dose reads as a dose:
-			// two rounds inside the 30 to 45 second band, at every session, whatever
-			// the rotation or the swap did around it.
+			// Each hold is one row carrying its sets, so the dose reads as a dose:
+			// one to three sets inside the 30 to 45 second band, at every session,
+			// whatever the rotation or the swap did around it.
+			expect(roundsOf(s), s.title).toBeGreaterThanOrEqual(1);
+			expect(roundsOf(s), s.title).toBeLessThanOrEqual(HOLD_ROUNDS_MAX);
 			for (const name of [first, second]) {
 				const steps = holds(s).filter((st) => st.label === name);
 				expect(steps, `${s.title}: ${name}`).toHaveLength(1);
-				expect(steps[0]!.sets, `${s.title}: ${name}`).toBe(HOLD_ROUNDS);
+				expect(stepRounds(steps[0]!), `${s.title}: ${name}`).toBe(roundsOf(s));
 				expect(steps[0]!.durationSec).toBeGreaterThanOrEqual(30);
 				expect(steps[0]!.durationSec).toBeLessThanOrEqual(45);
 			}
@@ -106,13 +114,13 @@ describe('mobility variety and dose (17b)', () => {
 		for (const s of sessions) {
 			const hs = holds(s);
 			// One step per hold, so no hold reads twice: the detail shows one row
-			// per hold and the player runs its rounds from the step's own count.
+			// per hold and the player runs its sets from the step's own count.
 			const labels = hs.map((st) => st.label);
 			expect(new Set(labels).size, s.title).toBe(labels.length);
 			for (const st of hs) {
 				expect(st.durationSec, s.title).toBeGreaterThanOrEqual(30);
 				expect(st.durationSec, s.title).toBeLessThanOrEqual(45);
-				expect(st.sets, s.title).toBe(HOLD_ROUNDS);
+				expect(stepRounds(st), s.title).toBe(roundsOf(s));
 			}
 			// The session's declared length is the sum of the dynamic drills and
 			// every hold at its full rounds, so folding the rounds into one row
@@ -192,7 +200,7 @@ describe('mobility variety and dose (17b)', () => {
 			const second = holds(s).find((st) => st.label !== first)!.label;
 			expect(ANCHOR_SECOND_OPTIONS[focus]).toContain(second);
 			expect(holds(s).filter((st) => st.label === second)).toHaveLength(1);
-			expect(holds(s).find((st) => st.label === second)!.sets).toBe(HOLD_ROUNDS);
+			expect(stepRounds(holds(s).find((st) => st.label === second)!)).toBe(roundsOf(s));
 		}
 	});
 
@@ -304,7 +312,7 @@ describe('mobility variety and dose (17b)', () => {
 			const second = holds(s).find((st) => st.label !== first)!.label;
 			expect(ANCHOR_SECOND_OPTIONS.ankles).toContain(second);
 			expect(holds(s).filter((st) => st.label === second)).toHaveLength(1);
-			expect(holds(s).find((st) => st.label === second)!.sets).toBe(HOLD_ROUNDS);
+			expect(stepRounds(holds(s).find((st) => st.label === second)!)).toBe(roundsOf(s));
 		}
 		// A movement drill adds nothing to the ledger, so the dose stays honest.
 		const ledger = new Map<string, number>();
