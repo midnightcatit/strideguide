@@ -11,6 +11,7 @@
 	const titleId = `info-title-${id}`;
 	let btn = $state<HTMLButtonElement | undefined>(undefined);
 	let card = $state<HTMLElement | undefined>(undefined);
+	let closeBtn = $state<HTMLButtonElement | undefined>(undefined);
 
 	// Move focus onto the card when it opens, so someone on a keyboard lands on
 	// the close button instead of having to hunt for it. The card is focusable
@@ -24,6 +25,15 @@
 	function closeAndReturn() {
 		closeInfo();
 		btn?.focus();
+	}
+
+	// The card is portaled to the document body by the anchor action, so without
+	// this a Tab would step out of it and, inside a session sheet, out of the
+	// dialog. Keep focus on the card's own control while it is open.
+	function onCardKeydown(e: KeyboardEvent) {
+		if (e.key !== 'Tab') return;
+		e.preventDefault();
+		closeBtn?.focus();
 	}
 
 	onMount(() => {
@@ -71,9 +81,11 @@
 		bind:this={card}
 		id={cardId}
 		data-info-popover
+		data-modal-keep
 		role="dialog"
 		aria-labelledby={titleId}
 		tabindex="-1"
+		onkeydown={onCardKeydown}
 		use:anchor={{ anchor: btn, width: 288 }}
 		class="info-card popover-card fixed z-[60] w-72 text-left outline-none"
 	>
@@ -85,6 +97,7 @@
 			<div class="flex items-start justify-between gap-2">
 				<strong id={titleId} class="font-semibold">{term}.</strong>
 				<button
+					bind:this={closeBtn}
 					type="button"
 					aria-label="Close"
 					onclick={closeAndReturn}
