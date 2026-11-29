@@ -13,6 +13,10 @@
  * /session or /activity index), so its trail is the view it was opened from,
  * passed as `from`, then the view and any step. That parent crumb is the way
  * back on one of these pages, which carries no Back control of its own.
+ *
+ * A deeper page opened from a tab that itself carried a query (a calendar
+ * browsed to a month) keeps that query on its tab crumb when `from` points at
+ * that same tab, so Back returns to the view the runner was on.
  */
 export interface Crumb {
 	label: string;
@@ -111,5 +115,13 @@ export function breadcrumbFor(pathname: string, from?: string | null): Crumb[] {
 			{ label: 'User', href: `/settings/admin/users/${parts[3]}` },
 		];
 	}
-	return trailFor(pathname);
+	const crumbs = trailFor(pathname);
+	// A page opened from a tab that carried a query (a calendar browsed to a
+	// month) returns to that exact view from its tab crumb, so a Back keeps the
+	// query instead of resetting the tab to its bare path.
+	if (from) {
+		const head = crumbs[0];
+		if (head && from.split(/[?#]/)[0] === head.href) head.href = from;
+	}
+	return crumbs;
 }

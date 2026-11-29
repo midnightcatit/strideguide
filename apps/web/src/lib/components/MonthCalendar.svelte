@@ -1,16 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { goto, replaceState } from '$app/navigation';
 	import { fmtDistance, prefs } from '$lib/prefs.svelte';
 	import { store, ensurePlan } from '$lib/planStore.svelte';
-	import {
-		type ClientSession,
-		addDaysIso,
-		formatIsoDay,
-		monthGridStartIso,
-		weekDayInitials,
-	} from '$lib/plan';
+	import { type ClientSession, addDaysIso, formatIsoDay, weekDayInitials } from '$lib/plan';
+	import { monthGrid, monthLabel, shiftMonth } from '$lib/monthGrid';
 	import { groupDaysByWeek, type WeekSection } from '$lib/calendarWeeks';
 	import { today } from '$lib/today.svelte';
 	import { isSkipped } from '$lib/skipped.svelte';
@@ -45,7 +40,46 @@
 	// each session still sits on its plan week's start plus its day offset.
 	const weekInitials = $derived(weekDayInitials(prefs.weekStart));
 
-	let monthOffset = $state(0);
+	// The browsed month is kept in the route's `m` query, so a Back from a day
+	// (the breadcrumb or the browser back) returns to the month the runner was
+	// on instead of resetting to the current one. The offset is measured from the
+	// current month and seeded from that query, once, at mount.
+	function monthKey(year: number, month: number): string {
+		return `${year}-${String(month + 1).padStart(2, '0')}`;
+	}
+	function monthKeyForOffset(offset: number): string {
+		const [y, m] = today.iso.split('-').map(Number);
+		const d = new Date(Date.UTC(y, m - 1 + offset, 1));
+		return monthKey(d.getUTCFullYear(), d.getUTCMonth());
+	}
+	function monthOffsetFromUrl(): number {
+		const raw = page.url.searchParams.get('m');
+		if (!raw) return 0;
+		const match = /^(\d{4})-(\d{2})$/.exec(raw);
+		if (!match) return 0;
+		const month = Number(match[2]) - 1;
+		if (month < 0 || month > 11) return 0;
+		const [y, m] = today.iso.split('-').map(Number);
+		return (Number(match[1]) - y) * 12 + (month - (m - 1));
+	}
+	function syncMonthUrl(): void {
+		if (typeof window === 'undefined') return;
+		const key = monthKeyForOffset(monthOffset);
+		if (page.url.searchParams.get('m') === key) return;
+		const url = new URL(page.url);
+		url.searchParams.set('m', key);
+		replaceState(url, {});
+	}
+
+	let monthOffset = $state(monthOffsetFromUrl());
+	// The carousel: which way a step moved, and whether it should slide. A swipe
+	// moves on its own, so its step is not animated; the arrows and the arrow keys
+	// slide the new month in on the shared motion tokens.
+	let carouselEl = $state<HTMLDivElement | undefined>(undefined);
+	let slideDir = $state<1 | -1>(1);
+	let animated = $state(false);
+	const slideClass = $derived(slideDir < 0 ? 'sg-enter-week-left' : 'sg-enter-week-right');
+
 	const MODE_KEY = 'sg:calendarMode';
 	// The month or list choice is remembered with the other sg: prefs, so a
 	// runner who left on list opens on list next time.
@@ -134,59 +168,55 @@
 		};
 	});
 
-	const monthCells = $derived.by(() => {
-		const now = new Date();
-		const first = new Date(Date.UTC(now.getFullYear(), now.getMonth() + monthOffset, 1));
-		const y = first.getUTCFullYear();
-		const m = first.getUTCMonth();
-		// Back the grid up to the runner's week start, so the first column is
-		// their first day and a Sunday-start runner gets Sunday-first rows.
-		const start = new Date(`${monthGridStartIso(y, m, prefs.weekStart)}T00:00:00Z`);
-		const cells: {
-			iso: string;
-			day: number;
-			inMonth: boolean;
-			isToday: boolean;
-			load: number;
-			km: number;
-			count: number;
-			done: boolean;
-			skipped: boolean;
-			running: boolean;
-			strength: boolean;
-			mobility: boolean;
-			modalities: string[];
-		}[] = [];
-		for (let i = 0; i < 42; i++) {
-			const d = new Date(start.getTime() + i * 86400000);
-			const key = d.toISOString().slice(0, 10);
-			const sessions = byDate.get(key) ?? [];
-			const modSet = new Set<string>(sessions.map((s) => s.modality));
-			cells.push({
-				iso: key,
-				day: d.getUTCDate(),
-				inMonth: d.getUTCMonth() === m,
-				isToday: key === todayIso,
-				load: sessions.reduce((sum, s) => sum + sessionLoad(s), 0),
-				km: sessions
-					.filter((s) => s.modality === 'running')
-					.reduce((sum, s) => sum + (s.prescription?.targetDistanceKm ?? 0), 0),
-				count: sessions.length,
-				done: sessions.some((s) => loggedBySession.has(s.id)),
-				skipped: sessions.some((s) => isSkipped(s.id)),
-				running: modSet.has('running'),
-				strength: modSet.has('strength'),
-				mobility: modSet.has('mobility'),
-				modalities: MODALITY_WORDS.filter(([m]) => modSet.has(m)).map(([, w]) => w),
-			});
-		}
-		return cells;
+	/** The month the carousel is centered on: the current month plus the offset. */
+	const browsed = $derived.by(() => {
+		const [y, m] = todayIso.split('-').map(Number);
+		const d = new Date(Date.UTC(y, m - 1 + monthOffset, 1));
+		return { year: d.getUTCFullYear(), month: d.getUTCMonth() };
 	});
-	const monthLabel = $derived.by(() => {
-		const now = new Date();
-		const first = new Date(Date.UTC(now.getFullYear(), now.getMonth() + monthOffset, 1));
-		return first.toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+	const browsedKey = $derived(monthKey(browsed.year, browsed.month));
+	const monthTitle = $derived(monthLabel(browsed.year, browsed.month));
+
+	/**
+	 * The three carousel panes: the month before, the browsed month and the month
+	 * after, each with its own grid. Only the browsed month is interactive; the
+	 * peeks to either side are inert, so their days are never in the tab order.
+	 */
+	const panes = $derived.by(() => {
+		return ([-1, 0, 1] as const).map((delta) => {
+			const m = shiftMonth(browsed.year, browsed.month, delta);
+			return {
+				delta,
+				key: monthKey(m.year, m.month),
+				grid: monthGrid(m.year, m.month, prefs.weekStart),
+			};
+		});
 	});
+
+	/** The pressure, distance and marks for one day, read from its sessions. */
+	function dayMeta(iso: string) {
+		const sessions = byDate.get(iso) ?? [];
+		const modSet = new Set<string>(sessions.map((s) => s.modality));
+		return {
+			load: sessions.reduce((sum, s) => sum + sessionLoad(s), 0),
+			km: sessions
+				.filter((s) => s.modality === 'running')
+				.reduce((sum, s) => sum + (s.prescription?.targetDistanceKm ?? 0), 0),
+			count: sessions.length,
+			done: sessions.some((s) => loggedBySession.has(s.id)),
+			skipped: sessions.some((s) => isSkipped(s.id)),
+			running: modSet.has('running'),
+			strength: modSet.has('strength'),
+			mobility: modSet.has('mobility'),
+			modalities: MODALITY_WORDS.filter(([m]) => modSet.has(m)).map(([, w]) => w),
+		};
+	}
+
+	/** A day opens its own page, carrying the browsed month as the view it came
+	 * from, so the Calendar crumb returns to that month. */
+	function dayHref(iso: string): string {
+		return `/calendar/day/${iso}?from=${encodeURIComponent(`/calendar?m=${monthKeyForOffset(monthOffset)}`)}`;
+	}
 
 	onMount(() => {
 		// A workout just added from the list's add route is revealed in the list.
@@ -195,9 +225,88 @@
 		void ensurePlan();
 	});
 
-	function stepMonth(delta: number) {
-		monthOffset += delta;
+	/** Center the carousel on the browsed month, with no visible scroll. */
+	function recenterCarousel() {
+		const el = carouselEl;
+		if (!el) return;
+		el.scrollTo({ left: el.clientWidth, behavior: 'auto' });
 	}
+
+	let settleTimer: ReturnType<typeof setTimeout> | undefined;
+	function onCarouselScroll() {
+		if (settleTimer) clearTimeout(settleTimer);
+		settleTimer = setTimeout(settleCarousel, 110);
+	}
+	/**
+	 * A swipe came to rest on a pane. A pane to either side means one month, so
+	 * step there and re-center, which the mandatory snap keeps to one pane at a
+	 * time. It moves on its own, so it is not animated again here.
+	 */
+	function settleCarousel() {
+		const el = carouselEl;
+		if (!el) return;
+		const width = el.clientWidth;
+		if (!width) return;
+		const index = Math.round(el.scrollLeft / width);
+		if (index === 1) return;
+		animated = false;
+		monthOffset += index < 1 ? -1 : 1;
+		syncMonthUrl();
+		recenterCarousel();
+	}
+
+	/**
+	 * The arrows and the arrow keys step one month. The new month slides in from
+	 * the side the step came from, on the shared motion tokens, and the carousel
+	 * stays centered, so the two paths agree. The slide is dropped under reduced
+	 * motion by the app's global rule.
+	 */
+	function stepMonth(delta: number) {
+		slideDir = delta < 0 ? -1 : 1;
+		animated = true;
+		monthOffset += delta;
+		syncMonthUrl();
+	}
+
+	/** Today returns to the current month, with no slide. */
+	function goToday() {
+		if (monthOffset === 0) return;
+		animated = false;
+		monthOffset = 0;
+		syncMonthUrl();
+	}
+
+	function onCarouselKeydown(e: KeyboardEvent) {
+		// Only when the region itself has focus, so an arrow key on a focused day
+		// link does not step the month out from under it.
+		if (e.target !== e.currentTarget) return;
+		if (e.key === 'ArrowLeft') {
+			e.preventDefault();
+			stepMonth(-1);
+		} else if (e.key === 'ArrowRight') {
+			e.preventDefault();
+			stepMonth(1);
+		}
+	}
+
+	// Center the carousel when the month view mounts and after a resize, so the
+	// browsed month stays under the finger or the pointer. It re-runs when the
+	// element rebinds, which the month or list toggle does.
+	$effect(() => {
+		if (mode !== 'month') return;
+		const el = carouselEl;
+		if (!el) return;
+		recenterCarousel();
+		let observer: ResizeObserver | undefined;
+		if (typeof ResizeObserver !== 'undefined') {
+			observer = new ResizeObserver(() => recenterCarousel());
+			observer.observe(el);
+		}
+		return () => {
+			observer?.disconnect();
+			if (settleTimer) clearTimeout(settleTimer);
+		};
+	});
 
 	/** Upcoming sessions from today, for the list view. */
 	const listDays = $derived.by(() => {
@@ -263,55 +372,86 @@
 	{#if mode === 'month'}
 		<div class="flex shrink-0 items-center gap-1">
 			<button type="button" onclick={() => stepMonth(-1)} aria-label="Previous month" class="flex h-11 w-11 items-center justify-center rounded-md text-steel hover:bg-sunken hover:text-ink">‹</button>
-			<button type="button" onclick={() => (monthOffset = 0)} class="today-btn relative tabular px-2 text-xs text-steel hover:text-ink">Today</button>
+			<button type="button" onclick={() => goToday()} class="today-btn relative tabular px-2 text-xs text-steel hover:text-ink">Today</button>
 			<button type="button" onclick={() => stepMonth(1)} aria-label="Next month" class="flex h-11 w-11 items-center justify-center rounded-md text-steel hover:bg-sunken hover:text-ink">›</button>
 		</div>
 	{/if}
 </div>
 
-<h2 class="font-display mt-4 text-lg font-semibold text-ink">{mode === 'month' ? monthLabel : 'Upcoming'}</h2>
+<h2 class="font-display mt-4 text-lg font-semibold text-ink">{mode === 'month' ? monthTitle : 'Upcoming'}</h2>
 
 {#key mode}
 <div class="calendar-view">
 {#if mode === 'month'}
 	<div class="mx-auto mt-4 max-w-md">
+	<!-- The weekday row is shared and fixed: the months scroll under it, so it
+	     never repeats and the columns stay put. -->
 	<div class="grid grid-cols-7 gap-1">
 		{#each weekInitials as initial, i (i)}
 			<span class="tabular py-1 text-center text-[10px] uppercase tracking-wide text-steel">{initial}</span>
 		{/each}
-		{#each monthCells as cell, i (cell.iso)}
-			{@const level = loadLevel(cell.load)}
-			<a
-				href={`/calendar/day/${cell.iso}`}
-				aria-label="{cell.iso}{cell.count ? `, ${cell.count} sessions` : ', rest'}{cell.modalities.length ? `, ${listWords(cell.modalities)}` : ''}{cell.km ? `, ${fmtDistance(cell.km)}` : ''}{cell.skipped ? ', a skipped session' : ''}"
-				style="animation-delay: {Math.min(i * 8, 260)}ms; background: {LOAD_RAMP[level]}; color: {rampText[level]}"
-				class="reveal relative flex aspect-square flex-col items-center justify-center rounded-md border transition-colors {cell.inMonth
-					? 'border-hairline'
-					: 'border-transparent opacity-40'}"
-			>
-				{#if cell.running || cell.strength || cell.mobility}
-					<span class="flex h-2 items-center justify-center gap-0.5" aria-hidden="true">
-						{#if cell.running}<ModalityMark modality="running" />{/if}
-						{#if cell.strength}<ModalityMark modality="strength" />{/if}
-						{#if cell.mobility}<ModalityMark modality="mobility" />{/if}
-					</span>
-				{/if}
-				<span class="tabular text-xs leading-none">{cell.day}</span>
-				{#if cell.km}<span class="tabular text-[9px] leading-none">{fmtDistance(cell.km)}</span>{/if}
-				{#if cell.done}
-					<span
-						class="absolute bottom-1 right-1 h-1.5 w-1.5 rounded-full"
-						style="background: {TRAINING_PROGRESS}"
-						aria-hidden="true"
-					></span>
-				{/if}
-				{#if cell.skipped}
-					<span class="absolute bottom-1 left-1 h-1.5 w-1.5 rounded-full bg-steel" aria-hidden="true"></span>
-				{/if}
-				{#if cell.isToday}
-					<span class="absolute bottom-1 h-0.5 w-4 rounded-full bg-signal-ink" aria-hidden="true"></span>
-				{/if}
-			</a>
+	</div>
+	<!-- A horizontal snap carousel: the previous, current and next month as
+	     panes. A swipe moves one pane, and the mandatory snap with snap-stop
+	     always holds it to one month, so a hard swipe cannot skip a pane or
+	     scroll freely past one. The arrows and the arrow keys step the same
+	     month, so the two paths agree; the peeks to either side are inert. -->
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+	<div
+		bind:this={carouselEl}
+		class="scroll-modern flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain"
+		role="group"
+		aria-label="Month, swipe or use the arrow keys to change month"
+		tabindex="0"
+		onkeydown={onCarouselKeydown}
+		onscroll={onCarouselScroll}
+	>
+		{#each panes as pane (pane.key)}
+			{@const isActive = pane.key === browsedKey}
+			<div class="w-full shrink-0 snap-center snap-always overflow-hidden" inert={isActive ? undefined : true}>
+				<div class="grid grid-cols-7 gap-1 {isActive && animated ? slideClass : ''}">
+					{#each Array(pane.grid.leading) as _, i (i)}
+						<span class="aspect-square min-h-11" aria-hidden="true"></span>
+					{/each}
+					{#each pane.grid.days as cell (cell.iso)}
+						{@const meta = dayMeta(cell.iso)}
+						{@const level = loadLevel(meta.load)}
+						<a
+							href={dayHref(cell.iso)}
+							aria-label="{cell.iso}{meta.count ? `, ${meta.count} sessions` : ', rest'}{meta.modalities.length ? `, ${listWords(meta.modalities)}` : ''}{meta.km ? `, ${fmtDistance(meta.km)}` : ''}{meta.skipped ? ', a skipped session' : ''}"
+							style="animation-delay: {Math.min(cell.day * 8, 260)}ms; background: {LOAD_RAMP[level]}; color: {rampText[level]}"
+							class="reveal relative flex aspect-square min-h-11 flex-col items-center justify-center rounded-md border border-hairline transition-colors"
+						>
+							{#if meta.running || meta.strength || meta.mobility}
+								<span class="flex h-2 items-center justify-center gap-0.5" aria-hidden="true">
+									{#if meta.running}<ModalityMark modality="running" />{/if}
+									{#if meta.strength}<ModalityMark modality="strength" />{/if}
+									{#if meta.mobility}<ModalityMark modality="mobility" />{/if}
+								</span>
+							{/if}
+							<span class="tabular text-xs leading-none">{cell.day}</span>
+							{#if meta.km}<span class="tabular text-[9px] leading-none">{fmtDistance(meta.km)}</span>{/if}
+							{#if meta.done}
+								<span
+									class="absolute bottom-1 right-1 h-1.5 w-1.5 rounded-full"
+									style="background: {TRAINING_PROGRESS}"
+									aria-hidden="true"
+								></span>
+							{/if}
+							{#if meta.skipped}
+								<span class="absolute bottom-1 left-1 h-1.5 w-1.5 rounded-full bg-steel" aria-hidden="true"></span>
+							{/if}
+							{#if cell.iso === todayIso}
+								<span class="absolute bottom-1 h-0.5 w-4 rounded-full bg-signal-ink" aria-hidden="true"></span>
+							{/if}
+						</a>
+					{/each}
+					{#each Array(pane.grid.trailing) as _, i (i)}
+						<span class="aspect-square min-h-11" aria-hidden="true"></span>
+					{/each}
+				</div>
+			</div>
 		{/each}
 	</div>
 	<div class="mt-3 flex items-center justify-center gap-2 text-xs text-steel">
