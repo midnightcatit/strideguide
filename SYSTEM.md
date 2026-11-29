@@ -87,7 +87,12 @@ records.
   [AGENTS.md](./AGENTS.md) and the `human-writing` skill. Every prose model path carries
   `WRITING_RULES` in the prompt it sends and runs the reply through `sanitizeText` before it is
   stored or shown; the guard in `packages/shared/src/writing-guard.test.ts` finds the prose call
-  sites and fails when one is missing them.
+  sites and fails when one is missing them. The plan's own prose is written the same way: one
+  grounded paragraph per week (`plan_weeks.narration_text`, gated so a reply states no number the
+  week's data did not carry and no distance or pace) and a per-session why (`whyText`, a gated
+  rewording of the engine's structural reason, which stays the fallback). The week paragraphs are
+  written after the plan is saved; the session whys are written for the opening weeks at creation
+  and the rest on demand, so the plan page and a session never wait on the model.
 
 ## Invariants
 

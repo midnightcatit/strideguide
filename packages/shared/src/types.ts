@@ -206,6 +206,13 @@ export interface PlanParams {
 	totalWeeks?: number;
 	/** The plan review shown in the review step, unit-free. */
 	review?: string;
+	/**
+	 * The state of the plan's week narration, written after the plan is saved.
+	 * `pending` while the paragraphs are still being written, `ready` once every
+	 * week carries one. The plan page shows an in-progress state while pending and
+	 * falls back to the deterministic week reason once ready.
+	 */
+	narrationState?: 'pending' | 'ready';
 	/** ISO time of the last adapt rebuild. */
 	adaptedAt?: string;
 	/** ISO time of the last week-one preview rebuild. */

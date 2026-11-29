@@ -500,6 +500,9 @@ async function rebuildUserPlanFromWeekOne(
 		phase: w.phase,
 		focus: w.focus,
 		summaryText: templateWeekSummary(w.weekNumber, w.phase, w.targetVolumeKm),
+		// The rebuilt week's old paragraph described the old numbers, so it is
+		// cleared; the plan page falls back to the deterministic week reason.
+		narrationText: null,
 		startDate: w.startDate,
 		endDate: w.endDate,
 		sessions: w.sessions.map((s) => ({

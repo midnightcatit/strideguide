@@ -56,6 +56,22 @@ export function reloadPlan(): Promise<void> {
 	return ensurePlan();
 }
 
+/**
+ * Re-read the plan without clearing the current view. Used where a page polls
+ * for a piece of the plan that lands a moment later (the week paragraphs written
+ * after generation): the plan already on screen stays until the fresh one lands,
+ * so the page never flashes its loading state mid-poll.
+ */
+export async function refreshPlan(): Promise<void> {
+	try {
+		const plan = await api.currentPlan(auth.user?.id ?? null);
+		store.plan = plan;
+		store.logs = plan.logs ?? [];
+	} catch {
+		// Keep the plan already shown; the caller can poll again.
+	}
+}
+
 export function upsertLog(log: ClientLog): void {
 	if (log.sessionId) {
 		store.logs = [...store.logs.filter((l) => l.sessionId !== log.sessionId), log];

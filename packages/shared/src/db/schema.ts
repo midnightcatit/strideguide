@@ -155,6 +155,13 @@ export const planWeeks = sqliteTable(
 		phase: text('phase'),
 		focus: text('focus'),
 		summaryText: text('summary_text'),
+		/**
+		 * The model-written paragraph for the week: why it is shaped this way and
+		 * how it helps the runner reach the goal, grounded in the week's own data.
+		 * Null until the plan finalises; the plan page falls back to the
+		 * deterministic week reason while it is absent.
+		 */
+		narrationText: text('narration_text'),
 		startDate: text('start_date'),
 		endDate: text('end_date'),
 	},

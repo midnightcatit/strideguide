@@ -94,6 +94,12 @@ export interface ClientWeek {
 	phase?: string | null;
 	focus: string | null;
 	summaryText: string | null;
+	/**
+	 * The model-written paragraph for the week, grounded in the week's own data.
+	 * Null until the plan finalises, so the page falls back to the deterministic
+	 * week reason while it is absent.
+	 */
+	narrationText?: string | null;
 	startDate: string | null;
 	endDate: string | null;
 	targetVolumeKm?: number | null;
@@ -163,7 +169,7 @@ export interface CurrentPlan {
 		 * The generation params. The engine's own warnings about how the plan was
 		 * shaped ride here when it left any, so a plan surface can show them.
 		 */
-		params: ({ warnings?: string[] } & Record<string, unknown>) | null;
+		params: ({ warnings?: string[]; narrationState?: 'pending' | 'ready' } & Record<string, unknown>) | null;
 	} | null;
 	weeks: ClientWeek[];
 	logs: ClientLog[];

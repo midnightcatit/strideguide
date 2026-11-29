@@ -10,6 +10,65 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## The week paragraph and the session why are written from the plan's own data, and the session whys are written on demand
+
+2026-11-29
+
+Decided: the plan page's week blurbs and the per-session why are now written by
+the model from the plan's own data, grounded, instead of being templated.
+
+- **Week paragraphs.** At plan creation each week gets one short paragraph,
+  written from that week's real data (its phase, how its volume moves, its key
+  sessions, where its long run sits on the arc, the goal and what comes next),
+  saying why the week is shaped this way and how it helps the runner reach the
+  goal. It is stored on a new `plan_weeks.narration_text` column (migration
+  0024) and shown in place of the old templated blurb. Generation runs after the
+  response (via `waitUntil`), so no request waits on the model. While it is
+  pending the plan page shows a light cycling line (a few running puns) rather
+  than a bare spinner, and quietly re-reads until the paragraphs land or it gives
+  up after a few tries; the deterministic week reason is the fallback either way,
+  so a week is never blank. The same pass re-runs for the weeks a rebuild
+  changes (`/preview`, `/adapt`, the admin rebuild), so no stored paragraph ever
+  describes numbers the plan no longer has.
+- **Session whys.** The model's rewording of a session's reason is written for
+  the opening two weeks at creation, and for the rest on demand when a session
+  is first opened, then cached on the session. A new `POST /api/plans/why` takes
+  the session ids just opened, writes the ones missing a why in one batch, and
+  returns the cached why for each. The engine's structural reason
+  (`whyStructured`) is shown instantly and stays as the fallback, so nothing ever
+  blocks or shows an empty why.
+
+Why: the week blurbs and the session whys read as templated and repetitive, and
+the owner asked for prose written from the plan's own data that says why the week
+is shaped as it is and how it helps the runner reach the goal. The corpus agrees
+the model narrates while the engine decides (research/wave-6/plan-systems-landscape.md,
+"the engine decides, the model narrates"), and groundedness is the metric that
+matters. Writing the session whys on demand keeps a long plan from spending a
+model call on weeks the runner may never open, while the opening weeks are ready
+before the runner arrives.
+
+Rules out: a templated week blurb shown when the model can write one; a bare
+spinner while the plan finalises; a stored paragraph or why that states a number
+the data did not carry, bakes in a distance or a pace, or gives medical advice;
+a rewritten week left describing a plan the rebuild replaced; and any prose path
+that skips the writing rules or the sanitizer. Files:
+`packages/shared/src/db/schema.ts` (the column), `apps/api/drizzle/0024_*`
+(the migration), `apps/api/src/lib/week-narration.ts` (the pure prompt, parser,
+gate and template, plus the store pass), `apps/api/src/lib/session-why.ts`
+(`WHY_WEEKS_AT_CREATION`, `creationWhyTargets`, `onDemandWhyTargets`,
+`toStoredWhyInputs`), `apps/api/src/routes/plans.ts` (`/generate`, `/preview`,
+`/adapt`, `POST /why`), `apps/web/src/routes/progress/plan/+page.svelte`,
+`apps/web/src/lib/weekNarration.ts`, `apps/web/src/lib/narrationPuns.ts`,
+`apps/web/src/lib/components/SessionDetail.svelte`. Tests:
+`apps/api/src/lib/week-narration.test.ts` (the prompt from the plan data, the
+parse and the gate, the per-week fallback, the template; the model call itself
+is not unit tested), `apps/api/src/lib/session-why.test.ts` (the creation and
+on-demand selection), `apps/web/src/lib/narrationPuns.test.ts` (the pun
+rotation) and `apps/web/src/lib/weekNarration.test.ts` (the blurb and fallback
+rules).
+
+---
+
 ## A mobility session's length follows the day: the rest day carries the long form
 
 2026-11-29
