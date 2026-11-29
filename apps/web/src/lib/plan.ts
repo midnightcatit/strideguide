@@ -2,12 +2,12 @@
 
 import { findDrill, type Drill } from '@strideguide/shared/plan';
 import type { Modality, SessionWhy } from '@strideguide/shared';
-import { startOfWeekIso, weekColumn, weekdayIndexFromIso } from './calendarWeek';
+import { startOfWeekIso, weekColumn, weekdayIndexFromIso, planWeekOpenIso } from './calendarWeek';
 
 // The runner's calendar week lives in its own module. These are re-exported so
 // the rest of the app keeps importing them from the plan module, and the week
 // boundary has one implementation.
-export { startOfWeekIso, weekColumn, weekdayIndexFromIso };
+export { startOfWeekIso, weekColumn, weekdayIndexFromIso, planWeekOpenIso };
 
 // The one shared modality set (running, walking, strength, mobility, recovery,
 // cross-train), so the client never drifts from what the API stores.
