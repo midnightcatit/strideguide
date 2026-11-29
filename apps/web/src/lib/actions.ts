@@ -556,6 +556,11 @@ export function anchor(node: HTMLElement, options: AnchorOptions) {
 				document.removeEventListener('animationend', measure, true);
 				document.removeEventListener('transitionend', measure, true);
 			}
+			// The action moved the card to the document body, so it removes it too.
+			// The card's own `{#if}` only covers closing the popover; an ancestor
+			// unmount tears down the page tree and would leave the moved card
+			// attached to the body with nothing owning it.
+			node.remove();
 		},
 	};
 }
