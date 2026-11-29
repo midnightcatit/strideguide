@@ -1,0 +1,1 @@
+ALTER TABLE `day_insights` ADD `kind` text DEFAULT 'insight' NOT NULL;

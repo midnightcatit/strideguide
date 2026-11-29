@@ -11,17 +11,24 @@ import { checkRateLimit } from '../lib/rate-limit';
 import {
 	buildDayInsight,
 	generateDayInsight,
+	EMPTY_INSIGHT,
 	type DayInsightInput,
-	type InsightAheadInput,
 	type InsightWorkoutInput,
+	type InsightWeekSessionInput,
 } from '../lib/insights';
 
 /**
- * One day's insight: a short, grounded read on the day's logged training. GET
- * returns what is stored for the date, if anything, and whether it is stale
- * against the day's current logs. POST writes one on request, once per day: a
- * second request with the same logs returns the stored text rather than calling
- * the model again.
+ * One day's insight: a short, grounded read built from the plan and the logs
+ * together, not the day's log alone. GET returns what is stored for the date, if
+ * anything, and whether it is stale against the day's current logs. POST writes
+ * one on request, once per day: a second request with the same logs returns the
+ * stored text rather than calling the model again.
+ *
+ * The read is chosen by a pure selector (apps/api/src/lib/insights.ts): it is
+ * about a key session missed or coming up, a session that overshot its plan, or
+ * an effort pattern across the week. When none of those holds the day has
+ * nothing worth flagging, so the route stores and returns an explicit empty
+ * state and never calls the model.
  *
  * Only the day's planned sessions are in scope. A planned session's date is its
  * plan week's start plus its day offset, so the day is exact without a timezone.
@@ -41,6 +48,11 @@ function dayIndexInWeek(weekStart: string, iso: string): number {
 	return ((days % 7) + 7) % 7;
 }
 
+/** The ISO date of a plan week's day offset, read in UTC so the plain date is honored. */
+function isoForDay(weekStart: string, day: number): string {
+	return new Date(Date.parse(`${weekStart}T00:00:00Z`) + day * 86400000).toISOString().slice(0, 10);
+}
+
 /** Keep IN(...) statements under D1's bound-parameter cap. */
 function chunk<T>(items: T[], size: number): T[][] {
 	const out: T[][] = [];
@@ -50,8 +62,8 @@ function chunk<T>(items: T[], size: number): T[][] {
 
 /**
  * Assemble a day's inputs: its planned sessions, each with the runner's log or
- * skipped state, and the sessions later in the same week. Returns null when the
- * date is outside every plan week, so there is nothing to read.
+ * skipped state, and the whole plan week it sits in. Returns null when the date
+ * is outside every plan week, so there is nothing to read.
  */
 async function loadDay(
 	db: AppBindings['Variables']['db'],
@@ -109,6 +121,9 @@ async function loadDay(
 	const dayOffset = dayIndexInWeek(week.startDate, date);
 	const daySessions = sessions.filter((s) => s.day === dayOffset).sort(compareDaySessions);
 
+	const stateOf = (id: string): 'logged' | 'skipped' | 'pending' =>
+		logBySession.has(id) ? 'logged' : skipped.has(id) ? 'skipped' : 'pending';
+
 	const workouts: InsightWorkoutInput[] = daySessions.map((s) => {
 		const log = logBySession.get(s.id);
 		const stats = log?.runStats ?? undefined;
@@ -116,7 +131,7 @@ async function loadDay(
 			title: s.title ?? s.type,
 			modality: s.modality,
 			type: s.type,
-			state: log ? 'logged' : skipped.has(s.id) ? 'skipped' : 'pending',
+			state: stateOf(s.id),
 			plannedDistanceKm: s.prescription?.targetDistanceKm ?? null,
 			plannedPaceSecPerKm: s.prescription?.targetPaceSecPerKm ?? null,
 			plannedDurationMin: s.durationMin ?? null,
@@ -135,35 +150,41 @@ async function loadDay(
 		};
 	});
 
+	// The whole week, so the read can see what was hit or missed and what is ahead.
+	const weekSessions: InsightWeekSessionInput[] = sessions
+		.slice()
+		.sort(compareDaySessions)
+		.map((s) => {
+			const log = logBySession.get(s.id);
+			const stats = log?.runStats ?? undefined;
+			return {
+				date: isoForDay(week.startDate!, s.day),
+				day: s.day,
+				title: s.title ?? s.type,
+				modality: s.modality,
+				type: s.type,
+				state: stateOf(s.id),
+				plannedDistanceKm: s.prescription?.targetDistanceKm ?? null,
+				plannedDurationMin: s.durationMin ?? null,
+				actualDistanceKm: stats?.distanceKm ?? null,
+				rpe: log?.rpe ?? null,
+			};
+		});
+
 	// The day is ready to read once every planned session is logged or skipped.
 	const ready =
 		daySessions.length > 0 &&
 		daySessions.every((s) => logBySession.has(s.id) || skipped.has(s.id));
 
-	const weekAhead: InsightAheadInput[] = sessions
-		.filter((s) => s.day > dayOffset)
-		.sort(compareDaySessions)
-		.map((s) => {
-			const aheadDate = new Date(
-				Date.parse(`${week.startDate}T00:00:00Z`) + s.day * 86400000,
-			)
-				.toISOString()
-				.slice(0, 10);
-			return {
-				date: aheadDate,
-				title: s.title ?? s.type,
-				plannedDistanceKm: s.prescription?.targetDistanceKm ?? null,
-			};
-		});
-
 	return {
 		input: {
 			date,
+			day: dayOffset,
 			goalName: GOAL_PROFILES.find((p) => p.slug === goal.goalProfileSlug)?.name ?? goal.goalProfileSlug,
 			weekNumber: week.weekNumber,
 			phase: week.phase,
 			workouts,
-			weekAhead,
+			week: weekSessions,
 		},
 		ready,
 	};
@@ -191,6 +212,7 @@ insights.get('/', zValidator('query', dateSchema), async (c) => {
 		insight: row
 			? {
 					body: row.body,
+					kind: row.kind,
 					createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : row.createdAt,
 					stale: fingerprint != null && row.fingerprint !== fingerprint,
 				}
@@ -219,7 +241,7 @@ insights.post('/', zValidator('json', dateSchema), async (c) => {
 	}
 
 	const prefs = await loadPrefs(db, user.id);
-	const { facts, fingerprint } = buildDayInsight(day.input, prefs);
+	const { facts, focus, fingerprint } = buildDayInsight(day.input, prefs);
 
 	const existing = (
 		await db
@@ -234,10 +256,35 @@ insights.post('/', zValidator('json', dateSchema), async (c) => {
 		return c.json({
 			insight: {
 				body: existing.body,
+				kind: existing.kind,
 				createdAt:
 					existing.createdAt instanceof Date ? existing.createdAt.toISOString() : existing.createdAt,
 				stale: false,
 			},
+		});
+	}
+
+	const now = new Date();
+
+	// Nothing worth flagging: store and return the empty state, never the model.
+	if (!focus) {
+		await db
+			.insert(schema.dayInsights)
+			.values({
+				id: crypto.randomUUID(),
+				userId: user.id,
+				date,
+				body: EMPTY_INSIGHT,
+				kind: 'empty',
+				fingerprint,
+				createdAt: now,
+			})
+			.onConflictDoUpdate({
+				target: [schema.dayInsights.userId, schema.dayInsights.date],
+				set: { body: EMPTY_INSIGHT, kind: 'empty', fingerprint, createdAt: now },
+			});
+		return c.json({
+			insight: { body: EMPTY_INSIGHT, kind: 'empty', createdAt: now.toISOString(), stale: false },
 		});
 	}
 
@@ -252,16 +299,15 @@ insights.post('/', zValidator('json', dateSchema), async (c) => {
 		);
 	}
 
-	const now = new Date();
 	await db
 		.insert(schema.dayInsights)
-		.values({ id: crypto.randomUUID(), userId: user.id, date, body, fingerprint, createdAt: now })
+		.values({ id: crypto.randomUUID(), userId: user.id, date, body, kind: 'insight', fingerprint, createdAt: now })
 		.onConflictDoUpdate({
 			target: [schema.dayInsights.userId, schema.dayInsights.date],
-			set: { body, fingerprint, createdAt: now },
+			set: { body, kind: 'insight', fingerprint, createdAt: now },
 		});
 
-	return c.json({ insight: { body, createdAt: now.toISOString(), stale: false } });
+	return c.json({ insight: { body, kind: 'insight', createdAt: now.toISOString(), stale: false } });
 });
 
 export default insights;

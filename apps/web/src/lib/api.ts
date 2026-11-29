@@ -69,10 +69,12 @@ export interface HealthMetricsPayload {
 	previous?: Record<string, number>;
 }
 
-/** One day's stored insight. `stale` is true when the day's logs have moved
- * since it was written, so the card can offer a fresh read. */
+/** One day's stored insight. `kind` is `empty` when nothing was worth flagging;
+ * `stale` is true when the day's logs have moved since it was written, so the
+ * card can offer a fresh read. */
 export interface DayInsight {
 	body: string;
+	kind: 'insight' | 'empty';
 	createdAt: string;
 	stale: boolean;
 }

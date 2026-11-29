@@ -10,6 +10,63 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## An insight must change what the runner does next, or say nothing
+
+2026-11-29
+
+Decided: a day insight is only worth writing when it does at least one of three
+things: it changes what the runner does next, it names something they could not
+read off their own log, or it connects today to the plan ahead. A restatement of
+the day ("you ran 8.1 km, as planned") does none of them, so it is not an
+insight and is never written. The pass now reads the plan and the logs together
+rather than the day's log alone: the day's sessions, the rest of the week still
+to come, and the week's running tally (planned, logged, skipped) are all in the
+facts. A pure selector (`selectInsightFocus`) picks one angle, in this order:
+
+1. a key session (the long run or a quality session) was skipped this week, so
+   the read is about absorbing it and pointing at what is left;
+2. a key session falls in the next two days, so the read shapes it;
+3. a logged run went well past its plan (at least 1.2x and at least 2 km over),
+   so the read is about the overshoot;
+4. easy days were logged hard (RPE 7 or more) twice or more across the week, a
+   pattern across days.
+
+When none holds, the day has nothing the runner could not already see, so the
+pass stores and returns the explicit empty state, "Nothing worth flagging
+today", as a row whose `kind` is `empty`, and the model is not called. A written
+read stores `kind: 'insight'`. The card styles the two apart: the empty state
+shows as a quiet line, not as a written read.
+
+Why: a real plan produced insights that only reworded the day, so they added
+nothing the runner could not already read off the log. The owner asked for
+advice that shapes an upcoming workout, a read when a goal was missed or
+exceeded, a pattern across days, or a concrete next step, and for the app to say
+so rather than pad when there is nothing useful. The corpus agrees that the
+model narrates and the engine decides (research/wave-6/plan-systems-landscape.md,
+"the engine decides, the model narrates"; groundedness is the metric that
+matters), and that low adherence is a prompt to adjust the plan rather than to
+shame the runner and that a missed session is normal noise, not a debt to repay
+(research/wave-4/progress-metrics.json; research/wave-4/adaptive-rules.json).
+That is why a skipped key session reads as absorb-and-move-on with no catch-up
+suggested, and why the empty state is preferred to filler. This annotates "A day
+insight is grounded in the facts and stored once per day" (2026-11-26): its
+grounding, its once-per-day storage, its log fingerprint and its number gate all
+stay; what changes is the input (plan and logs, not the day alone), the
+selection, and the explicit empty state.
+
+Rules out: a restatement of the day as an insight; a padded sentence when
+nothing is worth flagging; a model call when the selector finds no focus; a
+"catch up the missed distance" suggestion; a number the facts did not carry; and
+the empty state and a written read being styled the same. Files:
+`apps/api/src/lib/insights.ts` (`selectInsightFocus`, `buildInsightPrompt`,
+`EMPTY_INSIGHT`), `apps/api/src/routes/insights.ts`, the new `day_insights.kind`
+column (migration 0023), and `apps/web/src/lib/components/InsightsCard.svelte`.
+Tests: `apps/api/src/lib/insights.test.ts` (the pure selection and gating, the
+empty state, the fingerprint and the number gate; the model call itself is not
+unit tested).
+
+---
+
 ## Mobility ramps its sets with the plan phase, and each session is sized to what it covers
 
 2026-11-29
