@@ -5,11 +5,14 @@ import { generatePlan } from './engine';
 import { findDrill } from './stretches';
 import {
 	ADDED_HOLDS,
+	addHoldDose,
+	FOCUS_AREA_TITLE,
 	HOLD_ROUNDS_MAX,
 	mobilityPartVotes,
 	orderStretchParts,
 	partSessionRoutine,
 	plannedHoldRounds,
+	ROAMING_ORDER,
 	roundsWithinBudget,
 	roundsWithinSession,
 	selectedStretchParts,
@@ -19,9 +22,8 @@ import {
 	STRETCH_PART_TITLE,
 	stretchPartsForDrill,
 	WEEKLY_STRETCH_PLATEAU_SEC,
-	addHoldDose,
 } from './mobility-plan';
-import { STRETCH_PARTS, type StretchPart } from './workout-filters';
+import { STRETCH_PARTS, stretchPartsForTerms, type StretchPart } from './workout-filters';
 import type { PlannedSession, PlannedWeek } from './types';
 
 const marathon = GOAL_PROFILES.find((p) => p.slug === 'marathon')!;
@@ -48,13 +50,23 @@ const roundsOf = (s: PlannedSession) => holds(s)[0]?.sets ?? 1;
 /** The set count a single hold step carries: one when it carries no `sets`. */
 const stepRounds = (st: { sets?: number }) => st.sets ?? 1;
 
-/** The anchor part a session covers, read from the title the engine gave it. */
-const anchorOf = (s: PlannedSession): StretchPart => {
-	const title = s.title.replace(/, \d+ minutes$/, '');
-	const part = (Object.entries(STRETCH_PART_TITLE) as [StretchPart, string][]).find(
-		([, name]) => name === title,
+/** The part labels a session's badge names, in order (the anchor part first). */
+const badgeParts = (s: PlannedSession): string[] => (s.prescription.focus ?? '').split(' + ');
+
+/** One part label back to its StretchPart. */
+const partForLabel = (label: string): StretchPart | undefined =>
+	(Object.entries(STRETCH_PART_TITLE) as [StretchPart, string][]).find(
+		([, name]) => name === label,
 	)?.[0];
-	expect(part, s.title).toBeDefined();
+
+/**
+ * The anchor part a session covers, read from the first badge label the engine
+ * gave it. The title is now the plain "Mobility" for every composed session, so
+ * the anchor part lives in the badge, not the title.
+ */
+const anchorOf = (s: PlannedSession): StretchPart => {
+	const part = partForLabel(badgeParts(s)[0] ?? '');
+	expect(part, `${s.title}: ${s.prescription.focus}`).toBeDefined();
 	return part!;
 };
 
@@ -108,6 +120,55 @@ describe('the stretch-part vocabulary and drill mapping', () => {
 		expect(stretchPartsForDrill('Couch stretch for the hip flexors')).toEqual(['hips']);
 		expect(STRETCH_PART_ANCHORS.hips).toContain('Couch stretch for the hip flexors');
 		expect(STRETCH_PART_HOLDS.hips).toContain('Couch stretch for the hip flexors');
+	});
+
+	it('maps every hold in the library to the parts its own targets name', () => {
+		// The mapping is read straight from each hold's targets through the shared
+		// body-part map, so a drill can never file under a part it does not work.
+		for (const name of [...ROAMING_ORDER, ...ADDED_HOLDS]) {
+			const drill = findDrill(name);
+			expect(drill, name).toBeDefined();
+			expect(stretchPartsForDrill(name), name).toEqual(stretchPartsForTerms(drill!.targets));
+		}
+	});
+
+	it('builds a calves anchor from calf holds only', () => {
+		// A calves anchor holds nothing but the calf: no chest or shoulder drill can
+		// ever be one of its two holds.
+		for (const name of STRETCH_PART_ANCHORS.calves) {
+			expect(stretchPartsForDrill(name), name).toEqual(['calves']);
+		}
+		// The doorway chest stretch is a chest and shoulder hold, so it is never a
+		// calves hold: it can only reach a calves session as the roaming stretch.
+		expect(stretchPartsForDrill('Doorway chest stretch')).toEqual(['chest', 'shoulders']);
+	});
+});
+
+describe('the doorway chest stretch in a calves session', () => {
+	const selectedCalves = (): Baseline => ({
+		experience: 'intermediate',
+		flexibility: { current: 1, goal: 5 },
+		stretchParts: ['calves'],
+	});
+
+	it('reaches the session as the roaming stretch, never the anchor', () => {
+		const p = planWith(selectedCalves());
+		const sessions = p.weeks.flatMap((w) => mobilitySessions(w));
+		const withChest = sessions.filter((s) =>
+			holds(s).some((h) => h.label === 'Doorway chest stretch'),
+		);
+		// It does show up across the plan, so the report's session is real.
+		expect(withChest.length).toBeGreaterThan(0);
+		for (const s of withChest) {
+			// The two anchor holds of a calves session are calf holds only; the chest
+			// stretch never appears among them, so it is the roam (or a second part's
+			// hold), which is correct.
+			const anchorHolds = holds(s).slice(0, 2).map((h) => h.label);
+			expect(anchorHolds, s.title).not.toContain('Doorway chest stretch');
+			for (const name of anchorHolds) {
+				expect(stretchPartsForDrill(name), `${s.title}: ${name}`).toEqual(['calves']);
+			}
+		}
 	});
 });
 
@@ -275,16 +336,51 @@ describe('mobility built from the selection (17b)', () => {
 		}
 	});
 
-	it('falls back to the vote-driven focus with no selection', () => {
-		// With no selection the plan keeps the old single focus: the title is a
-		// focus area, not a stretch part.
+	it('falls back to the vote-driven focus title with no selection', () => {
+		// With no selection the plan keeps the older single focus path: its title
+		// is a focus area and it carries no part badge, so the part-based title
+		// change never touches it.
 		const p = planWith({ ...daily, niggles: 'sore knee' });
 		const sessions = p.weeks[0] ? mobilitySessions(p.weeks[0]) : [];
 		expect(sessions.length).toBeGreaterThan(0);
-		const partTitles = new Set(Object.values(STRETCH_PART_TITLE));
 		for (const s of sessions) {
 			const title = s.title.replace(/, \d+ minutes$/, '');
-			expect(partTitles.has(title as StretchPart), s.title).toBe(false);
+			expect(Object.values(FOCUS_AREA_TITLE), s.title).toContain(title);
+			expect(s.prescription.focus, s.title).toBeUndefined();
+		}
+	});
+
+	it('titles a composed mobility session Mobility and badges it with its parts', () => {
+		const p = planWith(selected(['calves']));
+		const sessions = p.weeks.flatMap((w) => mobilitySessions(w));
+		expect(sessions.length).toBeGreaterThan(0);
+		// A session that covers a second part names both on the badge, so the
+		// badge, not the title, says what the session works.
+		expect(sessions.some((s) => badgeParts(s).length === 2), 'a two-part badge').toBe(true);
+		for (const s of sessions) {
+			// The title is honest: a roaming stretch from another part, or a second
+			// covered part, never makes it claim one area.
+			expect(s.title, s.title).toBe('Mobility');
+			const parts = badgeParts(s);
+			expect(parts.length, s.title).toBeGreaterThanOrEqual(1);
+			// Every badge label is a real stretch part, and the session runs a hold
+			// that works it, so the badge describes what the session does.
+			for (const label of parts) {
+				const part = partForLabel(label);
+				expect(part, `${s.title}: ${label}`).toBeDefined();
+				expect(
+					holds(s).some((h) => stretchPartsForDrill(h.label).includes(part!)),
+					`${s.title}: ${label}`,
+				).toBe(true);
+			}
+			// The anchor part leads the badge, and its two holds run first.
+			expect(parts[0], s.title).toBe(STRETCH_PART_TITLE.calves);
+			expect(
+				holds(s)
+					.slice(0, 2)
+					.map((h) => h.label),
+				s.title,
+			).toEqual(STRETCH_PART_ANCHORS.calves);
 		}
 	});
 
