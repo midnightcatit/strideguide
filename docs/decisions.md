@@ -10,6 +10,45 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## A mobility session is titled Mobility, and the parts it covers are a badge
+
+2026-11-29
+
+Decided: a composed mobility session built from the runner's selected stretch
+parts is now titled the plain "Mobility" and carries the parts it covers as a
+badge on the prescription (`focus`), the way a strength day carries its lean as
+a pill. The badge names the parts the session's own holds cover, the anchor part
+first, joined with " + " and capped at three so it reads at a glance; a session
+that covers more still runs every covered part's holds, the badge just names the
+leading ones. The session card, the detail and the guided player all read
+"Mobility" with the parts in the badge, so the roaming stretch, which cycles the
+whole library, can never make the title claim one part the session does not. The
+drill-to-part mapping was checked and is honest: a calves anchor is built from
+calf holds only, and the doorway chest stretch reaches a calves session as the
+roaming stretch, not through a mislabelled drill, so the title change is the
+whole fix. The runs, the strength composition titles and the walks are untouched,
+and the no-selection vote-driven focus path keeps its area titles (the entry
+"Mobility anchors on the parts the runner selected, and varies in parts and
+length" froze that path so an existing plan does not change).
+
+Why: a real plan titled a session after the part its anchor covered ("Calves"),
+but the session also carried the roaming stretch, which can come from another
+part, so a runner saw a session titled "Calves" that contained a doorway chest
+stretch. The title was the lie; the parts belong in a badge, the same way the
+strength lean became a pill so the composition title and the lean never clash.
+
+Rules out: a mobility session titled after one part while it covers another; a
+badge that names more than three parts; any change to the runs, the strength
+composition titles or the walks; and any change to the no-selection focus path's
+titles.
+
+See `packages/shared/src/plan/engine.ts` (`composedPartMobilitySession`),
+`packages/shared/src/plan/mobility-plan.ts` (`stretchPartsBadge`),
+`apps/web/src/lib/components/SessionCard.svelte` and `SessionDetail.svelte`, and
+`packages/shared/src/plan/stretch-parts.test.ts`.
+
+---
+
 ## Mobility ramps its sets with the plan phase, and each session is sized to what it covers
 
 2026-11-29
