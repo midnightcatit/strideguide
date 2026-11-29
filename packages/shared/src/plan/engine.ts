@@ -39,12 +39,21 @@ import {
 	mobilityAnchorFocuses,
 	mobilityPrescription,
 	mobilitySessionRoutine,
+	orderStretchParts,
+	partAnchorHolds,
+	partSessionRoutine,
 	pickRoamingIndex,
+	pickRoamingIndexFrom,
 	ROAMING_ORDER,
 	rotatedCooldown,
 	rotatedWarmup,
+	selectedStretchParts,
+	STRETCH_PART_ANCHORS,
+	STRETCH_PART_PHRASE,
+	STRETCH_PART_TITLE,
 	type StretchFocus,
 } from './mobility-plan';
+import { STRETCH_PARTS, type StretchPart } from './workout-filters';
 import { ageBuildFactor, plausibleVolumeCeilingKm, suggestedWeeklyKm } from './recommend';
 import { PLYO_REST_CARD_NOTE, REST_CARD_NOTE, strengthRestForMove } from './rest';
 import { placeSessions, scheduleWarnings, type UnplacedSession } from './schedule';
@@ -1661,6 +1670,10 @@ export function generatePlan(input: PlanInput): PlanDraft {
 	// takes every other session, and that alternation carries across weeks, so a
 	// sparse week still alternates the favorite with a composed variant.
 	let mobilityEmitted = 0;
+	// The count of composed mobility sessions so far in the whole plan, so the
+	// part-based anchor rotation and its second-part coverage carry across weeks
+	// rather than restarting each week.
+	let mobilityComposed = 0;
 	// The biggest long run the build reaches, so a week can say where its long
 	// run sits on the plan's arc. The taper is left out of the peak.
 	const buildPeakLongKm = Math.max(...longTargets.slice(0, Math.max(1, buildWeeks)));
@@ -2316,12 +2329,12 @@ export function generatePlan(input: PlanInput): PlanDraft {
 
 		// Mobility follows the flexibility gap. The gap sets how often and how much
 		// (one short session for a small gap, a session every day for the biggest).
-		// The runner's stated tight area anchors every session: the focus's
-		// signature hold, then a second hold that rotates within the focus by the
-		// plan seed, the week and the session index, at two rounds each, and one
-		// roaming stretch per session rotates through the whole mobility library. A
-		// week with three or more sessions anchors one of them on the runner-up
-		// area instead. The dose rules and the routine data live in mobility-plan.ts.
+		// When the runner selected stretch parts in onboarding, the anchor rotates
+		// across those parts so each anchors its own session across the week, the
+		// roaming stretch covers the parts not anchored that day, and the session
+		// runs longer when it covers a second part. With no selection the older
+		// vote-driven focus anchors every session, so an existing plan does not
+		// change. The dose rules and the routine data live in mobility-plan.ts.
 		const flex = input.baseline.flexibility;
 		const flexGap = flex ? Math.max(0, flex.goal - flex.current) : 0;
 		const mobility = mobilityPrescription(flexGap, input.baseline);
@@ -2338,37 +2351,99 @@ export function generatePlan(input: PlanInput): PlanDraft {
 			// variants still cycle through the weeks it does not take. The weekly
 			// counts below read the same plan-wide alternation the loop will.
 			const favorite = favoriteWorkout(input, 'mobility');
-			const { primary, secondary } = mobilityAnchorFocuses(input.baseline);
 			let favoriteCount = 0;
 			if (favorite) {
 				for (let i = 0; i < perWeek; i++) if ((mobilityEmitted + i) % 2 === 0) favoriteCount++;
 			}
 			const composedCount = perWeek - favoriteCount;
-			// The swap to the runner-up area runs only when at least three composed
-			// sessions carry the anchor, so the stated focus keeps at least two of
-			// them and a clear majority after one swaps.
-			const swapToSecondary = perWeek >= 3 && composedCount >= 3;
 			// The week's dose ledger, in seconds per target muscle. The anchor holds
 			// and the favorite are committed up front, because they run no matter
 			// what, so every roaming pick projects the whole week and never plans
 			// minutes on top of a muscle the week is already covering to the plateau.
 			const dose = new Map<string, number>();
-			// The session's anchor pair: the focus's signature hold, then the second
-			// hold rotated by the plan seed, the week and the session index. The swap
-			// session anchors on the runner-up area. Precomputing every pair keeps the
-			// ledger honest, so a roam never lands on top of a hold the week will run.
-			const sessionFocus = (i: number): StretchFocus =>
-				swapToSecondary && i === 0 ? secondary : primary;
-			const sessionAnchors = (i: number): [string, string] =>
-				anchorHolds(sessionFocus(i), planSeed, w, i);
-			for (let i = 0; i < composedCount; i++) {
-				for (const hold of mobilitySessionRoutine(
-					sessionFocus(i),
-					undefined,
-					sessionAnchors(i),
-				).slice(2)) {
-					addHoldDose(dose, hold.name, hold.durationSec * (hold.rounds ?? 1));
+			const selected = selectedStretchParts(input.baseline);
+			// The composed session builder for this week: the part-based one when the
+			// runner selected parts, else the vote-driven focus one. Both commit
+			// their anchor dose first and pick a roaming stretch against the ledger.
+			let buildSession: (day: number, slot: string, index: number) => PlannedSession;
+			if (selected) {
+				const order = orderStretchParts(selected, input.baseline);
+				const n = order.length;
+				// The parts a session covers: the anchor part for its index, plus a
+				// second part not anchored that day on a longer dedicated session.
+				// Alternating short and long is what makes the length vary, and the
+				// second part is what makes the parts vary, even for one selection.
+				const coveredFor = (i: number): StretchPart[] => {
+					const anchor = order[i % n]!;
+					if (!(perWeek >= 2 && i % 2 === 1)) return [anchor];
+					const others = order.filter((p) => p !== anchor);
+					const pool = others.length > 0 ? others : STRETCH_PARTS.filter((p) => p !== anchor);
+					return [anchor, pool[Math.floor(i / n) % pool.length]!];
+				};
+				// Every anchor hold is committed up front, so a roam never lands on a
+				// muscle the week already fills. A part's two anchors share no target,
+				// so no single part can run a muscle past the plateau however often it
+				// anchors (17b).
+				for (let k = 0; k < composedCount; k++) {
+					for (const part of coveredFor(mobilityComposed + k)) {
+						for (const hold of partAnchorHolds(part)) {
+							addHoldDose(dose, hold.name, hold.durationSec * (hold.rounds ?? 1));
+						}
+					}
 				}
+				buildSession = (day, slot) => {
+					const covered = coveredFor(mobilityComposed);
+					const anchor = covered[0]!;
+					const blocked = [...new Set(covered.flatMap((p) => STRETCH_PART_ANCHORS[p]))];
+					const picked = pickRoamingIndexFrom(blocked, dose, mobilityRotation, covered);
+					const roaming = picked >= 0 ? ROAMING_ORDER[picked] : undefined;
+					const routine = partSessionRoutine(anchor, covered, roaming);
+					const roamHold = roaming ? routine.at(-1) : undefined;
+					if (roamHold) {
+						addHoldDose(dose, roamHold.name, roamHold.durationSec * (roamHold.rounds ?? 1));
+					}
+					mobilityRotation = picked >= 0 ? picked + 1 : mobilityRotation + 1;
+					mobilityComposed++;
+					return composedPartMobilitySession(day, slot, covered, roaming, routine);
+				};
+			} else {
+				const { primary, secondary } = mobilityAnchorFocuses(input.baseline);
+				// The swap to the runner-up area runs only when at least three composed
+				// sessions carry the anchor, so the stated focus keeps at least two of
+				// them and a clear majority after one swaps.
+				const swapToSecondary = perWeek >= 3 && composedCount >= 3;
+				// The session's anchor pair: the focus's signature hold, then the second
+				// hold rotated by the plan seed, the week and the session index. The swap
+				// session anchors on the runner-up area. Precomputing every pair keeps the
+				// ledger honest, so a roam never lands on top of a hold the week will run.
+				const sessionFocus = (i: number): StretchFocus =>
+					swapToSecondary && i === 0 ? secondary : primary;
+				const sessionAnchors = (i: number): [string, string] =>
+					anchorHolds(sessionFocus(i), planSeed, w, i);
+				for (let i = 0; i < composedCount; i++) {
+					for (const hold of mobilitySessionRoutine(
+						sessionFocus(i),
+						undefined,
+						sessionAnchors(i),
+					).slice(2)) {
+						addHoldDose(dose, hold.name, hold.durationSec * (hold.rounds ?? 1));
+					}
+				}
+				buildSession = (day, slot, i) => {
+					const anchor = sessionFocus(i);
+					const anchors = sessionAnchors(i);
+					const picked = pickRoamingIndex(anchor, dose, mobilityRotation, anchors);
+					const roaming = picked >= 0 ? ROAMING_ORDER[picked] : undefined;
+					const routine = mobilitySessionRoutine(anchor, roaming, anchors);
+					const roamHold = roaming ? routine.slice(2).at(-1) : undefined;
+					if (roamHold) {
+						addHoldDose(dose, roamHold.name, roamHold.durationSec * (roamHold.rounds ?? 1));
+					}
+					// The cursor moves past the stretch this session took, skips
+					// included, so no stretch roams twice before the order has cycled.
+					mobilityRotation = picked >= 0 ? picked + 1 : mobilityRotation + 1;
+					return composedMobilitySession(day, slot, anchor, roaming, routine);
+				};
 			}
 			if (favorite) {
 				for (const step of favorite.workout.blocks.flatMap((b) => b.steps)) {
@@ -2401,19 +2476,7 @@ export function generatePlan(input: PlanInput): PlanDraft {
 				if (favorite && mobilityEmitted % 2 === 0) {
 					sessions.push(mobilitySession(d, favorite.id, slot));
 				} else {
-					const anchor = sessionFocus(composed);
-					const anchors = sessionAnchors(composed);
-					const picked = pickRoamingIndex(anchor, dose, mobilityRotation, anchors);
-					const roaming = picked >= 0 ? ROAMING_ORDER[picked] : undefined;
-					const routine = mobilitySessionRoutine(anchor, roaming, anchors);
-					sessions.push(composedMobilitySession(d, slot, anchor, roaming, routine));
-					const roamHold = roaming ? routine.slice(2).at(-1) : undefined;
-					if (roamHold) {
-						addHoldDose(dose, roamHold.name, roamHold.durationSec * (roamHold.rounds ?? 1));
-					}
-					// The cursor moves past the stretch this session took, skips
-					// included, so no stretch roams twice before the order has cycled.
-					mobilityRotation = picked >= 0 ? picked + 1 : mobilityRotation + 1;
+					sessions.push(buildSession(d, slot, composed));
 					composed++;
 				}
 				mobilityEmitted++;
@@ -2893,6 +2956,60 @@ function composedMobilitySession(
 			notes: roaming
 				? 'The first hold never changes. The second keeps the same area, and the last one moves around the body from session to session.'
 				: 'Both holds keep your tight area every session, so it gets its full dose.',
+			// The engine's own session, not one the runner added, so the rebuild
+			// does not treat it as an added workout to repeat.
+			added: false,
+		},
+		durationMin: minutes,
+	};
+}
+
+/**
+ * A composed mobility session built from the runner's selected stretch parts:
+ * the anchor part's holds at the same two rounds every session, plus the holds
+ * of a second part when the session covers one, plus the roaming stretch. The
+ * title names the anchor part and the summary names every part the session
+ * covers, so a run of sessions reads as different work even on the same area.
+ * Built from the drill data, so the parts and the length can vary per session
+ * while each covered part keeps its full 17b dose (17b).
+ */
+function composedPartMobilitySession(
+	day: number,
+	slot: string,
+	covered: StretchPart[],
+	roaming: string | undefined,
+	routine: Drill[],
+): PlannedSession {
+	const anchor = covered[0]!;
+	// Each hold carries its own length in the drill data, so a session that covers
+	// two parts runs longer than one that covers a single part.
+	const totalSec = routine.reduce((sum, d) => sum + d.durationSec * (d.rounds ?? 1), 0);
+	const minutes = Math.max(1, Math.round(totalSec / 60));
+	const holds = routine.slice(2);
+	const anchorNames = holds.slice(0, 2).map((d) => d.name);
+	const anchorLine =
+		anchorNames.length === 2
+			? `${anchorNames[0]} and ${anchorNames[1]}`
+			: `Two holds for ${STRETCH_PART_PHRASE[anchor]}`;
+	const extra = covered.slice(1).map((part) => STRETCH_PART_PHRASE[part]);
+	const extraLine = extra.length > 0 ? `, plus holds for ${extra.join(' and ')}` : '';
+	return {
+		day,
+		slot,
+		modality: 'mobility',
+		type: 'mobility',
+		title: STRETCH_PART_TITLE[anchor],
+		purpose: `Range of motion for ${STRETCH_PART_PHRASE[anchor]}, with the other areas you chose covered across the week.`,
+		prescription: {
+			summary: roaming
+				? `${anchorLine} for ${STRETCH_PART_PHRASE[anchor]}, two rounds each${extraLine}, and one stretch that changes each session.`
+				: `${anchorLine} for ${STRETCH_PART_PHRASE[anchor]}, two rounds each${extraLine}.`,
+			intensity: 'easy',
+			targetRpe: [1, 3],
+			workout: { ...mobilityWorkout(routine), estimatedDurationMin: minutes },
+			notes: roaming
+				? 'The anchor holds keep the area you chose. The last stretch moves around the body from session to session.'
+				: 'The holds keep the areas you chose, so each gets its full dose.',
 			// The engine's own session, not one the runner added, so the rebuild
 			// does not treat it as an added workout to repeat.
 			added: false,

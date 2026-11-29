@@ -3,10 +3,12 @@ import type { StructuredWorkout } from '../types';
 import { WORKOUT_LIBRARY } from './library';
 import {
 	BODY_PARTS,
+	STRETCH_PARTS,
 	bodyPartsForWorkout,
 	bodyPartsIn,
 	deriveBodyParts,
 	matchesBodyPart,
+	stretchPartsForTerms,
 	workoutLengthLabel,
 	type BodyPart,
 } from './workout-filters';
@@ -99,6 +101,26 @@ describe('the body-part filter', () => {
 			'calves',
 			'core',
 		]);
+	});
+});
+
+describe('the stretch-part vocabulary', () => {
+	it('is the stretching subset of the body parts, in the same order', () => {
+		expect(new Set(STRETCH_PARTS).size).toBe(STRETCH_PARTS.length);
+		// Every stretch part is a body part, and the subset keeps the chip order.
+		for (const part of STRETCH_PARTS) expect(BODY_PARTS).toContain(part);
+		const order = STRETCH_PARTS.map((p) => BODY_PARTS.indexOf(p));
+		expect(order).toEqual([...order].sort((a, b) => a - b));
+		// Core and arms are left out, since no hold in the library stretches them.
+		expect(STRETCH_PARTS).not.toContain('core');
+		expect(STRETCH_PARTS).not.toContain('arms');
+	});
+
+	it('maps drill targets to the stretch parts they work', () => {
+		expect(stretchPartsForTerms(['hamstrings'])).toEqual(['hamstrings']);
+		expect(stretchPartsForTerms(['gastrocnemius', 'Achilles tendon'])).toEqual(['calves']);
+		// A term that is not a muscle or an area maps to nothing.
+		expect(stretchPartsForTerms(['coordination', 'cadence'])).toEqual([]);
 	});
 });
 

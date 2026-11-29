@@ -34,6 +34,29 @@ export const BODY_PARTS = [
 
 export type BodyPart = (typeof BODY_PARTS)[number];
 
+/**
+ * The finer parts the stretch library can genuinely work, drawn from the body-part
+ * vocabulary above. A stretch is aimed at a muscle or a structure, so the parts a
+ * stretch programme covers are the ones a hold can reach: the legs and hips, the
+ * trunk, and the shoulder girdle. Core and arms are left out because no hold in
+ * the library stretches them (a rotation that grazes the obliques is filed under
+ * the back, where the hold actually works). Kept as a subset so a runner's
+ * selected stretch parts are always valid body parts.
+ */
+export const STRETCH_PARTS = [
+	'quads',
+	'hamstrings',
+	'glutes',
+	'calves',
+	'adductors',
+	'hips',
+	'chest',
+	'back',
+	'shoulders',
+] as const satisfies readonly BodyPart[];
+
+export type StretchPart = (typeof STRETCH_PARTS)[number];
+
 /** The plain word a chip shows for each part. */
 export const BODY_PART_LABELS: Record<BodyPart, string> = {
 	quads: 'Quads',
@@ -186,6 +209,17 @@ export function bodyPartsForTerms(terms: readonly string[]): BodyPart[] {
 		if (part) found.add(part);
 	}
 	return BODY_PARTS.filter((part) => found.has(part));
+}
+
+/**
+ * The stretch parts a list of drill targets maps to, in stretch-part order. A
+ * hold that names several muscles (a hip flexor hold that also reaches the
+ * rectus femoris) files under each part it genuinely works, so the same mapping
+ * the workout filter uses decides what a stretch session covers.
+ */
+export function stretchPartsForTerms(terms: readonly string[]): StretchPart[] {
+	const found = new Set(bodyPartsForTerms(terms));
+	return STRETCH_PARTS.filter((part) => found.has(part));
 }
 
 /**
