@@ -226,14 +226,15 @@
 		return formatIsoDay(iso, { weekday: 'short', day: 'numeric', month: 'short' });
 	}
 	/**
-	 * A week section's dates. A full week reads as its own range; a partial first
-	 * week, which opens mid-week, reads from the day the list starts so it never
-	 * claims days above it that are already past.
+	 * A week section's dates. A whole week reads as its full range, from the plan
+	 * week's own start, even when its first workout is later in the week. A
+	 * partial first week, which opens mid-week, reads from the day the list starts
+	 * so it never claims days above it that are already past.
 	 */
 	function sectionRange(section: WeekSection<{ date: string }>): string {
 		const start = section.week.startDate;
 		if (!start) return '';
-		const first = section.days[0]?.date ?? start;
+		const first = section.partial ? (section.days[0]?.date ?? start) : start;
 		const last = addDaysIso(start, 6);
 		const f = (iso: string) => formatIsoDay(iso, { weekday: 'short', day: 'numeric', month: 'short' });
 		return `${f(first)} to ${f(last)}`;
