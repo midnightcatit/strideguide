@@ -9,8 +9,9 @@
 	import FavoritePicker from '$lib/components/FavoritePicker.svelte';
 	import WorkoutComposer from '$lib/components/WorkoutComposer.svelte';
 	import WorkoutFilter from '$lib/components/WorkoutFilter.svelte';
-	import { recommendSessionMinutes, recommendStrengthDays, recommendWeeklyKm, recommendBuildPreference, GYM_PRESETS, NAMED_WORKOUTS, bodyPartsForWorkout, bodyPartsIn, matchesBodyPart, workoutLengthLabel, type BodyPart, type LibraryWorkout } from '@strideguide/shared/plan';
+	import { recommendSessionMinutes, recommendStrengthDays, recommendWeeklyKm, recommendBuildPreference, GYM_PRESETS, NAMED_WORKOUTS, bodyPartsForWorkout, bodyPartsIn, matchesBodyPart, workoutLengthLabel, type BodyPart, type StretchPart, type LibraryWorkout } from '@strideguide/shared/plan';
 	import { FAVORITE_CATEGORIES, categoryForLibraryWorkout, type FavoriteCategory } from '$lib/favorite-picker';
+	import { STRETCH_PART_OPTIONS, stretchPartsField } from '$lib/stretch-parts';
 	import { previewCategory, PREVIEW_CATEGORY_BLURB, PREVIEW_CATEGORY_LABEL } from '@strideguide/shared/plan';
 	import { customWorkoutArchetype, customWorkoutNotes, customWorkoutToStructured, type ComposerContext, type CustomWorkout } from '@strideguide/shared';
 	import { milesToKm, type ScheduleBlock } from '@strideguide/shared/units';
@@ -91,6 +92,9 @@
 	let tunedBuild = $state(false);
 	let flexCurrent = $state(3);
 	let flexGoal = $state(4);
+	// The stretch parts the runner wants mobility aimed at, all that apply. Empty
+	// keeps the engine's vote-driven focus, so leaving them off changes nothing.
+	let stretchParts = $state<StretchPart[]>([]);
 	let customActivity = $state('');
 	let showMoreCross = $state(false);
 	let crossSchedule = $state<Record<string, number[]>>({});
@@ -680,6 +684,12 @@
 			: [...crossTraining, v];
 	}
 
+	function toggleStretchPart(v: StretchPart) {
+		stretchParts = stretchParts.includes(v)
+			? stretchParts.filter((x) => x !== v)
+			: [...stretchParts, v];
+	}
+
 	// Preview helpers: edits to the first week, saved on confirm.
 	function sessionsForDay(d: number): ClientSession[] {
 		return (draft?.weeks[0]?.sessions ?? []).filter((s) => s.day === d);
@@ -979,6 +989,7 @@
 					strengthDays,
 					sessionMinutes,
 					flexibility: { current: flexCurrent, goal: flexGoal },
+					...stretchPartsField(stretchParts),
 					...(customActivity.trim() ? { customActivity: customActivity.trim() } : {}),
 					...(() => {
 						const schedule = [
@@ -1697,6 +1708,29 @@
 						{/each}
 					</div>
 					<p class="mt-4 rounded-lg bg-sunken p-3 text-sm leading-relaxed text-steel">{flexCadence}</p>
+					<p class="tabular mt-5 text-xs uppercase tracking-widest text-steel">Areas to cover</p>
+					<p class="mt-1 text-xs leading-relaxed text-steel">
+						Pick the areas you want the mobility work to reach, all that apply. Each area you choose
+						leads its own session across the week, and the rest of the session roams over the others.
+						A longer session adds a second area. Leave them all off and we choose the focus from your
+						niggles, terrain and sports instead.
+					</p>
+					<div class="mt-2 flex flex-wrap gap-2">
+						{#each STRETCH_PART_OPTIONS as opt (opt.value)}
+							<button
+								type="button"
+								aria-pressed={stretchParts.includes(opt.value)}
+								onclick={() => toggleStretchPart(opt.value)}
+								class="rounded-xl border px-4 py-3 text-sm transition-colors {stretchParts.includes(
+									opt.value,
+								)
+									? 'border-signal-ink bg-signal-wash font-medium'
+									: 'border-hairline text-steel hover:border-steel'}"
+							>
+								{opt.label}
+							</button>
+						{/each}
+					</div>
 				{:else if step.id === 'crossTraining'}
 					<div class="flex flex-wrap gap-2">
 						{#each CROSS_PRIMARY as opt (opt.v)}
