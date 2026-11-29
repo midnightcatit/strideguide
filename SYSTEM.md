@@ -36,10 +36,13 @@ A plan flows through these stages:
    named niggle counts most, then terrain, then the sports they do), anchors it on a fixed first
    hold and a second hold that rotates within the focus, and adds one roaming stretch that cycles
    the whole mobility library. When the runner has selected stretch parts, the anchor instead
-   rotates across those parts so each anchors its own session across the week, a longer session
-   covers a second part, and the focus path above is the fallback when nothing is selected. Each
-   hold is one step in the workout, with its length in `durationSec` and its rounds in `sets`, so
-   the dose calculation and the player's playback both multiply the length by the sets. The run
+   rotates across those parts so each anchors its own session across the week, and a session grows
+   with the set ramp and the parts it covers, so a week with few sessions spreads the selection
+   across longer sessions; the focus path above is the fallback when nothing is selected. Each
+   hold runs a set count that ramps with the plan phase (one set in base, two in build, three at
+   the peak), capped so no target passes the weekly plateau and no session passes fifteen minutes.
+   Each hold is one step in the workout, with its length in `durationSec` and its rounds in `sets`,
+   so the dose calculation and the player's playback both multiply the length by the sets. The run
    warm-up and cool-down drills rotate from the same plan seed, so the same plan inputs rebuild the
    same plan.
 3. **The AI shaping pass** never generates the plan. It reads the engine's plan and chooses within a

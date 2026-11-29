@@ -706,8 +706,9 @@ describe('generatePlan (preferences)', () => {
 			availableDays: [0, 2, 4],
 			baseline: { experience: 'intermediate', flexibility: { current: 3, goal: 4 } },
 		});
-		// The session's dose is fixed (two holds, two rounds each), so a bigger gap
-		// earns more sessions rather than a longer one.
+		// The gap sets how often the runner stretches. More sessions do not make a
+		// longer single session (the set ramp is per phase, not per session), so a
+		// bigger gap earns more sessions rather than a longer one.
 		const count = (p: typeof growing) =>
 			p.weeks[0]!.sessions.filter((s) => s.type === 'mobility').length;
 		expect(count(growing)).toBeGreaterThan(count(holding));
@@ -740,7 +741,7 @@ describe('generatePlan (preferences)', () => {
 		expect(mobility).toHaveLength(1);
 		expect(mobility[0]!.title).toBe('Mobility and stretching');
 		// Two dynamic drills, then the two anchor holds and the roaming stretch,
-		// each hold one row carrying its two rounds.
+		// each hold one row carrying the phase's set count.
 		expect(
 			mobility[0]!.prescription.workout!.blocks.flatMap((b) => b.steps),
 		).toHaveLength(5);
@@ -1139,10 +1140,11 @@ describe('favorites', () => {
 			...base,
 			baseline: { experience: 'intermediate' as const, flexibility: { current: 2, goal: 4 } },
 		};
-		// The gap alone earns the composed routine around the general anchor.
+		// The gap alone earns the composed routine around the general anchor, one
+		// set per hold in the opening base week (17b).
 		const composed = firstMobility(flexible);
 		expect(composed.title).toBe('Mobility and stretching');
-		expect(composed.durationMin).toBe(5);
+		expect(composed.durationMin).toBe(3);
 		// A favorite mobility workout takes the first session of the week, so its
 		// own length replaces the composed one even though the title matches.
 		const favorite = firstMobility({ ...flexible, favoriteWorkouts: ['mobility-build-general'] });
