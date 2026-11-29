@@ -11,6 +11,7 @@
 		monthGridStartIso,
 		weekDayInitials,
 	} from '$lib/plan';
+	import { groupDaysByWeek, type WeekSection } from '$lib/calendarWeeks';
 	import { today } from '$lib/today.svelte';
 	import { isSkipped } from '$lib/skipped.svelte';
 	import { sessionHref } from '$lib/sessionNav';
@@ -200,6 +201,12 @@
 		const dates = [...byDate.keys()].filter((d) => d >= todayIso).sort();
 		return dates.slice(0, 45).map((d) => ({ date: d, sessions: byDate.get(d) ?? [] }));
 	});
+	/**
+	 * The upcoming days grouped into the plan's own weeks, so a week header can
+	 * divide one week from the next. The grouping follows the plan (weekNumber,
+	 * phase), not the calendar month or the runner's week start.
+	 */
+	const listSections = $derived(groupDaysByWeek(listDays, weeks, todayIso));
 	/** Total sessions in the list, so the reveal effect re-runs when one is added. */
 	const listCount = $derived(listDays.reduce((n, day) => n + day.sessions.length, 0));
 	// Bring a freshly added session into view in the list view, where the runner
@@ -217,6 +224,19 @@
 	});
 	function dateHeading(iso: string): string {
 		return formatIsoDay(iso, { weekday: 'short', day: 'numeric', month: 'short' });
+	}
+	/**
+	 * A week section's dates. A full week reads as its own range; a partial first
+	 * week, which opens mid-week, reads from the day the list starts so it never
+	 * claims days above it that are already past.
+	 */
+	function sectionRange(section: WeekSection<{ date: string }>): string {
+		const start = section.week.startDate;
+		if (!start) return '';
+		const first = section.days[0]?.date ?? start;
+		const last = addDaysIso(start, 6);
+		const f = (iso: string) => formatIsoDay(iso, { weekday: 'short', day: 'numeric', month: 'short' });
+		return `${f(first)} to ${f(last)}`;
 	}
 </script>
 
@@ -304,36 +324,59 @@
 	</div>
 	</div>
 {:else}
-	<div bind:this={listEl} class="mx-auto mt-4 max-w-2xl space-y-4">
-		{#each listDays as day (day.date)}
-			<section class="rounded-2xl border border-hairline bg-sunken/50 p-3 shadow-[0_1px_4px_rgba(25,28,34,0.07)]">
-				<div class="flex items-center justify-between gap-2">
-					<p class="tabular text-xs uppercase tracking-widest text-steel">{dateHeading(day.date)}</p>
-					<button
-						type="button"
-						onclick={() => goto(`/calendar/add/${day.date}?back=${encodeURIComponent('/calendar')}`)}
-						class="text-xs text-signal-ink hover:underline"
-					>
-						＋ Add
-					</button>
-				</div>
-				<div class="relative mt-2">
-					<div class="scroll-modern flex snap-x gap-2 overflow-x-auto pb-1">
-						{#each day.sessions as s (s.id)}
-							<div data-session-id={s.id} class="shrink-0 snap-start">
-								<MiniSessionCard
-									session={s}
-									logged={loggedBySession.get(s.id) ?? null}
-									onOpen={() => goto(sessionHref(s.id, '/calendar'))}
-								/>
-							</div>
-						{/each}
+	<div bind:this={listEl} class="mx-auto mt-4 max-w-2xl">
+		{#each listSections as section (section.week.id)}
+			<section class="week-section" aria-labelledby={`week-${section.week.weekNumber}`}>
+				<header class="week-head">
+					<span class="week-tick" aria-hidden="true"></span>
+					<div class="min-w-0">
+						<div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+							<h3 id={`week-${section.week.weekNumber}`} class="font-display text-base font-semibold leading-none text-ink">
+								Week {section.week.weekNumber}
+							</h3>
+							{#if section.week.phase}
+								<span class="text-[11px] font-medium uppercase tracking-wide text-steel">{section.week.phase}</span>
+							{/if}
+							{#if section.partial}
+								<span class="rounded-full bg-signal-wash px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-signal-ink">This week</span>
+							{/if}
+						</div>
+						<p class="tabular mt-1 text-xs text-steel">{sectionRange(section)}</p>
 					</div>
-					<div
-						class="pointer-events-none absolute inset-y-0 right-0 w-8"
-						style="background: linear-gradient(to left, var(--sunken), transparent)"
-						aria-hidden="true"
-					></div>
+				</header>
+				<div class="space-y-4">
+					{#each section.days as day (day.date)}
+						<section class="rounded-2xl border border-hairline bg-sunken/50 p-3 shadow-[0_1px_4px_rgba(25,28,34,0.07)]">
+							<div class="flex items-center justify-between gap-2">
+								<p class="tabular text-xs uppercase tracking-widest text-steel">{dateHeading(day.date)}</p>
+								<button
+									type="button"
+									onclick={() => goto(`/calendar/add/${day.date}?back=${encodeURIComponent('/calendar')}`)}
+									class="text-xs text-signal-ink hover:underline"
+								>
+									＋ Add
+								</button>
+							</div>
+							<div class="relative mt-2">
+								<div class="scroll-modern flex snap-x gap-2 overflow-x-auto pb-1">
+									{#each day.sessions as s (s.id)}
+										<div data-session-id={s.id} class="shrink-0 snap-start">
+											<MiniSessionCard
+												session={s}
+												logged={loggedBySession.get(s.id) ?? null}
+												onOpen={() => goto(sessionHref(s.id, '/calendar'))}
+											/>
+										</div>
+									{/each}
+								</div>
+								<div
+									class="pointer-events-none absolute inset-y-0 right-0 w-8"
+									style="background: linear-gradient(to left, var(--sunken), transparent)"
+									aria-hidden="true"
+								></div>
+							</div>
+						</section>
+					{/each}
 				</div>
 			</section>
 		{/each}
@@ -379,6 +422,34 @@
 		width: var(--tap-min);
 		height: var(--tap-min);
 		transform: translate(-50%, -50%);
+	}
+	/*
+	 * Each week is one block in the list. A week after the first is pushed clear
+	 * of the cards above it and opens with a hairline rule, so the eye reads a new
+	 * plan week starting rather than one more card. The first week keeps the space
+	 * under the Upcoming heading with no rule of its own. The accent tick beside
+	 * the week number is the app's mark colour, used here to flag a boundary.
+	 */
+	.week-section + .week-section {
+		margin-top: 1.75rem;
+	}
+	.week-head {
+		display: flex;
+		align-items: stretch;
+		gap: 0.625rem;
+		padding-top: 1rem;
+		margin-bottom: 0.75rem;
+		border-top: 1px solid var(--hairline);
+	}
+	.week-section:first-child .week-head {
+		padding-top: 0;
+		border-top: 0;
+	}
+	.week-tick {
+		flex: none;
+		width: 3px;
+		border-radius: 9999px;
+		background: var(--signal);
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.calendar-view {
