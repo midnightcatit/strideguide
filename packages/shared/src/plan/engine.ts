@@ -2376,16 +2376,55 @@ export function generatePlan(input: PlanInput): PlanDraft {
 			// then three as the phase advances, capped so no target passes the weekly
 			// plateau and no session runs past its own ceiling.
 			const phaseRounds = plannedHoldRounds(phase);
+			// Mobility pairs with a day that already has a session, easing onto an
+			// easy or strength day first, so a rest day is the fallback. The day each
+			// composed session lands on is worked out up front, so the long form can
+			// follow the rest days rather than a fixed alternation (17b): a rest day
+			// has room for the longer session, a post-run day stays short.
+			const rank = (d: number) => {
+				const types = sessions.filter((s) => s.day === d).map((s) => s.type);
+				if (types.some((t) => t === 'easy')) return 0;
+				if (types.some((t) => t === 'machine-circuit' || t === 'full-body-strength')) return 1;
+				if (types.length) return 2;
+				return 3;
+			};
+			const candidates = [2, 4, 1, 3, 0, 5, 6].sort((a, b) => rank(a) - rank(b));
+			const isRestDay = (d: number) => rank(d) === 3;
+			// The week's slots, in placement order: a favorite takes every second
+			// slot of the plan, and the composed sessions take the rest. Working the
+			// days out here lets the composed builder size a rest day for the long
+			// form before the anchor dose is committed, and the placement loop below
+			// consumes the same slots, so the two can never disagree.
+			const slots: { day: number; favorite: boolean }[] = [];
+			{
+				let emitted = mobilityEmitted;
+				let placed = 0;
+				for (const d of candidates) {
+					if (placed >= perWeek) break;
+					slots.push({ day: d, favorite: Boolean(favorite && emitted % 2 === 0) });
+					emitted++;
+					placed++;
+				}
+			}
+			const composedDays = slots.filter((s) => !s.favorite).map((s) => s.day);
 			let buildSession: (day: number, slot: string, index: number) => PlannedSession;
 			if (selected) {
 				const order = orderStretchParts(selected, input.baseline);
 				// The parts each composed session covers this week, in the plan-wide
 				// rotation so coverage carries across weeks. A session covering more
-				// parts runs longer; a week with few sessions spreads the selection
-				// across longer sessions (17b).
+				// parts runs longer; the rest day carries the longer form and a week
+				// with few sessions spreads the selection across longer sessions (17b).
 				const covers: StretchPart[][] = [];
 				for (let k = 0; k < composedCount; k++) {
-					covers.push(sessionCoverage(order, mobilityComposed + k, perWeek, composedCount));
+					const day = composedDays[k];
+					covers.push(
+						sessionCoverage(
+							order,
+							mobilityComposed + k,
+							composedCount,
+							day !== undefined && isRestDay(day),
+						),
+					);
 				}
 				// The week's per-target time at one round, from every anchor instance, so
 				// the set ramp is capped by the weekly plateau before any session is
@@ -2479,29 +2518,16 @@ export function generatePlan(input: PlanInput): PlanDraft {
 					}
 				}
 			}
-			// Mobility is short, so it pairs with a day that already has a session,
-			// easing onto an easy or strength day first. A rest day is the fallback.
-			const rank = (d: number) => {
-				const types = sessions.filter((s) => s.day === d).map((s) => s.type);
-				if (types.some((t) => t === 'easy')) return 0;
-				if (types.some((t) => t === 'machine-circuit' || t === 'full-body-strength')) return 1;
-				if (types.length) return 2;
-				return 3;
-			};
-			const candidates = [2, 4, 1, 3, 0, 5, 6].sort((a, b) => rank(a) - rank(b));
-			let added = 0;
 			let composed = 0;
-			for (const d of candidates) {
-				if (added >= perWeek) break;
+			for (const { day: d, favorite: isFavorite } of slots) {
 				const slot = sessions.some((s) => s.day === d) ? 'PM' : 'AM';
-				if (favorite && mobilityEmitted % 2 === 0) {
-					sessions.push(mobilitySession(d, favorite.id, slot));
+				if (isFavorite) {
+					sessions.push(mobilitySession(d, favorite!.id, slot));
 				} else {
 					sessions.push(buildSession(d, slot, composed));
 					composed++;
 				}
 				mobilityEmitted++;
-				added++;
 			}
 		}
 

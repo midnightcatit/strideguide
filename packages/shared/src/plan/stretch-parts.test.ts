@@ -40,6 +40,14 @@ const planWith = (baseline: Baseline, extra = {}) => generatePlan({ ...base, bas
 
 const mobilitySessions = (week: PlannedWeek) => week.sessions.filter((s) => s.type === 'mobility');
 
+/**
+ * A mobility session sits on a rest day when nothing else is scheduled there. The
+ * placement puts one mobility session per day, so a day whose only session is
+ * this one is a rest day.
+ */
+const onRestDay = (week: PlannedWeek, s: PlannedSession) =>
+	week.sessions.filter((x) => x.day === s.day).length === 1;
+
 /** The static holds of a mobility session, in run order. */
 const holds = (s: PlannedSession) =>
 	s.prescription.workout!.blocks.flatMap((b) => b.steps).filter((st) => st.kind === 'cooldown');
@@ -253,22 +261,50 @@ describe('mobility built from the selection (17b)', () => {
 		}
 	});
 
-	it('varies the length with the number of parts a session covers', () => {
-		// A gap of two earns two sessions a week, so one is short and one longer.
-		const p = planWith({
-			...daily,
-			flexibility: { current: 3, goal: 5 },
-			stretchParts: ['hips'],
-		});
-		const sessions = mobilitySessions(p.weeks[0]!);
-		expect(sessions).toHaveLength(2);
-		const lengths = sessions.map((s) => s.durationMin ?? 0);
-		expect(Math.max(...lengths)).toBeGreaterThan(Math.min(...lengths));
-		// The shorter session covers the one part; the longer covers a second part,
-		// so it carries more holds and runs longer.
-		const [short, long] = [...sessions].sort((a, b) => (a.durationMin ?? 0) - (b.durationMin ?? 0));
-		expect(holds(long!).length).toBeGreaterThan(holds(short!).length);
-		expect(long!.durationMin).toBeGreaterThan(short!.durationMin ?? 0);
+	it('gives a rest day the long form and keeps a post-run day short', () => {
+		// A gap of four earns a session every day, so some land on a rest day (a
+		// day with no run, strength or sport) and the rest pair with a session.
+		const parts: StretchPart[] = ['hips', 'glutes', 'calves'];
+		const p = planWith(selected(parts));
+		const w0 = p.weeks[0]!;
+		const sessions = mobilitySessions(w0);
+		expect(sessions).toHaveLength(7);
+		const rest = sessions.filter((s) => onRestDay(w0, s));
+		const post = sessions.filter((s) => !onRestDay(w0, s));
+		// The week carries both kinds of day, so the rule is exercised both ways.
+		expect(rest.length).toBeGreaterThan(0);
+		expect(post.length).toBeGreaterThan(0);
+		for (const s of rest) {
+			// The rest day carries the long form: two or more parts, so two or more
+			// pairs of anchor holds.
+			expect(badgeParts(s).length, s.title).toBeGreaterThanOrEqual(2);
+			expect(holds(s).length, s.title).toBeGreaterThanOrEqual(4);
+			// Its anchor dose still holds: one row per anchor hold at the session's
+			// set count, so the longer form adds parts rather than trimming the dose.
+			for (const name of STRETCH_PART_ANCHORS[anchorOf(s)]) {
+				const steps = holds(s).filter((st) => st.label === name);
+				expect(steps, `${s.title}: ${name}`).toHaveLength(1);
+				expect(stepRounds(steps[0]!), `${s.title}: ${name}`).toBe(roundsOf(s));
+			}
+		}
+		for (const s of post) {
+			// A post-run day keeps the short form: the one part it anchors.
+			expect(badgeParts(s).length, s.title).toBe(1);
+			expect(holds(s).length, s.title).toBe(3);
+		}
+		// The rest-day sessions run longer than the post-run ones.
+		const restMin = Math.min(...rest.map((s) => s.durationMin ?? 0));
+		const postMax = Math.max(...post.map((s) => s.durationMin ?? 0));
+		expect(restMin).toBeGreaterThan(postMax);
+	});
+
+	it('still anchors every selected part across the week with the long form', () => {
+		// The rest day carries a second part, and the rotation still covers all the
+		// selected parts across the week rather than dropping one for the length.
+		const parts: StretchPart[] = ['hips', 'glutes', 'calves'];
+		const p = planWith(selected(parts));
+		const anchors = new Set(mobilitySessions(p.weeks[0]!).map(anchorOf));
+		for (const part of parts) expect(anchors, part).toContain(part);
 	});
 
 	it('ramps the set count with the plan phase and grows the session with it', () => {
@@ -443,18 +479,18 @@ describe('the 17b set ramp', () => {
 	});
 
 	it('covers more parts when the week has few sessions for the selection', () => {
-		// Three parts over two sessions: each session covers two, the longer three.
+		// Three parts over two sessions: each session covers two, the rest day three.
 		const three = ['hips', 'glutes', 'hamstrings'] as StretchPart[];
-		expect(sessionCoverage(three, 0, 2, 2)).toHaveLength(2);
-		expect(sessionCoverage(three, 1, 2, 2)).toHaveLength(3);
+		expect(sessionCoverage(three, 0, 2, false)).toHaveLength(2);
+		expect(sessionCoverage(three, 1, 2, true)).toHaveLength(3);
 		// The anchor part always leads the session it anchors.
-		expect(sessionCoverage(three, 1, 2, 2)[0]).toBe('glutes');
-		// A single part over two sessions still varies: the long session tops up
-		// from the wider part list.
+		expect(sessionCoverage(three, 1, 2, true)[0]).toBe('glutes');
+		// A single part on a rest day still tops up from the wider part list, so the
+		// long form carries two or more parts; a post-run day keeps the one part.
 		const one = ['hips'] as StretchPart[];
-		expect(sessionCoverage(one, 0, 2, 2)).toEqual(['hips']);
-		expect(sessionCoverage(one, 1, 2, 2).length).toBeGreaterThan(1);
+		expect(sessionCoverage(one, 0, 2, false)).toEqual(['hips']);
+		expect(sessionCoverage(one, 1, 2, true).length).toBeGreaterThan(1);
 		// A one-session week spreads the whole selection across the single session.
-		expect(sessionCoverage(three, 0, 1, 1)).toHaveLength(3);
+		expect(sessionCoverage(three, 0, 1, false)).toHaveLength(3);
 	});
 });
