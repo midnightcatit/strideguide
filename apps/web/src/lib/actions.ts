@@ -433,16 +433,17 @@ function measureBand(): { top: number; bottom: number } {
 
 /**
  * Svelte action for the info card: it opens against the element it came from.
- * The card is fixed to the viewport, but its boundary is the app's own chrome,
- * not the raw window: the top is the sticky header's measured bottom edge and
- * the bottom is the phone tab bar, or the safe area alone where there is no tab
- * bar. Inside that band the card sits below the anchor when there is room, flips
- * above it when there is more room there, is clamped sideways inside the
+ * The card is moved to the document body, so no ancestor's CSS can act as its
+ * containing block, then fixed to the viewport. Its boundary is the app's own
+ * chrome, not the raw window: the top is the sticky header's measured bottom edge
+ * and the bottom is the phone tab bar, or the safe area alone where there is no
+ * tab bar. Inside that band the card sits below the anchor when there is room,
+ * flips above it when there is more room there, is clamped sideways inside the
  * viewport, and is capped at the band's height so it scrolls within itself. A
  * small pointer aims at the anchor's centre and follows it when the card is
- * clamped. It re-places itself when the anchor or the card changes size, and on
- * scroll or resize. One behaviour for every info button, so no call site
- * positions its own card.
+ * clamped. It re-places itself when the anchor, the card, the chrome or the page
+ * box changes size, and on scroll, resize or a settled animation. One behaviour
+ * for every info button, so no call site positions its own card.
  */
 export function anchor(node: HTMLElement, options: AnchorOptions) {
 	let opts = options;
@@ -503,8 +504,26 @@ export function anchor(node: HTMLElement, options: AnchorOptions) {
 	}
 
 	if (typeof document !== 'undefined') {
+		// Render the card at the document body, not where the button sits, so no
+		// ancestor can act as its containing block. A transform, filter,
+		// will-change or contain on an ancestor, and just as importantly a finished
+		// enter animation, would otherwise position this fixed card against that
+		// ancestor instead of the viewport. Chrome keeps the transform of a
+		// `both`/`forwards` animation as a containing block after it ends, which is
+		// why the card read differently inside the calendar's animated view than in
+		// a plain card. At the body it measures against the viewport everywhere.
+		document.body.appendChild(node);
 		ro?.observe(node);
 		observeAnchor(opts.anchor);
+		// The band moves when the chrome resizes (the header or the tab bar), so
+		// watch those too, and the page box for a reflow above the button. Together
+		// with the scroll, resize and animation listeners below, the card re-places
+		// on any layout, scroll or resize change.
+		const header = document.querySelector<HTMLElement>('[data-app-header]');
+		const tabbar = document.querySelector<HTMLElement>('[data-app-tabbar]');
+		if (header) ro?.observe(header);
+		if (tabbar) ro?.observe(tabbar);
+		ro?.observe(document.body);
 		node.style.position = 'fixed';
 		node.style.margin = '0';
 		node.style.right = 'auto';
@@ -515,9 +534,8 @@ export function anchor(node: HTMLElement, options: AnchorOptions) {
 		window.addEventListener('scroll', measure, true);
 		window.addEventListener('resize', onResize);
 		window.visualViewport?.addEventListener('resize', measure);
-		// A running enter animation on an ancestor makes it a containing block, so
-		// while it plays the card is measured against that ancestor. Re-place once
-		// each animation or transition settles, when the offsets are viewport true.
+		// A running enter animation on an ancestor makes it a containing block while
+		// it plays, so re-place once each animation or transition settles.
 		document.addEventListener('animationend', measure, true);
 		document.addEventListener('transitionend', measure, true);
 	}
@@ -538,6 +556,11 @@ export function anchor(node: HTMLElement, options: AnchorOptions) {
 				document.removeEventListener('animationend', measure, true);
 				document.removeEventListener('transitionend', measure, true);
 			}
+			// The action moved the card to the document body, so it removes it too.
+			// The card's own `{#if}` only covers closing the popover; an ancestor
+			// unmount tears down the page tree and would leave the moved card
+			// attached to the body with nothing owning it.
+			node.remove();
 		},
 	};
 }

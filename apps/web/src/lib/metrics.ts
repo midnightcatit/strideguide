@@ -1,4 +1,5 @@
 import { localIso, type ClientLog } from './plan';
+import { startOfWeekIso, weekDates, type WeekStart } from './calendarWeek';
 
 /** Millisecond timestamp from a log's createdAt, which may be seconds or a string. */
 export function logMs(v: unknown): number {
@@ -47,11 +48,18 @@ export interface WeekKm {
 	km: number;
 }
 
-/** Kilometres per week for the last `weeks` weeks, oldest first, Monday starts. */
-export function weeklyKmSeries(logs: ClientLog[], todayIso: string, weeks: number): WeekKm[] {
-	const today = new Date(`${todayIso}T00:00:00Z`);
-	const monday = new Date(today);
-	monday.setUTCDate(today.getUTCDate() - ((today.getUTCDay() + 6) % 7));
+/**
+ * Kilometres per week for the last `weeks` weeks, oldest first, grouped by the
+ * runner's week start: Monday by default, Sunday when they set that. The
+ * boundaries match the Today strip and the Progress week metrics.
+ */
+export function weeklyKmSeries(
+	logs: ClientLog[],
+	todayIso: string,
+	weeks: number,
+	weekStart: WeekStart,
+): WeekKm[] {
+	const thisStart = startOfWeekIso(todayIso, weekStart);
 
 	const byDay = new Map<string, number>();
 	for (const l of logs) {
@@ -64,15 +72,10 @@ export function weeklyKmSeries(logs: ClientLog[], todayIso: string, weeks: numbe
 
 	const out: WeekKm[] = [];
 	for (let i = weeks - 1; i >= 0; i--) {
-		const start = new Date(monday);
-		start.setUTCDate(monday.getUTCDate() - i * 7);
+		const start = shiftIso(thisStart, -i * 7);
 		let km = 0;
-		for (let d = 0; d < 7; d++) {
-			const day = new Date(start);
-			day.setUTCDate(start.getUTCDate() + d);
-			km += byDay.get(day.toISOString().slice(0, 10)) ?? 0;
-		}
-		out.push({ startIso: start.toISOString().slice(0, 10), km: Math.round(km * 10) / 10 });
+		for (const day of weekDates(start)) km += byDay.get(day) ?? 0;
+		out.push({ startIso: start, km: Math.round(km * 10) / 10 });
 	}
 	return out;
 }
@@ -125,13 +128,13 @@ export interface VolumeBuckets {
 
 /**
  * Distance logged, in kilometres, bucketed by day, week, month, year and all
- * time. Weeks start on Monday, matching the plan. Pure over the logs.
+ * time. The week bucket follows the runner's week start (Monday by default,
+ * Sunday when they set that), the same boundary the Today strip and the
+ * Progress week metrics use. Pure over the logs.
  */
-export function volumeBuckets(logs: ClientLog[], todayIso: string): VolumeBuckets {
+export function volumeBuckets(logs: ClientLog[], todayIso: string, weekStart: WeekStart): VolumeBuckets {
 	const out: VolumeBuckets = { todayKm: 0, weekKm: 0, monthKm: 0, yearKm: 0, allTimeKm: 0, sessions: 0 };
-	const today = new Date(`${todayIso}T00:00:00Z`);
-	const monday = new Date(today);
-	monday.setUTCDate(today.getUTCDate() - ((today.getUTCDay() + 6) % 7));
+	const weekStartIso = startOfWeekIso(todayIso, weekStart);
 	const month = todayIso.slice(0, 7);
 	const year = todayIso.slice(0, 4);
 
@@ -141,10 +144,9 @@ export function volumeBuckets(logs: ClientLog[], todayIso: string): VolumeBucket
 		if (ms) out.sessions++;
 		if (!km || km <= 0 || !ms) continue;
 		const iso = localIso(new Date(ms));
-		const day = new Date(`${iso}T00:00:00Z`);
 		out.allTimeKm += km;
 		if (iso === todayIso) out.todayKm += km;
-		if (day >= monday && day <= today) out.weekKm += km;
+		if (iso >= weekStartIso && iso <= todayIso) out.weekKm += km;
 		if (iso.slice(0, 7) === month) out.monthKm += km;
 		if (iso.slice(0, 4) === year) out.yearKm += km;
 	}

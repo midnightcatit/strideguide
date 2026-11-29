@@ -50,6 +50,44 @@ See `packages/shared/src/plan/engine.ts` (`composedPartMobilitySession`),
 
 ---
 
+## The calendar week drives the week stats, the plan week stays for the plan
+
+2026-11-29
+
+Decided: the Today week-so-far card and the Progress week metrics group by the
+runner's calendar week (their week start, Monday by default and Sunday when they
+set it), not the plan's own week. A calendar week runs from the runner's week
+start to the day before the next one, so in its first week a plan that began on a
+Sunday shows only that Sunday when the week starts on Monday: that calendar week
+ends on the plan's first day, and the Monday after opens the next one. The week
+boundary is extracted into
+`apps/web/src/lib/calendarWeek.ts` (`calendarWeek`, `startOfWeekIso`,
+`weekColumn`, `weekdayIndexFromIso`, `weekDates`) with a colocated test, and
+`plan.ts` re-exports the week helpers so there is one implementation. The weekly
+distance bucket and the last-weeks series in `metrics.ts` take the runner's week
+start too. The plan's own week is kept where it is the right unit: the plan
+structure, the phases, the calendar's plan-week sections (`calendarWeeks.ts`)
+and the day panel's week number.
+
+Why: the two weeks are different ideas and the card conflated them. The plan week
+begins on the plan's start day and drives the plan; the runner's week is the
+calendar week they are living in. When a plan starts on a Sunday and the runner's
+week starts on Monday, the card showed a week that began on the Sunday, so its
+numbers were not the week the runner was in. The Today strip already read the
+calendar week; the stats now agree with it, and the progress week metrics agree
+with the strip.
+
+Rules out: a week stat grouped by the plan's start day when it should follow the
+runner's week start; a second implementation of the week boundary; and reading
+the calendar's plan-week sections or the plan structure as the runner's week.
+
+See `apps/web/src/lib/calendarWeek.ts`, `apps/web/src/lib/plan.ts`
+(`sessionsByDate` and the re-exports), `apps/web/src/lib/metrics.ts`
+(`weeklyKmSeries`, `volumeBuckets`), the today and progress routes, and the test
+`apps/web/src/lib/calendarWeek.test.ts`.
+
+---
+
 ## Mobility ramps its sets with the plan phase, and each session is sized to what it covers
 
 2026-11-29

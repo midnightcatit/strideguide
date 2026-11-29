@@ -3,8 +3,9 @@
 	import { page } from '$app/state';
 	import { store, ensurePlan } from '$lib/planStore.svelte';
 	import { isSkipped } from '$lib/skipped.svelte';
-	import { fmtDistance, sessionLabel } from '$lib/prefs.svelte';
-	import { DAY_NAMES, addDaysIso, weekdayIndexFromIso } from '$lib/plan';
+	import { fmtDistance, sessionLabel, prefs } from '$lib/prefs.svelte';
+	import { DAY_NAMES, formatIsoDay, sessionsByDate, weekdayIndexFromIso } from '$lib/plan';
+	import { calendarWeek, weekDates } from '$lib/calendarWeek';
 	import { today } from '$lib/today.svelte';
 	import { metricOrigin } from '$lib/metrics';
 	import Card from '$lib/components/Card.svelte';
@@ -18,29 +19,32 @@
 	const from = $derived(metricOrigin(page.url.searchParams.get('from')));
 	const todayIso = $derived(today.iso);
 	const weeks = $derived(store.plan?.weeks ?? []);
-	const todayWeek = $derived(
-		weeks.find((w) => w.startDate && w.endDate && todayIso >= w.startDate && todayIso <= w.endDate) ??
-			weeks[0],
-	);
+	// The week this page reads is the runner's calendar week, the same seven days
+	// the Today strip shows, so the two surfaces agree on where a week begins. It
+	// can span two plan weeks, so a session is found by its date.
+	const cw = $derived(calendarWeek(todayIso, prefs.weekStart));
+	const byDate = $derived(sessionsByDate(weeks));
 	const loggedIds = $derived(new Set(store.logs.filter((l) => l.sessionId).map((l) => l.sessionId)));
 
-	const rows = $derived.by(() => {
-		if (!todayWeek?.startDate) return [];
-		return todayWeek.sessions
-			.map((s) => ({
-				session: s,
-				date: addDaysIso(todayWeek.startDate as string, s.day),
-				done: loggedIds.has(s.id),
-				skipped: !loggedIds.has(s.id) && isSkipped(s.id),
-			}))
-			.sort((a, b) => a.date.localeCompare(b.date));
-	});
+	const rows = $derived.by(() =>
+		weekDates(cw.start)
+			.flatMap((date) =>
+				(byDate.get(date) ?? []).map((session) => {
+					const done = loggedIds.has(session.id);
+					return { session, date, done, skipped: !done && isSkipped(session.id) };
+				}),
+			)
+			.sort((a, b) => a.date.localeCompare(b.date)),
+	);
 	const doneCount = $derived(rows.filter((r) => r.done).length);
 	const skippedCount = $derived(rows.filter((r) => r.skipped).length);
 	const percent = $derived(rows.length ? (doneCount / rows.length) * 100 : 0);
+	const rangeLabel = $derived(
+		`${formatIsoDay(cw.start, { month: 'short', day: 'numeric' })} to ${formatIsoDay(cw.end, { month: 'short', day: 'numeric' })}`,
+	);
 </script>
 
-<MetricHeader title={todayWeek ? `Week ${todayWeek.weekNumber}` : 'This week'} {from} />
+<MetricHeader eyebrow={rangeLabel} title="This week" {from} />
 
 {#if store.error}
 	<PlanError message={store.error} />

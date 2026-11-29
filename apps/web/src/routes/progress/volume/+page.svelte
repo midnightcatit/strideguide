@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { store, ensurePlan } from '$lib/planStore.svelte';
-	import { fmtDistance } from '$lib/prefs.svelte';
+	import { fmtDistance, prefs } from '$lib/prefs.svelte';
 	import { volumeBuckets, weeklyKmSeries, metricOrigin } from '$lib/metrics';
 	import { today } from '$lib/today.svelte';
 	import { volumeComparisons } from '@strideguide/shared/comparisons';
@@ -17,8 +17,8 @@
 
 	const from = $derived(metricOrigin(page.url.searchParams.get('from')));
 	const todayIso = $derived(today.iso);
-	const buckets = $derived(volumeBuckets(store.logs, todayIso));
-	const weekly = $derived(weeklyKmSeries(store.logs, todayIso, 12));
+	const buckets = $derived(volumeBuckets(store.logs, todayIso, prefs.weekStart));
+	const weekly = $derived(weeklyKmSeries(store.logs, todayIso, 12, prefs.weekStart));
 	const weeklyPoints = $derived(weekly.map((w) => ({ date: w.startIso, value: w.km })));
 	const weeklyTotal = $derived(weekly.reduce((sum, w) => sum + w.km, 0));
 	const comparisons = $derived(volumeComparisons(buckets.allTimeKm));
