@@ -372,17 +372,16 @@ describe('mobility built from the selection (17b)', () => {
 		}
 	});
 
-	it('falls back to the vote-driven focus title with no selection', () => {
+	it('falls back to the vote-driven focus badge with no selection', () => {
 		// With no selection the plan keeps the older single focus path: its title
-		// is a focus area and it carries no part badge, so the part-based title
-		// change never touches it.
+		// is the plain "Mobility" and the area it anchors on is carried as a focus
+		// badge, so the part-based path is never touched.
 		const p = planWith({ ...daily, niggles: 'sore knee' });
 		const sessions = p.weeks[0] ? mobilitySessions(p.weeks[0]) : [];
 		expect(sessions.length).toBeGreaterThan(0);
 		for (const s of sessions) {
-			const title = s.title.replace(/, \d+ minutes$/, '');
-			expect(Object.values(FOCUS_AREA_TITLE), s.title).toContain(title);
-			expect(s.prescription.focus, s.title).toBeUndefined();
+			expect(s.title, s.title).toBe('Mobility');
+			expect(Object.values(FOCUS_AREA_TITLE), s.title).toContain(s.prescription.focus);
 		}
 	});
 

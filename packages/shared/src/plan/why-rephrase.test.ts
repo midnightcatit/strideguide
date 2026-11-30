@@ -128,7 +128,7 @@ describe('buildWhyRephrasePrompt', () => {
 		const { system, user } = buildWhyRephrasePrompt([
 			{
 				day: 4,
-				title: 'Hips and glutes, 20 minutes',
+				title: 'Mobility',
 				weekNumber: 3,
 				phase: 'build',
 				modality: 'mobility',

@@ -667,8 +667,12 @@ describe('generatePlan (preferences)', () => {
 		});
 		const mobility = p.weeks.flatMap((w) => w.sessions).filter((s) => s.type === 'mobility');
 		expect(mobility.length).toBeGreaterThan(0);
-		// The bike points the anchor at the hips, so the title names the area.
-		for (const s of mobility) expect(s.title).toBe('Hips and glutes');
+		// The bike points the anchor at the hips, so the badge names the area while
+		// the session title stays the plain "Mobility".
+		for (const s of mobility) {
+			expect(s.title).toBe('Mobility');
+			expect(s.prescription.focus).toBe('Hips and glutes');
+		}
 		const cross = p.weeks[0]!.sessions.find((s) => s.type === 'cross-train');
 		expect(cross?.title).toBe('Bike');
 	});
@@ -724,9 +728,10 @@ describe('generatePlan (preferences)', () => {
 		expect(mobility).toHaveLength(7);
 		expect(new Set(mobility.map((s) => s.day)).size).toBe(7);
 		// Six sessions anchor on the general routine and one swaps to a common
-		// runner area, since the runner named no area to take the second slot.
-		const general = mobility.filter((s) => s.title === 'Mobility and stretching');
-		const swapped = mobility.filter((s) => s.title === 'Hips and glutes');
+		// runner area, since the runner named no area to take the second slot. The
+		// title is "Mobility" for all of them; the area lives in the focus badge.
+		const general = mobility.filter((s) => s.prescription.focus === undefined);
+		const swapped = mobility.filter((s) => s.prescription.focus === 'Hips and glutes');
 		expect(general).toHaveLength(6);
 		expect(swapped).toHaveLength(1);
 	});
@@ -739,7 +744,8 @@ describe('generatePlan (preferences)', () => {
 		});
 		const mobility = p.weeks[0]!.sessions.filter((s) => s.type === 'mobility');
 		expect(mobility).toHaveLength(1);
-		expect(mobility[0]!.title).toBe('Mobility and stretching');
+		expect(mobility[0]!.title).toBe('Mobility');
+		expect(mobility[0]!.prescription.focus).toBeUndefined();
 		// Two dynamic drills, then the two anchor holds and the roaming stretch,
 		// each hold one row carrying the phase's set count.
 		expect(
@@ -762,8 +768,10 @@ describe('generatePlan (preferences)', () => {
 		const hilly = mobilityFor({ experience: 'intermediate', flexibility: flex, terrain: 'hilly' });
 		// The voted area anchors most of the week; one session swaps to the
 		// runner-up area, which for a single vote is the next common runner area.
+		// The title is "Mobility" throughout; the area is carried as the focus
+		// badge, with the general routine carrying none.
 		const anchored = (sessions: ReturnType<typeof mobilityFor>, area: string) =>
-			sessions.filter((s) => s.title.startsWith(area)).length;
+			sessions.filter((s) => (s.prescription.focus ?? 'Mobility and stretching') === area).length;
 		expect(anchored(plain, 'Mobility and stretching')).toBe(6);
 		expect(anchored(plain, 'Hips and glutes')).toBe(1);
 		expect(anchored(knee, 'Hips and glutes')).toBe(6);
@@ -1143,12 +1151,12 @@ describe('favorites', () => {
 		// The gap alone earns the composed routine around the general anchor, one
 		// set per hold in the opening base week (17b).
 		const composed = firstMobility(flexible);
-		expect(composed.title).toBe('Mobility and stretching');
+		expect(composed.title).toBe('Mobility');
 		expect(composed.durationMin).toBe(3);
 		// A favorite mobility workout takes the first session of the week, so its
 		// own length replaces the composed one even though the title matches.
 		const favorite = firstMobility({ ...flexible, favoriteWorkouts: ['mobility-build-general'] });
-		expect(favorite.title).toBe('Mobility and stretching');
+		expect(favorite.title).toBe('Mobility');
 		expect(favorite.durationMin).toBe(20);
 	});
 
@@ -1160,7 +1168,7 @@ describe('favorites', () => {
 		})
 			.weeks.flatMap((w) => w.sessions)
 			.find((s) => s.type === 'mobility')!.title;
-		expect(title).toBe('Mobility and stretching');
+		expect(title).toBe('Mobility');
 	});
 
 	it('builds a favorite strength workout when the runner has one', () => {
