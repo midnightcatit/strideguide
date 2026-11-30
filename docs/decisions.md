@@ -10,6 +10,48 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## Every mobility session is titled Mobility, and the area it anchors on is the badge
+
+2026-11-30
+
+Decided: every mobility session the engine builds is now titled the plain
+"Mobility" on every surface, and the area it anchors on is carried as a badge in
+`prescription.focus`. This extends the part-based naming to the other two
+engine paths: the vote-driven focus path (`composedMobilitySession`) and the
+favorite path (`mobilitySession`) both take the title "Mobility" and set
+`focus` to the area they anchor on (`FOCUS_AREA_TITLE`, such as "Hips and
+glutes"), so the session card, the detail and the week all read "Mobility" with
+the area in the pill. The general routine names no area, so it carries no badge.
+The engine's reason composer now reads that field rather than the title:
+`why.ts` `mobilityArea()` reads `prescription.focus`, so the role and day lines
+still name the area without depending on the title spelling.
+
+Why: the runner saw a mobility card whose name was its focus area ("Hips and
+glutes") with a "Mobility" category badge, so the name and the badge said the
+same thing twice in the wrong split. The part-based path already showed
+"Mobility" with the area as a badge, so the two paths disagreed on the same
+screen. The name should be the type and the badge should be the specifics,
+matching how a run card reads "Easy run" under a "Run" badge.
+
+Rules out: a mobility session named after its focus area on any surface; the
+reason composer reading the session title to find the area; and a badge on the
+general routine, which names no area.
+
+Supersedes the parenthetical in "A mobility session is titled Mobility, and the
+parts it covers are a badge" (2026-11-29) that kept the no-selection vote-driven
+focus path's area titles. Everything else in that entry holds.
+
+See `packages/shared/src/plan/engine.ts` (`composedMobilitySession`,
+`mobilitySession`), `packages/shared/src/plan/why.ts` (`mobilityArea`),
+`apps/web/src/lib/components/SessionCard.svelte` and `SessionDetail.svelte`
+(they already render `prescription.focus` as the pill), and
+`packages/shared/src/plan/engine.test.ts`,
+`packages/shared/src/plan/mobility-variety.test.ts`,
+`packages/shared/src/plan/stretch-parts.test.ts` and
+`packages/shared/src/plan/why.test.ts` (updated to assert on the focus field).
+
+---
+
 ## A narration pass writes only while the week it describes is unchanged, and never reports a newer plan ready
 
 2026-11-29
