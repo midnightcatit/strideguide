@@ -34,25 +34,32 @@ describe('settleStep', () => {
 });
 
 describe('settleDecision', () => {
-	it('steps once and marks the contact as spent', () => {
-		expect(settleDecision(600, 300, false)).toEqual({ step: 1, stepped: true });
-		expect(settleDecision(0, 300, false)).toEqual({ step: -1, stepped: true });
+	// A fresh contact off-centre: one month, and re-centred. This is also the
+	// case a second contact flushes when it arrives mid-settle, so the pending
+	// navigation is completed rather than dropped.
+	it('steps once off-centre, marks the contact spent and recentres', () => {
+		expect(settleDecision(600, 300, false)).toEqual({ step: 1, stepped: true, recentre: true });
+		expect(settleDecision(0, 300, false)).toEqual({ step: -1, stepped: true, recentre: true });
 	});
 
-	it('leaves the flag unspent when the swipe rests on the centre', () => {
-		expect(settleDecision(300, 300, false)).toEqual({ step: 0, stepped: false });
+	it('is a no-op on the centre, leaving the flag unspent', () => {
+		expect(settleDecision(300, 300, false)).toEqual({ step: 0, stepped: false, recentre: false });
 	});
 
-	// The regression this guards: a drag that pauses off-centre and is recentred
-	// under the finger can drift off-centre and settle again. The second settle
-	// in the same contact must not step, however far off-centre it sits.
-	it('ignores a later settle once the contact has stepped', () => {
-		expect(settleDecision(600, 300, true)).toEqual({ step: 0, stepped: true });
-		expect(settleDecision(0, 300, true)).toEqual({ step: 0, stepped: true });
-		expect(settleDecision(900, 300, true)).toEqual({ step: 0, stepped: true });
+	it('still clamps a fresh two-pane overshoot to one month', () => {
+		expect(settleDecision(900, 300, false)).toEqual({ step: 1, stepped: true, recentre: true });
 	});
 
-	it('still clamps a spent contact and a fresh two-pane overshoot to one month', () => {
-		expect(settleDecision(900, 300, false)).toEqual({ step: 1, stepped: true });
+	// Regression for a spent contact that drifts off-centre again: no second
+	// month, but the carousel must still be recentred so it does not rest on an
+	// inert adjacent pane while the title and URL name the centre month.
+	it('recentres a spent contact that drifted off-centre, without stepping', () => {
+		expect(settleDecision(600, 300, true)).toEqual({ step: 0, stepped: true, recentre: true });
+		expect(settleDecision(0, 300, true)).toEqual({ step: 0, stepped: true, recentre: true });
+		expect(settleDecision(900, 300, true)).toEqual({ step: 0, stepped: true, recentre: true });
+	});
+
+	it('leaves a spent contact resting on the centre alone', () => {
+		expect(settleDecision(300, 300, true)).toEqual({ step: 0, stepped: true, recentre: false });
 	});
 });

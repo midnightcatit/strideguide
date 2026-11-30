@@ -255,15 +255,20 @@
 		settleTimer = setTimeout(settleCarousel, 110);
 	}
 	/**
-	 * A new touch or pointer contact begins. It may advance one month, and any
-	 * settle left pending from the last contact is dropped so it cannot spend
-	 * this contact's step. The guard is not reset on release: the trailing snap
-	 * after a lift still belongs to the contact, and only a new press starts a
-	 * new one.
+	 * A new touch or pointer contact begins. It may advance one month. Any
+	 * settle left pending from the last contact is completed first, so a quick
+	 * tap cannot strand the carousel on an inert adjacent pane; a contact that
+	 * starts at the centre has nothing pending, so it stays a no-op. The guard
+	 * is not reset on release: the trailing snap after a lift still belongs to
+	 * the contact, and only a new press starts a new one.
 	 */
 	function onCarouselPointerDown() {
+		if (settleTimer) {
+			clearTimeout(settleTimer);
+			settleTimer = undefined;
+			settleCarousel();
+		}
 		steppedThisContact = false;
-		if (settleTimer) clearTimeout(settleTimer);
 	}
 	/**
 	 * A wheel or trackpad scroll is its own gesture, not a touch contact, so it
@@ -276,8 +281,9 @@
 	 * A swipe came to rest on a pane. A pane to either side means one month, and
 	 * `settleDecision` clamps a hard swipe that carried two panes over to that
 	 * same single month and allows at most one step per contact, so one gesture
-	 * can never skip ahead. It steps there and re-centres; the step moves on its
-	 * own, so it is not animated again here.
+	 * can never skip ahead. A spent contact that drifted off-centre again steps
+	 * nothing but is still re-centred, so the carousel never rests on an inert
+	 * adjacent pane. The step moves on its own, so it is not animated here.
 	 */
 	function settleCarousel() {
 		const el = carouselEl;
@@ -285,11 +291,13 @@
 		const width = el.clientWidth;
 		if (!width) return;
 		const decision = settleDecision(el.scrollLeft, width, steppedThisContact);
-		if (decision.step === 0) return;
+		if (!decision.recentre) return;
 		steppedThisContact = decision.stepped;
-		animated = false;
-		monthOffset += decision.step;
-		syncMonthUrl();
+		if (decision.step !== 0) {
+			animated = false;
+			monthOffset += decision.step;
+			syncMonthUrl();
+		}
 		recenterCarousel();
 	}
 

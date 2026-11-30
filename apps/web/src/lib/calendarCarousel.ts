@@ -21,6 +21,8 @@ export interface SettleDecision {
 	step: -1 | 0 | 1;
 	/** Whether the contact has now spent its one step. */
 	stepped: boolean;
+	/** Whether the carousel should be put back on the centre pane. */
+	recentre: boolean;
 }
 
 /**
@@ -31,6 +33,11 @@ export interface SettleDecision {
  * recentred under the finger by its own step, then pauses once more: without
  * the guard the second pause would step a second month. The caller owns the
  * `stepped` flag and clears it when a new contact begins.
+ *
+ * `recentre` is set whenever the carousel has left the centre, so a spent
+ * contact that drifts off-centre again is put back on the centre pane even
+ * though it does not step. Without it the carousel would rest on an inert
+ * adjacent pane while the title and URL still name the centre month.
  */
 export function settleDecision(
 	scrollLeft: number,
@@ -38,7 +45,7 @@ export function settleDecision(
 	stepped: boolean,
 	tolerance = 2,
 ): SettleDecision {
-	if (stepped) return { step: 0, stepped };
-	const step = settleStep(scrollLeft, width, tolerance);
-	return { step, stepped: step !== 0 };
+	const offCentre = width > 0 && Math.abs(scrollLeft - width) > tolerance;
+	const step = stepped ? 0 : settleStep(scrollLeft, width, tolerance);
+	return { step, stepped: stepped || step !== 0, recentre: offCentre };
 }
