@@ -119,7 +119,8 @@ describe('composeSessionWhy', () => {
 			type: 'mobility',
 			day: 4,
 			modality: 'mobility',
-			title: 'Hips and glutes, 20 minutes',
+			title: 'Mobility',
+			prescription: { summary: '', focus: 'Hips and glutes' },
 		});
 		const why = composeSessionWhy({ session: mobility, weekSessions: [mobility] });
 		expect(why?.role).toContain('hips and glutes');
@@ -135,7 +136,8 @@ describe('composeSessionWhy', () => {
 			day: 2,
 			slot: 'PM',
 			modality: 'mobility',
-			title: 'Hamstrings and calves, 20 minutes',
+			title: 'Mobility',
+			prescription: { summary: '', focus: 'Hamstrings and calves' },
 		});
 		const why = composeSessionWhy({ session: mobility, weekSessions: [easy, mobility] });
 		expect(why?.role).toContain('hamstrings and calves');

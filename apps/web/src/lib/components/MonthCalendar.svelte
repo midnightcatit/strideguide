@@ -6,6 +6,7 @@
 	import { store, ensurePlan } from '$lib/planStore.svelte';
 	import { type ClientSession, addDaysIso, formatIsoDay, weekDayInitials } from '$lib/plan';
 	import { monthGrid, monthLabel, shiftMonth } from '$lib/monthGrid';
+	import { pressSettle, settleDecision } from '$lib/calendarCarousel';
 	import { groupDaysByWeek, type WeekSection } from '$lib/calendarWeeks';
 	import { today } from '$lib/today.svelte';
 	import { isSkipped } from '$lib/skipped.svelte';
@@ -78,6 +79,15 @@
 	let carouselEl = $state<HTMLDivElement | undefined>(undefined);
 	let slideDir = $state<1 | -1>(1);
 	let animated = $state(false);
+	// The scroll position the carousel was last centred on. Scroll events while
+	// the container is still sitting here are the programmatic recentre settling,
+	// not a new gesture, so they must not advance the month again.
+	let centredAt = 0;
+	// Whether the current touch contact has already spent its one month. A long
+	// drag can pause off-centre, be recentred under the finger by its own step,
+	// then drift off-centre and pause again; the flag stops that second pause
+	// from stepping a second month. It is cleared when a new contact begins.
+	let steppedThisContact = false;
 	const slideClass = $derived(slideDir < 0 ? 'sg-enter-week-left' : 'sg-enter-week-right');
 
 	const MODE_KEY = 'sg:calendarMode';
@@ -229,30 +239,85 @@
 	function recenterCarousel() {
 		const el = carouselEl;
 		if (!el) return;
-		el.scrollTo({ left: el.clientWidth, behavior: 'auto' });
+		centredAt = el.clientWidth;
+		el.scrollTo({ left: centredAt, behavior: 'auto' });
 	}
 
 	let settleTimer: ReturnType<typeof setTimeout> | undefined;
 	function onCarouselScroll() {
+		const el = carouselEl;
+		if (!el) return;
+		// The recentre scrolls the carousel itself. While it sits at the centre
+		// it was just moved to, this scroll is that recentre settling, not a
+		// swipe, so it must not be read as a gesture.
+		if (Math.abs(el.scrollLeft - centredAt) <= 2) return;
 		if (settleTimer) clearTimeout(settleTimer);
 		settleTimer = setTimeout(settleCarousel, 110);
 	}
 	/**
-	 * A swipe came to rest on a pane. A pane to either side means one month, so
-	 * step there and re-center, which the mandatory snap keeps to one pane at a
-	 * time. It moves on its own, so it is not animated again here.
+	 * A new touch or pointer contact begins. It may advance one month. A settle
+	 * left pending from the last contact is completed first, so a quick tap
+	 * cannot strand the carousel on an inert adjacent pane. The pending settle
+	 * is only completed when the carousel has come to rest on a pane; a press
+	 * during the snap's return recentres without stepping, so a transient offset
+	 * never changes the month. The guard is not reset on release: the trailing
+	 * snap after a lift still belongs to the contact, and only a new press
+	 * starts a new one.
+	 */
+	function onCarouselPointerDown() {
+		if (settleTimer) {
+			clearTimeout(settleTimer);
+			settleTimer = undefined;
+			flushPendingSettle();
+		}
+		steppedThisContact = false;
+	}
+	/**
+	 * A wheel or trackpad scroll is its own gesture, not a touch contact, so it
+	 * is not bound by the one-step-per-contact guard.
+	 */
+	function onCarouselWheel() {
+		steppedThisContact = false;
+	}
+	/** Apply a settle decision: step the month if it moved, then re-centre. */
+	function applySettle(step: -1 | 0 | 1, recentre: boolean) {
+		if (!recentre) return;
+		if (step !== 0) {
+			animated = false;
+			monthOffset += step;
+			syncMonthUrl();
+		}
+		recenterCarousel();
+	}
+	/**
+	 * Complete the settle a press interrupted. `pressSettle` only steps when the
+	 * carousel already rests on a pane, so a press during the snap's return
+	 * leaves the month alone and just re-centres.
+	 */
+	function flushPendingSettle() {
+		const el = carouselEl;
+		if (!el) return;
+		const width = el.clientWidth;
+		if (!width) return;
+		const decision = pressSettle(el.scrollLeft, width, steppedThisContact);
+		applySettle(decision.step, decision.recentre);
+	}
+	/**
+	 * A swipe came to rest on a pane. A pane to either side means one month, and
+	 * `settleDecision` clamps a hard swipe that carried two panes over to that
+	 * same single month and allows at most one step per contact, so one gesture
+	 * can never skip ahead. A spent contact that drifted off-centre again steps
+	 * nothing but is still re-centred, so the carousel never rests on an inert
+	 * adjacent pane. The step moves on its own, so it is not animated here.
 	 */
 	function settleCarousel() {
 		const el = carouselEl;
 		if (!el) return;
 		const width = el.clientWidth;
 		if (!width) return;
-		const index = Math.round(el.scrollLeft / width);
-		if (index === 1) return;
-		animated = false;
-		monthOffset += index < 1 ? -1 : 1;
-		syncMonthUrl();
-		recenterCarousel();
+		const decision = settleDecision(el.scrollLeft, width, steppedThisContact);
+		steppedThisContact = decision.stepped;
+		applySettle(decision.step, decision.recentre);
 	}
 
 	/**
@@ -357,10 +422,10 @@
      and, in month view, the month arrows, so they stay reachable while the grid
      or list scrolls under it. The title moves into that scrolling content. -->
 <div
-	class="sticky z-20 -mx-4 mb-1 flex items-center justify-between gap-2 border-b border-hairline bg-paper px-4 py-1.5"
+	class="sticky z-20 -mx-4 mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-hairline bg-paper px-4 py-1.5"
 	style="top: calc(4rem + env(safe-area-inset-top))"
 >
-	<div class="relative w-44 min-w-0 max-w-full shrink rounded-lg border border-hairline p-0.5" role="group" aria-label="Calendar view">
+	<div class="relative w-44 min-w-[8rem] max-w-full shrink rounded-lg border border-hairline p-0.5" role="group" aria-label="Calendar view">
 		<span class="pointer-events-none absolute inset-0.5 grid grid-cols-2" aria-hidden="true">
 			<span class="calendar-thumb rounded-md bg-ink" style="transform: translateX({mode === 'list' ? '100%' : '0%'})"></span>
 		</span>
@@ -370,9 +435,15 @@
 		</div>
 	</div>
 	{#if mode === 'month'}
-		<div class="flex shrink-0 items-center gap-1">
+		<div class="ml-auto flex shrink-0 items-center gap-1">
 			<button type="button" onclick={() => stepMonth(-1)} aria-label="Previous month" class="flex h-11 w-11 items-center justify-center rounded-md text-steel hover:bg-sunken hover:text-ink">‹</button>
-			<button type="button" onclick={() => goToday()} class="today-btn relative tabular px-2 text-xs text-steel hover:text-ink">Today</button>
+			{#if monthOffset !== 0}
+				<button
+					type="button"
+					onclick={goToday}
+					class="flex h-11 items-center justify-center whitespace-nowrap rounded-md px-3 text-xs font-medium text-signal-ink hover:bg-sunken"
+				>Back to today</button>
+			{/if}
 			<button type="button" onclick={() => stepMonth(1)} aria-label="Next month" class="flex h-11 w-11 items-center justify-center rounded-md text-steel hover:bg-sunken hover:text-ink">›</button>
 		</div>
 	{/if}
@@ -392,10 +463,13 @@
 		{/each}
 	</div>
 	<!-- A horizontal snap carousel: the previous, current and next month as
-	     panes. A swipe moves one pane, and the mandatory snap with snap-stop
-	     always holds it to one month, so a hard swipe cannot skip a pane or
-	     scroll freely past one. The arrows and the arrow keys step the same
-	     month, so the two paths agree; the peeks to either side are inert. -->
+	     panes. A swipe moves one pane, and the settle clamps a hard swipe that
+	     carried two panes over to a single month, so one gesture never skips
+	     ahead. The panes are keyed by their fixed delta (-1, 0, 1) rather than
+	     the month they show, so a step updates them in place and never resets
+	     the scroll position the recentre relies on. The arrows and the arrow
+	     keys step the same month, so the two paths agree; the peeks to either
+	     side are inert. -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div
@@ -405,11 +479,14 @@
 		aria-label="Month, swipe or use the arrow keys to change month"
 		tabindex="0"
 		onkeydown={onCarouselKeydown}
+		onpointerdown={onCarouselPointerDown}
+		onwheel={onCarouselWheel}
 		onscroll={onCarouselScroll}
 	>
-		{#each panes as pane (pane.key)}
+		{#each panes as pane (pane.delta)}
 			{@const isActive = pane.key === browsedKey}
 			<div class="w-full shrink-0 snap-center snap-always overflow-hidden" inert={isActive ? undefined : true}>
+				{#key pane.key}
 				<div class="grid grid-cols-7 gap-1 {isActive && animated ? slideClass : ''}">
 					{#each Array(pane.grid.leading) as _, i (i)}
 						<span class="aspect-square min-h-11" aria-hidden="true"></span>
@@ -451,6 +528,7 @@
 						<span class="aspect-square min-h-11" aria-hidden="true"></span>
 					{/each}
 				</div>
+				{/key}
 			</div>
 		{/each}
 	</div>
@@ -552,21 +630,6 @@
 	}
 	.calendar-thumb {
 		transition: transform var(--dur-2) var(--ease-out);
-	}
-	/*
-	 * The Today label is a small pill between two 44px arrows, so on a phone its
-	 * own box is short of the touch minimum. A centred pseudo-element widens the
-	 * hit area to the same 44px without growing the label or the bar, the pattern
-	 * the info icon already uses.
-	 */
-	.today-btn::after {
-		content: '';
-		position: absolute;
-		left: 50%;
-		top: 50%;
-		width: var(--tap-min);
-		height: var(--tap-min);
-		transform: translate(-50%, -50%);
 	}
 	/*
 	 * Each week is one block in the list. A week after the first is pushed clear

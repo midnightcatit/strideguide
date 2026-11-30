@@ -44,11 +44,13 @@ const roundsOf = (s: PlannedSession) => holds(s)[0]?.sets ?? 1;
 /** The set count a single hold step carries: one when it carries no `sets`. */
 const stepRounds = (st: { sets?: number }) => st.sets ?? 1;
 
-/** The focus a session anchors on, read from the title the engine gave it. */
+/** The focus a session anchors on, read from the focus badge the engine gave it. */
 const focusOf = (s: PlannedSession) => {
-	const title = s.title.replace(/, \d+ minutes$/, '');
+	const label = s.prescription.focus;
+	// The general routine carries no badge, so it anchors on the general area.
+	if (!label) return 'general' as keyof typeof ANCHOR_STRETCHES;
 	const focus = (Object.entries(FOCUS_AREA_TITLE) as [string, string][]).find(
-		([, name]) => name === title,
+		([, name]) => name === label,
 	)?.[0];
 	expect(focus, s.title).toBeDefined();
 	return focus as keyof typeof ANCHOR_STRETCHES;
@@ -162,7 +164,7 @@ describe('mobility variety and dose (17b)', () => {
 		const p = planWith(baseline);
 		const w0 = mobilitySessions(p.weeks[0]!);
 		expect(w0).toHaveLength(7);
-		const byArea = (area: string) => w0.filter((s) => s.title.startsWith(area)).length;
+		const byArea = (area: string) => w0.filter((s) => s.prescription.focus === area).length;
 		// The stated focus keeps the majority; exactly one session anchors on the
 		// runner-up.
 		expect(byArea('Hips and glutes')).toBe(6);
@@ -177,7 +179,7 @@ describe('mobility variety and dose (17b)', () => {
 		});
 		const w0Small = mobilitySessions(small.weeks[0]!);
 		expect(w0Small).toHaveLength(2);
-		for (const s of w0Small) expect(s.title.startsWith('Hips and glutes')).toBe(true);
+		for (const s of w0Small) expect(s.prescription.focus).toBe('Hips and glutes');
 	});
 
 	it('weights a favorite workout into the rotation instead of overriding', () => {
@@ -221,15 +223,15 @@ describe('mobility variety and dose (17b)', () => {
 		expect(w0Three).toHaveLength(3);
 		const composedThree = w0Three.filter((s) => !s.prescription.libraryId);
 		expect(composedThree).toHaveLength(1);
-		expect(composedThree[0]!.title.startsWith('Hips and glutes')).toBe(true);
+		expect(composedThree[0]!.prescription.focus).toBe('Hips and glutes');
 		// Seven a week with a favorite leaves three composed sessions, so the swap
 		// runs and the stated focus keeps two of them.
 		const seven = planWith(daily, { favoriteWorkouts: ['mobility-build-hips-glutes'] });
 		const w0Seven = mobilitySessions(seven.weeks[0]!);
 		const composedSeven = w0Seven.filter((s) => !s.prescription.libraryId);
 		expect(composedSeven).toHaveLength(3);
-		expect(composedSeven.filter((s) => s.title.startsWith('Mobility and stretching'))).toHaveLength(2);
-		expect(composedSeven.filter((s) => s.title.startsWith('Hips and glutes'))).toHaveLength(1);
+		expect(composedSeven.filter((s) => s.prescription.focus === undefined)).toHaveLength(2);
+		expect(composedSeven.filter((s) => s.prescription.focus === 'Hips and glutes')).toHaveLength(1);
 	});
 
 	it('alternates the favorite across the whole plan, even in a one-session week', () => {
@@ -304,7 +306,7 @@ describe('mobility variety and dose (17b)', () => {
 		}
 		// The ankles anchor runs as two static holds at every session.
 		const p = planWith({ experience: 'intermediate', flexibility: { current: 1, goal: 5 }, terrain: 'flat' });
-		const sessions = p.weeks.flatMap((w) => mobilitySessions(w)).filter((s) => s.title.startsWith('Ankles'));
+		const sessions = p.weeks.flatMap((w) => mobilitySessions(w)).filter((s) => s.prescription.focus === 'Ankles and feet');
 		expect(sessions.length).toBeGreaterThan(0);
 		for (const s of sessions) {
 			const first = ANCHOR_STRETCHES.ankles[0]!;
