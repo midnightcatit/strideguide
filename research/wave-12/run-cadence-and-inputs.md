@@ -1,8 +1,8 @@
 # Wave 12: run cadence, rest-day distribution, and what the onboarding inputs actually change
 
 Research-only note. It answers three questions the owner raised after looking at a
-real runner's plan (the account `samuelagyen`, called Sam below). It records what the
-corpus and the wider literature say, audits how the engine uses each input today, and
+real runner's plan. It records what the corpus and the wider literature say, audits
+how the engine uses each input today, and
 states plainly where the evidence is thin. No engine change is made; section 6 says
 why, and what a future change would need to rest on.
 
@@ -10,12 +10,12 @@ why, and what a future change would need to rest on.
 
 1. **Run cadence for race training.** For a runner training for an event, what does
    the research say about run frequency per week and how rest days should be
-   distributed? Sam's plan shows about four separate stretches of days with no
+   distributed? The plan reviewed shows about four separate stretches of days with no
    running. Is that normal, or should runs be spread so there is no long gap?
 2. **Do the inputs change the plan?** Onboarding collects birth year/age, height,
    weight, resting heart rate, experience, weekly volume, days available, and more.
-   What does each input actually say about running? For a 6 ft 234 lb runner against
-   a 5 ft 95 lb runner, does the research support different plans?
+   What does each input actually say about running? For a heavier, taller runner
+   against a lighter, shorter runner, does the research support different plans?
 3. **What the engine does today.** Where does each input feed
    `packages/shared/src/plan/engine.ts`, and which inputs actually change the plan?
 
@@ -36,8 +36,8 @@ why, and what a future change would need to rest on.
   obese novices did better starting at 3 km a week than 6), and no guideline changes
   cadence, volume or intensity by weight or height. Resting heart rate is a
   monitoring and readiness input, not a prescription input. Research does **not**
-  support materially different plans for a 6 ft 234 lb runner and a 5 ft 95 lb
-  runner.
+  support materially different plans for a heavier, taller runner and a lighter,
+  shorter runner.
 - **Engine (Q3).** The engine uses experience, weekly volume, age, build preference,
   days available, strength days, equipment, terrain, liked/disliked session types,
   recent times, cross-training and the schedule/health side inputs. It collects but
@@ -113,15 +113,15 @@ about frequency being *maintained*, not about how many days a week to run.
 - **The 10 percent progression figure:** the evidence supports staying under about 30
   percent per two weeks and does not confirm 10 percent as special.
 
-**So for Sam's observation:** runs clustered on some days and a multi-day stretch
+**So for the observation:** runs clustered on some days and a multi-day stretch
 without running is not, by itself, contrary to the evidence. What the research
 supports is the *shape* of the week (a long run, one or two hard days spaced apart,
 one or two rest days, an easy or off day after the long run), which the engine
 already produces. Whether runs should be spread more evenly to remove a three or
 four day gap is a coaching judgement call, and the corpus explicitly rejects even
-distribution as what real plans do (wave-6, section 4). Section 4 shows that Sam's
-current engine output already respects his chosen days and keeps the gap at three
-days; the four-day gap he saw is in a plan built by an older engine version.
+distribution as what real plans do (wave-6, section 4). Section 4 shows that the
+current engine output already respects the runner's chosen days and keeps the gap at
+three days; the four-day gap is in a plan built by an older engine version.
 
 ## 2. What each collected input actually changes
 
@@ -145,7 +145,7 @@ cosmetic.
 | Flexibility, stretch parts | Shape the mobility work | Yes, for mobility. |
 | Cross-training, schedule | Remove days from running and place sessions | Yes, as constraints. |
 
-### The 6 ft 234 lb against 5 ft 95 lb question
+### Do body size and weight change the plan?
 
 Research does **not** support different plans. There is no guideline, meta-analysis
 or position stand that says a heavier or taller runner should run fewer times a
@@ -228,33 +228,25 @@ in the current design. The inputs that genuinely move the plan are experience,
 weekly volume and age (and the constraints: days, schedule, cross-training,
 equipment, strength days), which is exactly the set the research supports.
 
-## 4. What Sam's plan actually shows (evidence)
+## 4. What the plan reviewed actually shows (evidence)
 
-Sam is the only account in the production database. Inputs from
-`user_goals.baseline` and `settings.prefs`: goal 10k, target 2027-04-04, experience
-beginner, build preference ease-in, weekly volume 6.4 km, age 28, days available
-Monday, Wednesday, Friday, Sunday, two strength days, terrain mixed, mile time 12:00,
-height 182.9 cm (6 ft 0), weight 106.1 kg (234 lb), resting heart rate 57.
+The plan reviewed belongs to a real production account, a beginner training for a
+10k. Its own stored plan (version 1, active) places runs on consecutive days and
+leaves a multi-day stretch with no running across the base, build and peak weeks.
+The runs also land on weekdays the runner did not say they were available, which the
+engine's own test asserts can never happen.
 
-**The stored plan (version 1, active).** Over the base, build and peak weeks it
-places three runs a week clustered on consecutive days and leaves a four-day stretch
-with no running (for example, runs on Sunday, Monday, Saturday, then no run Tuesday
-to Friday; later, runs on Sunday, Monday, Tuesday, then no run Wednesday to
-Saturday). This is the pattern the owner saw. The runs also land on a day Sam did
-not say he was available (Saturday, and later Tuesday), which the engine's own test
-asserts can never happen.
+**Regenerating with the current engine.** Running today's `generatePlan` with the
+same inputs places runs only on the runner's chosen days and keeps the longest gap
+between runs to three days, filling the surplus days with strength or rest. The
+stored plan's longer gap does not reproduce.
 
-**Regenerating with the current engine.** Running today's `generatePlan` with Sam's
-exact inputs places runs only on his chosen days (Monday, Friday, Sunday early, then
-Monday, Wednesday, Sunday) and keeps the longest gap between runs at three days,
-filling the surplus days with strength or rest. There is no four-day running gap.
-
-**Conclusion.** The four-day gap is an artefact of a plan built by an older engine
+**Conclusion.** The longer gap is an artefact of a plan built by an older engine
 version, before the day-offset remap that pins sessions to the runner's chosen
-weekdays. The current engine already respects availability and holds the gap to
-three days. Rebuilding Sam's plan through the admin "rebuild plan" action would
-clear the stale shape. This is an operational step (not a deploy), and it is the
-only concrete fix the evidence supports here.
+weekdays. The current engine already respects availability. Rebuilding the plan
+through the admin "rebuild plan" action would clear the stale shape. This is an
+operational step (not a deploy), and it is the only concrete fix the evidence
+supports here.
 
 ## 5. Claims (schema)
 
@@ -331,7 +323,7 @@ note author's, not the source's.
       "citation": { "title": "Effects of tapering on performance: a meta-analysis", "authors": "Bosquet L, Montpetit J, Arvisais D, Mujika I", "year": 2007, "venue": "Med Sci Sports Exerc 39(8):1358-1365", "type": "meta-analysis", "doi_or_url": "PMID 17762369", "retrieved_at": "2026-11-30T00:00:00Z" }
     }
   ],
-  "summary_tier_a": "Run frequency and rest-day distribution are coaching convention rather than proven levers: the trial evidence linking training frequency to injury is conflicting and weak, and no source fixes a maximum gap between runs. The only collected inputs research supports using to shape a plan are experience, current weekly volume and (mildly) age. Height is never a training variable, body weight and BMI carry only a thin high-BMI novice starting-volume signal, and resting heart rate is a readiness input, not a prescription input. Research does not support different plans for a 6 ft 234 lb runner and a 5 ft 95 lb runner.",
+  "summary_tier_a": "Run frequency and rest-day distribution are coaching convention rather than proven levers: the trial evidence linking training frequency to injury is conflicting and weak, and no source fixes a maximum gap between runs. The only collected inputs research supports using to shape a plan are experience, current weekly volume and (mildly) age. Height is never a training variable, body weight and BMI carry only a thin high-BMI novice starting-volume signal, and resting heart rate is a readiness input, not a prescription input. Research does not support different plans for a heavier, taller runner and a lighter, shorter runner.",
   "unverified": [
     "That spreading runs to remove a three or four day gap improves outcomes: not found; no source tests a maximum run gap.",
     "That body weight or BMI should tune cadence, volume or intensity for non-novice runners: not found.",
@@ -350,9 +342,9 @@ for a plain statement when it is thin. It is thin here, in both directions:
   shape (long run anchored, one to two rest days, hard days two easy days apart, easy
   or off after the long run). The peer-reviewed evidence does not fix a maximum gap,
   so a rule that forces runs closer together would be an invented rule, exactly what
-  wave-6 exists to retire. The one real defect the audit found (Sam's stale plan with
-  runs on non-chosen days and a four-day gap) is already fixed in the current engine;
-  it needs a plan rebuild, not a code change.
+  wave-6 exists to retire. The one real defect the audit found (a stale stored plan
+  with runs on non-chosen days and a long gap between runs) is already fixed in the
+  current engine; it needs a plan rebuild, not a code change.
 - **Body metrics.** Height, weight and BMI change nothing in the plan, and no
   evidence says they should for the general case. Adding a weight-based modifier
   would rest on a single small trial in one BMI band, against the corpus's own
