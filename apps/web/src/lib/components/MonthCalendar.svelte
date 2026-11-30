@@ -6,6 +6,7 @@
 	import { store, ensurePlan } from '$lib/planStore.svelte';
 	import { type ClientSession, addDaysIso, formatIsoDay, weekDayInitials } from '$lib/plan';
 	import { monthGrid, monthLabel, shiftMonth } from '$lib/monthGrid';
+	import { settleStep } from '$lib/calendarCarousel';
 	import { groupDaysByWeek, type WeekSection } from '$lib/calendarWeeks';
 	import { today } from '$lib/today.svelte';
 	import { isSkipped } from '$lib/skipped.svelte';
@@ -78,6 +79,10 @@
 	let carouselEl = $state<HTMLDivElement | undefined>(undefined);
 	let slideDir = $state<1 | -1>(1);
 	let animated = $state(false);
+	// The scroll position the carousel was last centred on. Scroll events while
+	// the container is still sitting here are the programmatic recentre settling,
+	// not a new gesture, so they must not advance the month again.
+	let centredAt = 0;
 	const slideClass = $derived(slideDir < 0 ? 'sg-enter-week-left' : 'sg-enter-week-right');
 
 	const MODE_KEY = 'sg:calendarMode';
@@ -229,28 +234,36 @@
 	function recenterCarousel() {
 		const el = carouselEl;
 		if (!el) return;
-		el.scrollTo({ left: el.clientWidth, behavior: 'auto' });
+		centredAt = el.clientWidth;
+		el.scrollTo({ left: centredAt, behavior: 'auto' });
 	}
 
 	let settleTimer: ReturnType<typeof setTimeout> | undefined;
 	function onCarouselScroll() {
+		const el = carouselEl;
+		if (!el) return;
+		// The recentre scrolls the carousel itself. While it sits at the centre
+		// it was just moved to, this scroll is that recentre settling, not a
+		// swipe, so it must not be read as a gesture.
+		if (Math.abs(el.scrollLeft - centredAt) <= 2) return;
 		if (settleTimer) clearTimeout(settleTimer);
 		settleTimer = setTimeout(settleCarousel, 110);
 	}
 	/**
-	 * A swipe came to rest on a pane. A pane to either side means one month, so
-	 * step there and re-center, which the mandatory snap keeps to one pane at a
-	 * time. It moves on its own, so it is not animated again here.
+	 * A swipe came to rest on a pane. A pane to either side means one month, and
+	 * `settleStep` clamps a hard swipe that carried two panes over to that same
+	 * single month, so one gesture can never skip ahead. It steps there and
+	 * re-centres; the step moves on its own, so it is not animated again here.
 	 */
 	function settleCarousel() {
 		const el = carouselEl;
 		if (!el) return;
 		const width = el.clientWidth;
 		if (!width) return;
-		const index = Math.round(el.scrollLeft / width);
-		if (index === 1) return;
+		const step = settleStep(el.scrollLeft, width);
+		if (step === 0) return;
 		animated = false;
-		monthOffset += index < 1 ? -1 : 1;
+		monthOffset += step;
 		syncMonthUrl();
 		recenterCarousel();
 	}
@@ -372,7 +385,13 @@
 	{#if mode === 'month'}
 		<div class="flex shrink-0 items-center gap-1">
 			<button type="button" onclick={() => stepMonth(-1)} aria-label="Previous month" class="flex h-11 w-11 items-center justify-center rounded-md text-steel hover:bg-sunken hover:text-ink">‹</button>
-			<button type="button" onclick={() => goToday()} class="today-btn relative tabular px-2 text-xs text-steel hover:text-ink">Today</button>
+			{#if monthOffset !== 0}
+				<button
+					type="button"
+					onclick={goToday}
+					class="flex h-11 items-center justify-center whitespace-nowrap rounded-md px-3 text-xs font-medium text-signal-ink hover:bg-sunken"
+				>Back to today</button>
+			{/if}
 			<button type="button" onclick={() => stepMonth(1)} aria-label="Next month" class="flex h-11 w-11 items-center justify-center rounded-md text-steel hover:bg-sunken hover:text-ink">›</button>
 		</div>
 	{/if}
@@ -392,10 +411,13 @@
 		{/each}
 	</div>
 	<!-- A horizontal snap carousel: the previous, current and next month as
-	     panes. A swipe moves one pane, and the mandatory snap with snap-stop
-	     always holds it to one month, so a hard swipe cannot skip a pane or
-	     scroll freely past one. The arrows and the arrow keys step the same
-	     month, so the two paths agree; the peeks to either side are inert. -->
+	     panes. A swipe moves one pane, and the settle clamps a hard swipe that
+	     carried two panes over to a single month, so one gesture never skips
+	     ahead. The panes are keyed by their fixed delta (-1, 0, 1) rather than
+	     the month they show, so a step updates them in place and never resets
+	     the scroll position the recentre relies on. The arrows and the arrow
+	     keys step the same month, so the two paths agree; the peeks to either
+	     side are inert. -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div
@@ -407,9 +429,10 @@
 		onkeydown={onCarouselKeydown}
 		onscroll={onCarouselScroll}
 	>
-		{#each panes as pane (pane.key)}
+		{#each panes as pane (pane.delta)}
 			{@const isActive = pane.key === browsedKey}
 			<div class="w-full shrink-0 snap-center snap-always overflow-hidden" inert={isActive ? undefined : true}>
+				{#key pane.key}
 				<div class="grid grid-cols-7 gap-1 {isActive && animated ? slideClass : ''}">
 					{#each Array(pane.grid.leading) as _, i (i)}
 						<span class="aspect-square min-h-11" aria-hidden="true"></span>
@@ -451,6 +474,7 @@
 						<span class="aspect-square min-h-11" aria-hidden="true"></span>
 					{/each}
 				</div>
+				{/key}
 			</div>
 		{/each}
 	</div>
@@ -552,21 +576,6 @@
 	}
 	.calendar-thumb {
 		transition: transform var(--dur-2) var(--ease-out);
-	}
-	/*
-	 * The Today label is a small pill between two 44px arrows, so on a phone its
-	 * own box is short of the touch minimum. A centred pseudo-element widens the
-	 * hit area to the same 44px without growing the label or the bar, the pattern
-	 * the info icon already uses.
-	 */
-	.today-btn::after {
-		content: '';
-		position: absolute;
-		left: 50%;
-		top: 50%;
-		width: var(--tap-min);
-		height: var(--tap-min);
-		transform: translate(-50%, -50%);
 	}
 	/*
 	 * Each week is one block in the list. A week after the first is pushed clear
