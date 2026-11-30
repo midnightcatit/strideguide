@@ -442,7 +442,7 @@
 					type="button"
 					onclick={goToday}
 					class="flex h-11 items-center justify-center whitespace-nowrap rounded-md px-3 text-xs font-medium text-signal-ink hover:bg-sunken"
-				>Back to today</button>
+				>Today</button>
 			{/if}
 			<button type="button" onclick={() => stepMonth(1)} aria-label="Next month" class="flex h-11 w-11 items-center justify-center rounded-md text-steel hover:bg-sunken hover:text-ink">›</button>
 		</div>
