@@ -65,6 +65,24 @@ it('gates a reworded reply from a stubbed model', async () => {
 	expect(out?.[0]?.role).toBe('Your long run anchors the week, the longest run of the week.');
 });
 
+it('retries once when the model call fails, and keeps the line it then returns', async () => {
+	// The provider can drop a call on a rate limit or a slow response. One retry
+	// is enough for a transient drop, so a single hiccup does not lose the pass.
+	let calls = 0;
+	const env = envWithAi(async () => {
+		calls++;
+		if (calls === 1) throw new Error('rate limited');
+		return {
+			response: JSON.stringify([
+				{ role: 'Your long run anchors the week, the longest run of the week.' },
+			]),
+		};
+	});
+	const out = await rephraseSessionWhys(env, [input]);
+	expect(calls).toBe(2);
+	expect(out?.[0]?.role).toBe('Your long run anchors the week, the longest run of the week.');
+});
+
 it('drops a line that adds a number the reason did not have', async () => {
 	const env = envWithAi(async () => ({
 		response: JSON.stringify([{ role: 'You have 3 easy days around this anchor run.' }]),

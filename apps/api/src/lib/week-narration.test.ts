@@ -6,11 +6,13 @@ import { schema } from '../db';
 import {
 	buildWeekNarrationPrompt,
 	gateWeekNarration,
+	gateWeekNarrationDetail,
 	generateWeekNarrations,
 	narrateAndStoreWeeks,
 	parseWeekNarrationReply,
 	templateWeekNarration,
 	weekFactsFromPlan,
+	weekModelFacts,
 	type WeekNarrationFacts,
 } from './week-narration';
 
@@ -116,9 +118,44 @@ it('carries the writing rules in the prompt and the weeks in the user turn', () 
 	expect(system.length).toBeGreaterThan(200);
 	expect(system).toMatch(/JSON array/i);
 	expect(system).toMatch(/never invent/i);
+	expect(system).toMatch(/practical focus/i);
 	expect(user).toContain('Week');
 	const start = user.indexOf('[');
 	expect(JSON.parse(user.slice(start))).toHaveLength(3);
+});
+
+it('shows the model a unit-free view, so it has no distance to copy', () => {
+	// The model is asked never to write a distance; handing it raw kilometres
+	// invited it to do exactly that, and the gate then dropped the paragraph. The
+	// model now sees the volume move and the long-run arc in words, with no
+	// distance anywhere in the prompt it reads.
+	const facts = weekFactsFromPlan(plan, { goalName: 'Half marathon' });
+	const { user } = buildWeekNarrationPrompt(facts);
+	const rows = JSON.parse(user.slice(user.indexOf('['))) as Record<string, unknown>[];
+	expect(rows[1]).not.toHaveProperty('volumeKm');
+	expect(rows[1]).not.toHaveProperty('prevVolumeKm');
+	expect(rows[1]).not.toHaveProperty('longKm');
+	expect(rows[1]).not.toHaveProperty('peakLongKm');
+	expect(rows[1]).toHaveProperty('volumeMove');
+	expect(user).not.toMatch(/\d+(\.\d+)?\s*(km|mi|kilometres?|kilometers?|miles?)\b/i);
+	// The projection still carries the facts the model may use.
+	const model = weekModelFacts(facts[1]!);
+	expect(model.keySessions.map((s) => s.title)).toEqual(['Tempo run', 'Long run']);
+	expect(model.weeksToRace).toBeUndefined();
+});
+
+it('names the rule that dropped a paragraph', () => {
+	const facts = weekFactsFromPlan(plan)[1]!;
+	expect(gateWeekNarrationDetail(facts, 'You will run about 12 km this week.')).toEqual({
+		rejectedBy: 'distance',
+	});
+	expect(gateWeekNarrationDetail(facts, 'There are 4 hard days this week.')).toEqual({
+		rejectedBy: 'number',
+	});
+	expect(gateWeekNarrationDetail(facts, '   ')).toEqual({ rejectedBy: 'empty' });
+	expect(gateWeekNarrationDetail(facts, 'This build week adds a hard session.')).toEqual({
+		text: 'This build week adds a hard session.',
+	});
 });
 
 it('parses an array reply and marks a missing entry as null', () => {
@@ -181,6 +218,17 @@ it('falls back to the template for every week when the model is unavailable', as
 	const result = await generateWeekNarrations(env, facts);
 	expect(result.usedAi).toBe(false);
 	expect(result.narrations).toEqual(facts.map(templateWeekNarration));
+});
+
+it('reports why it fell back to the template, counted by rule', async () => {
+	const env = envWithAi(async () => ({
+		response: JSON.stringify(['You will run about 12 km this week.']),
+	}));
+	const facts = weekFactsFromPlan(plan);
+	const result = await generateWeekNarrations(env, facts);
+	expect(result.usedAi).toBe(true);
+	expect(result.rejects).toEqual({ distance: 1 });
+	expect(result.narrations[0]).toBe(templateWeekNarration(facts[0]!));
 });
 
 /* --------------------------- stale-pass guard ------------------------------ */

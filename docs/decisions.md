@@ -10,6 +10,61 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## The why and week narration passes were losing their model text, so the pass, the prompt and the gate were fixed
+
+2026-11-30
+
+Decided: both the session why and the week paragraph were falling back to the
+deterministic text, and the fix is in the pass, the prompt and the gate rather
+than in the fallback.
+
+- **The session why pass was failing at the model call.** It sent a plan's
+  opening sessions in one large batch (up to 40) with a 20 second timeout, so a
+  single dropped or slow call lost every line in the batch. On the one live plan
+  no session carried a model-written why. The batch is now 12, a model failure is
+  retried once, and the reply gets more room, so a transient drop costs a few
+  lines rather than the whole pass.
+- **The session why prompt now asks for something useful.** It was told to reword
+  the engine's already-generic lines and add nothing, so even a faithful rewrite
+  read as bland. It now writes a short note that says what the session is doing,
+  why it sits where it does and how it fits the goal, and closes with one
+  practical focus, while still adding no fact, number, distance or pace.
+- **The week paragraph gate was throwing away good text.** The prompt handed the
+  model the week's raw kilometres, so it wrote distances, and the unit-safety gate
+  dropped the paragraph. On the one live plan only four of twenty weeks kept model
+  text; the rest were the building weeks where a coach writes about distances. The
+  model is now shown a unit-free view of the week (the volume move and the
+  long-run arc in words), and the gate judges against that same view, so a figure
+  the model could not have read is still the only thing rejected.
+- **Both prompts now ask for the things that make a note worth reading** (what the
+  week or session does, why it sits where it does, how it connects to the goal,
+  and one focus) and ban restating the title or the week number. The week gate
+  records why it dropped a paragraph, by rule, on the pass's `ai_jobs` row, so a
+  fallback run is visible instead of silent.
+
+Why: the owner reported that both the session why lines and the week paragraphs
+read as bland and added nothing helpful. Reading the stored data showed the model
+text was never reaching the page: the session why pass failed at the model call
+and stored nothing, and the week gate rejected most paragraphs for a distance the
+prompt had invited. Groundedness and specificity are the metric, and the model
+narrates while the engine decides, so the pass had to be made to land and the
+prompts made to ask for something worth reading. The unit-safety rules stay: a
+stored why or paragraph still carries no distance or pace, and no figure the facts
+did not supply.
+
+Rules out: a large session-why batch with no retry; a reword prompt that forbids
+anything beyond the original wording; handing the model raw kilometres; a week
+gate that accepts a figure the model was not given or a distance in either unit;
+and a fallback run that leaves no record of why it fell back.
+
+See `packages/shared/src/plan/why-rephrase.ts` (the prompt and the line gate),
+`apps/api/src/lib/session-why.ts` (the batch size and the retry), and
+`apps/api/src/lib/week-narration.ts` (the unit-free model view, the prompt, the
+gate and the reject reasons). Tests: `packages/shared/src/plan/why-rephrase.test.ts`,
+`apps/api/src/lib/session-why.test.ts` and `apps/api/src/lib/week-narration.test.ts`.
+
+---
+
 ## Every mobility session is titled Mobility, and the area it anchors on is the badge
 
 2026-11-30

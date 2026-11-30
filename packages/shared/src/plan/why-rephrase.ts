@@ -34,9 +34,12 @@ export interface WhyRephraseInput {
 }
 
 /**
- * Ask the model to reword the notes, keeping the meaning exactly. A rephrase
- * that adds a fact or a number is a failure the gate catches; the prompt says so
- * plainly first so most replies never need the gate.
+ * Ask the model to write a short, useful note for each session from the lines it
+ * is given. The note says what the session is doing, why it sits where it does
+ * and how it fits the goal, and ends with one practical focus. It may reword and
+ * combine the given lines and add that one focus, but nothing else: a new fact or
+ * a number is a failure the gate catches, and the prompt says so plainly first so
+ * most replies never need the gate.
  */
 export function buildWhyRephrasePrompt(inputs: WhyRephraseInput[]): {
 	system: string;
@@ -45,12 +48,13 @@ export function buildWhyRephrasePrompt(inputs: WhyRephraseInput[]): {
 	const goal = inputs.find((i) => i.goalName)?.goalName;
 	const system = `${WRITING_RULES}
 
-You are a running coach rewording the notes on a training plan's sessions. Each session comes with the modality it trains, the role it plays, why it sits on its day, and how it fits the plan. Rewrite each line so it reads better, keeping the meaning exactly.
-- Say only what the line already says. Do not add facts, and do not bring in anything about the runner that is not in the line.
-- Never introduce a number, a distance, a unit, or a pace that is not already in the line.
+You are a running coach writing a short note on each session of a training plan. Each session comes with the modality it trains, the role it plays, why it sits on its day, and how it fits the plan, as one line each. Write each line so it is genuinely useful: say what the session is doing, why it sits where it does, and how it fits the plan and the goal, then close the session's note with one practical focus, a short piece of guidance that follows from the session's role, such as how it should feel or what to watch.
+- Ground everything else in the lines you are given. Do not add a fact about the plan or the runner that is not already there. The practical focus is the one thing you may add, and it must follow from the session's own role.
+- Never introduce a number, a distance, a unit, or a pace that is not already in the lines.
+- Never restate the session's title. The reader already sees it.
 - A session is only a run when its modality is running. Never call a strength, mobility, walking or recovery session a run, and never imply it sits before or after a run unless the line already says so.
 - Never give medical advice, and never mention injury, pain or illness.
-- Keep each line about as long as the original, one plain sentence.
+- Keep each line to one or two plain sentences. Put the practical focus once, in the first line you write for the session, not in every line.
 - Give every line new wording. Never hand a line back exactly as it was given, but never change what it says.
 
 Reply with ONLY a JSON array, one object per session, in the same order. Each object carries the same keys as the lines given for that session (role, dayReason, planContext), each a plain string, and omits a key for a line that was not given.`;
@@ -101,11 +105,26 @@ export function parseWhyRephraseReply(text: string): (Partial<SessionWhy> | null
 
 /** One rephrased line may not exceed the stored schema's own bound. */
 const MAX_LEN = 600;
-/** A rephrase may be this much shorter or longer than the line it rewrites. */
+/**
+ * A rephrase may be this much shorter or longer than the line it rewrites. The
+ * upper bound is generous because the note now ends with one practical focus,
+ * which can add a short clause to a terse line; the overlap rule below still
+ * holds the line to the same claim, and MAX_LEN caps the absolute size.
+ */
 const MIN_RATIO = 0.5;
-const MAX_RATIO = 1.8;
+const MAX_RATIO = 2.5;
 /** Share of the original's content words the rephrase must still carry. */
 const MIN_OVERLAP = 0.3;
+
+/**
+ * A baked distance or pace token: a digit or a number word before a distance
+ * unit, or a clock pace. The reason is stored and read in either unit, so a
+ * rephrase that carries a distance at all is dropped and the deterministic line
+ * stands. The deterministic lines never carry one, so this only ever catches an
+ * added figure.
+ */
+const BAKED_UNIT =
+	/(?:\d|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|hundred)\b)\s*(?:km|mi|kilometres?|kilometers?|miles?|metres?|meters?|yards?)\b|\b\d{1,2}:\d{2}\s*\/\s*(?:km|mi)\b/i;
 
 const STOP = new Set([
 	'this',
@@ -215,7 +234,7 @@ function overlap(original: string, candidate: string): number {
 }
 
 /** Why the gate would not keep a rephrased line. Named so a failure can be read. */
-export type WhyRejectReason = 'empty' | 'too_long' | 'ratio' | 'number' | 'overlap';
+export type WhyRejectReason = 'empty' | 'too_long' | 'ratio' | 'number' | 'distance' | 'overlap';
 
 /** The gate's verdict on one line: the cleaned text, or the rule that rejected it. */
 export interface WhyLineVerdict {
@@ -225,9 +244,10 @@ export interface WhyLineVerdict {
 
 /**
  * Clean one rephrased line and judge it on its own: non-empty after sanitizing,
- * within the length bound, carrying no number the original did not have, and
- * still close enough in content. Returns the cleaned line, or the rule that
- * rejected it, so a caller can keep the deterministic line and say why.
+ * within the length bound, carrying no distance or pace, carrying no number the
+ * original did not have, and still close enough in content. Returns the cleaned
+ * line, or the rule that rejected it, so a caller can keep the deterministic line
+ * and say why.
  */
 export function gateReasonDetail(original: string, candidate: string): WhyLineVerdict {
 	const text = sanitizeText(candidate);
@@ -235,6 +255,7 @@ export function gateReasonDetail(original: string, candidate: string): WhyLineVe
 	if (text.length > MAX_LEN) return { rejectedBy: 'too_long' };
 	const ratio = text.length / Math.max(1, original.length);
 	if (ratio < MIN_RATIO || ratio > MAX_RATIO) return { rejectedBy: 'ratio' };
+	if (BAKED_UNIT.test(text)) return { rejectedBy: 'distance' };
 	const allowed = numberSet(original);
 	for (const n of numberSet(text)) if (!allowed.has(n)) return { rejectedBy: 'number' };
 	if (overlap(original, text) < MIN_OVERLAP) return { rejectedBy: 'overlap' };

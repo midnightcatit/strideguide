@@ -88,9 +88,11 @@ records.
   `WRITING_RULES` in the prompt it sends and runs the reply through `sanitizeText` before it is
   stored or shown; the guard in `packages/shared/src/writing-guard.test.ts` finds the prose call
   sites and fails when one is missing them. The plan's own prose is written the same way: one
-  grounded paragraph per week (`plan_weeks.narration_text`, gated so a reply states no number the
-  week's data did not carry and no distance or pace) and a per-session why (`whyText`, a gated
-  rewording of the engine's structural reason, which stays the fallback). The week paragraphs are
+  grounded paragraph per week (`plan_weeks.narration_text`, written from a unit-free view of the
+  week and gated so a reply states no number that view did not carry and no distance or pace, with
+  the gate's reject reasons recorded on the pass's `ai_jobs` row) and a per-session why (`whyText`,
+  a short note grounded in the engine's structural reason and closed with one practical focus, gated
+  the same way, with the structural reason kept as the fallback). The week paragraphs are
   written after the plan is saved; the session whys are written for the opening weeks at creation
   and the rest on demand, so the plan page and a session never wait on the model.
 
