@@ -15,4 +15,15 @@ describe('modalityMarkKind', () => {
 		expect(modalityMarkKind('recovery', 'cross-train')).toBe('cross-train');
 		expect(modalityMarkKind('recovery', 'easy')).toBe('recovery');
 	});
+
+	it('keeps running, strength and mobility on three different marks', () => {
+		// These three read side by side on the calendar, so they must never share a
+		// silhouette: the whole point of the family is telling them apart at a glance.
+		const marks = [
+			modalityMarkKind('running'),
+			modalityMarkKind('strength'),
+			modalityMarkKind('mobility'),
+		];
+		expect(new Set(marks).size).toBe(3);
+	});
 });
