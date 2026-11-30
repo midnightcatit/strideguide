@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -26,6 +26,8 @@
 	import { reloadPlan } from '$lib/planStore.svelte';
 	import { DAY_INITIALS, DAY_NAMES, addDaysIso, dayIndexInWeek, formatIsoDay, localIso, type ClientSession, type CurrentPlan } from '$lib/plan';
 	import { projectionSentence } from '$lib/projection';
+
+	let { data } = $props();
 
 	interface ProfileLite {
 		slug: string;
@@ -130,7 +132,7 @@
 		return DAY_NAMES[weekdayIndex(iso)];
 	}
 
-	let draft = $state<CurrentPlan | null>(null);
+	let draft = $state<CurrentPlan | null>(untrack(() => data.returnPlan ?? null));
 	// The day the add action is adding to, and which step it is on: the choice
 	// between a curated recipe and the composer, or the composer itself.
 	let addDay = $state<string | null>(null);
@@ -198,7 +200,15 @@
 	let rebuilt = $state(false);
 	// True once the plan is done and the runner is on the completion state. The
 	// tab stays here, whether they connect, skip or return from Google.
-	let done = $state(false);
+	let done = $state(untrack(() => Boolean(data.returnPlan?.weeks?.length)));
+	// The health connector returns to /onboarding?connected=... . The server reads
+	// the plan when it can, so the done screen renders on the first paint. When
+	// that read fails, hold a neutral loading screen until the client fetch
+	// resolves instead of flashing the onboarding questions.
+	let returnResolved = $state(untrack(() => Boolean(data.returnPlan?.weeks?.length)));
+	const resolvingReturn = $derived(
+		page.url.searchParams.has('connected') && !returnResolved,
+	);
 	// Set while the completion screen plays its exit before the app opens.
 	let leaving = $state(false);
 	let rebuilding = $state(false);
@@ -432,11 +442,20 @@
 				],
 			},
 			{
-				id: 'favorites',
-				title: 'Anything you would rather train?',
-				lede: 'Pick machines and workouts you enjoy. When they fit the day, the plan reaches for them first: strength leans on your machines, and a mobility day names one of your workouts. Leave it blank if you have no preference.',
+				id: 'favoriteMachines',
+				title: 'Favorite machines',
+				lede: 'Pick the machines you enjoy. When a strength day fits, the plan reaches for these first. Leave it blank if you have no preference.',
 				guide: [
+					'Pick machines you can actually get to at your gym, so the plan does not name kit you cannot use.',
 					'A favorite only applies where it fits, so the plan is never forced into a session that does not suit the day.',
+				],
+			},
+			{
+				id: 'favoriteWorkouts',
+				title: 'Favorite workouts',
+				lede: 'Pick the workouts you enjoy. When a mobility day fits, the plan names one of these first. Leave it blank if you have no preference.',
+				guide: [
+					'Pick sessions you enjoy, so the plan reaches for them when the day fits.',
 					'Pick as many or as few as you like; the plan fills the rest.',
 				],
 			},
@@ -503,7 +522,7 @@
 	const stepScrollClass = $derived(
 		[
 			'px-1.5 -mx-1.5 py-1.5',
-			step.id === 'favorites'
+			step.id === 'favoriteMachines' || step.id === 'favoriteWorkouts'
 				? 'max-h-[45vh] sm:max-h-none'
 				: step.id === 'goal' ||
 					  step.id === 'equipment' ||
@@ -625,6 +644,9 @@
 	const CROSS_MORE = CROSS.slice(6);
 
 	onMount(async () => {
+		// The server already loaded the plan for a health-connector return, so the
+		// done screen is already rendered. Nothing to fetch.
+		if (data.returnPlan?.weeks?.length) return;
 		// Returning from the health connector: the callback sends the runner back to
 		// this page with connected set. Show the completion state, so the connect
 		// path ends on the same screen as the skip path.
@@ -634,11 +656,15 @@
 				if (plan?.weeks?.length) {
 					draft = plan;
 					done = true;
+					returnResolved = true;
 					return;
 				}
 			} catch {
 				// No plan to show; fall through to the normal onboarding flow.
 			}
+			// The return has been handled, either with a plan or without one. Let
+			// the page leave the loading screen and show whichever state applies.
+			returnResolved = true;
 		}
 		// Prefill the name from the Google sign-in, using the first word. Blank when
 		// Google gave us no name.
@@ -1081,7 +1107,11 @@
 	}
 </script>
 
-{#if draft}
+{#if resolvingReturn}
+	<div class="mx-auto flex min-h-[60vh] max-w-xl items-center justify-center" aria-busy="true">
+		<p class="tabular text-sm text-steel">Loading your plan…</p>
+	</div>
+{:else if draft}
 	{#snippet rebuildNotice()}
 		{#if rebuildWarnings.length}
 			<div class="mt-4 rounded-xl border border-hairline bg-sunken p-4 text-left">
@@ -1712,8 +1742,10 @@
 						{/each}
 					</div>
 					<p class="mt-3 rounded-lg bg-sunken p-3 text-sm leading-relaxed text-steel">{recMinutes.reason}</p>
-				{:else if step.id === 'favorites'}
-					<FavoritePicker bind:favoriteMachines bind:favoriteWorkouts />
+				{:else if step.id === 'favoriteMachines'}
+					<FavoritePicker section="machines" bind:favoriteMachines bind:favoriteWorkouts />
+				{:else if step.id === 'favoriteWorkouts'}
+					<FavoritePicker section="workouts" bind:favoriteMachines bind:favoriteWorkouts />
 				{:else if step.id === 'flexibility'}
 					<p class="tabular text-xs uppercase tracking-widest text-steel">Flexibility today</p>
 					<div class="mt-2 flex gap-2">

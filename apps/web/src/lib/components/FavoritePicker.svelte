@@ -31,10 +31,12 @@
 	let {
 		favoriteMachines = $bindable<string[]>([]),
 		favoriteWorkouts = $bindable<string[]>([]),
+		section = 'both',
 		class: className = '',
 	}: {
 		favoriteMachines?: string[];
 		favoriteWorkouts?: string[];
+		section?: 'both' | 'machines' | 'workouts';
 		class?: string;
 	} = $props();
 
@@ -62,7 +64,9 @@
 	const newWorkoutCategory = $derived(composerCategoryForFilter(workoutFilter));
 
 	onMount(() => {
-		void loadCustomWorkouts();
+		// The machines section never shows the runner's own workouts, so skip the
+		// request when it is the only section on screen.
+		if (section !== 'machines') void loadCustomWorkouts();
 	});
 
 	async function loadCustomWorkouts() {
@@ -213,6 +217,7 @@
 </script>
 
 <div class="space-y-6 {className}">
+	{#if section !== 'workouts'}
 	<section class="rounded-2xl border border-hairline bg-paper p-4">
 		<div class="flex items-baseline justify-between gap-3">
 			<div>
@@ -314,7 +319,9 @@
 			</div>
 		{/if}
 	</section>
+	{/if}
 
+	{#if section !== 'machines'}
 	<section class="rounded-2xl border border-hairline bg-paper p-4">
 		<div class="flex items-baseline justify-between gap-3">
 			<div>
@@ -544,6 +551,7 @@
 			</ul>
 		{/if}
 	</section>
+	{/if}
 
 	<!-- The composer, so a workout created or edited here is built the same way
 	     as anywhere else: warm-up, main work and cool-down from the catalog. -->
