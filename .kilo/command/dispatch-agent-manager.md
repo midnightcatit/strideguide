@@ -14,9 +14,12 @@ row abort the turn, so validate before sending.
 
 1. **Write the payload to a file, never in the repo.** Use the session temp
    directory (the pre-approved `…/T/kilo` path) or `mktemp`. One file per
-   dispatch, so two sessions never write the same file.
+   dispatch, so two sessions never write the same file. Keep the `X`s at the end
+   of the template: BSD `mktemp` (macOS) only replaces trailing `X`s, so a
+   `name-XXXXXX.json` template makes one literal file and a second dispatch then
+   fails.
    ```bash
-   tmp="$(mktemp "${TMPDIR:-/tmp}/am-payload-XXXXXX.json")"
+   tmp="$(mktemp "${TMPDIR:-/tmp}/am-payload-XXXXXX")"
    ```
 2. **Fill in the template below.** Change only `tasks[].name`,
    `tasks[].branchName`, `tasks[].baseBranch`, and `tasks[].prompt`. Leave every

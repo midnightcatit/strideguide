@@ -125,9 +125,10 @@ attempts in a row abort the turn.
   A task that carries `model`, `variant`, `provider` or `agent` without its own `prompt` is rejected.
 - **Write the payload to a file first, then validate it.** Do not compose the call on the fly. Follow
   `.kilo/command/dispatch-agent-manager.md`: write the payload to a file in the temp directory, fill
-  only `tasks[].prompt` and the task names in the canonical template, run
-  `pnpm check:am-payload <file>`, then call `agent_manager` with exactly the file's contents. The
-  validator rejects unknown keys and a malformed start shape before the call is made.
+  only `tasks[].prompt`, `tasks[].name`, `tasks[].branchName` and `tasks[].baseBranch` in the
+  canonical template, run `pnpm check:am-payload <file>`, then call `agent_manager` with exactly the
+  file's contents. The validator rejects unknown keys and a malformed start shape before the call is
+  made.
 - **Each delegated prompt starts with a pre-plan.** Tell the session to research and verify first,
   rework the plan when a better or more nuanced approach exists and say so, then implement, then open a
   PR. Give it the goal, the constraints, the relevant files, and the verification steps.
