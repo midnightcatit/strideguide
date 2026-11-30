@@ -50,6 +50,21 @@ describe('gateReason', () => {
 		expect(clean).not.toContain('*');
 		expect(clean).not.toContain('—');
 	});
+
+	it('accepts a line that ends with one practical focus', () => {
+		const original = "This is the week's hard session.";
+		const candidate = "This is the week's hard session. Run it by feel, not the clock.";
+		expect(gateReason(original, candidate)).toBe(candidate);
+	});
+
+	it('rejects a line that bakes a distance, in digits or words', () => {
+		expect(gateReasonDetail('This is an easy run.', 'Run an easy 5 km today.')).toEqual({
+			rejectedBy: 'distance',
+		});
+		expect(
+			gateReasonDetail('This is a long run.', 'This is a long run of twelve kilometres.'),
+		).toEqual({ rejectedBy: 'distance' });
+	});
 });
 
 describe('gateWhy', () => {
@@ -138,6 +153,21 @@ describe('buildWhyRephrasePrompt', () => {
 		expect(system).toContain('A session is only a run when its modality is running.');
 		expect(system).not.toContain('keep your stride healthy');
 		expect(user).toContain('"modality":"mobility"');
+	});
+
+	it('asks for one practical focus and bans restating the title', () => {
+		const { system } = buildWhyRephrasePrompt([
+			{
+				day: 4,
+				title: 'Tempo run',
+				weekNumber: 3,
+				phase: 'build',
+				modality: 'running',
+				reason: { role: "This is the week's hard session." },
+			},
+		]);
+		expect(system).toMatch(/practical focus/i);
+		expect(system).toMatch(/Never restate the session's title/i);
 	});
 });
 

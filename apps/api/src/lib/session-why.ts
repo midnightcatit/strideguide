@@ -24,12 +24,18 @@ import { runAi, type AiMessage } from './ai';
  * as no reply at all. A batch keeps each reply small enough to finish.
  */
 
-/** Sessions per model call, chosen so a full reply stays well inside maxTokens. */
-export const WHY_BATCH_SIZE = 40;
+/**
+ * Sessions per model call. Kept small on purpose: the whole pass rides on the
+ * chat model, and a single large call is both slow enough to hit the request
+ * timeout and long enough to run past the output cap, either of which loses
+ * every line in the batch. A smaller batch finishes well inside the timeout, so
+ * one slow or dropped call costs only a few lines.
+ */
+export const WHY_BATCH_SIZE = 12;
 
-/** Token budget: a short line per session, with headroom for the JSON frame. */
+/** Token budget: a short note per session, with headroom for the JSON frame. */
 function tokenBudget(sessions: number): number {
-	return Math.min(6000, 300 + sessions * 90);
+	return Math.min(4000, 400 + sessions * 140);
 }
 
 /** Keep IN(...) statements under D1's bound-parameter cap. */
@@ -123,7 +129,12 @@ export async function rephraseSessionWhysDetailed(
 		accepted: 0,
 	};
 	for (const part of batches) {
-		const out = await rephraseBatch(env, part);
+		// One retry when the model call itself failed. The provider can drop a
+		// call on a rate limit or a slow response, and the same batch usually
+		// lands on a second try. A parse failure is not retried: the model did
+		// reply, so a repeat is unlikely to read any better.
+		let out = await rephraseBatch(env, part);
+		if (out.report.failed === 'model') out = await rephraseBatch(env, part);
 		if (out.report.failed === 'model') report.modelErrors++;
 		else if (out.report.failed === 'parse') report.parseErrors++;
 		report.unchanged += out.report.unchanged;
