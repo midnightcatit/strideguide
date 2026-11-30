@@ -96,11 +96,13 @@ export interface SessionWhyInput {
 /* ------------------------------- role line -------------------------------- */
 
 /**
- * The area a mobility session works, read from its own title. The focused
- * routines name their area ("Hips and glutes", "Hamstrings and calves"), so a
- * mobility session can say what it works on without leaning on a run. The
- * general routine names no area, so this returns undefined and the caller keeps
- * a plain line. Nothing is invented: the area is the one the plan already names.
+ * The area a mobility session works, read from the focus badge the engine put on
+ * its prescription. A composed session carries the area it anchors on ("Hips and
+ * glutes", "Hamstrings and calves") as that badge, so a mobility session can say
+ * what it works on without leaning on a run. The general routine, and a part
+ * badge phrased in another vocabulary, name no area here, so this returns
+ * undefined and the caller keeps a plain line. Nothing is invented: the area is
+ * the one the plan already named.
  */
 const MOBILITY_AREAS = [
 	'hips and glutes',
@@ -110,8 +112,9 @@ const MOBILITY_AREAS = [
 ];
 
 function mobilityArea(session: PlannedSession): string | undefined {
-	const title = session.title.toLowerCase();
-	return MOBILITY_AREAS.find((area) => title.startsWith(area));
+	const focus = session.prescription.focus?.toLowerCase();
+	if (!focus) return undefined;
+	return MOBILITY_AREAS.find((area) => focus.startsWith(area));
 }
 
 function roleText(

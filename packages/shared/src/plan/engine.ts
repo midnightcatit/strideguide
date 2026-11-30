@@ -2936,17 +2936,24 @@ function mobilitySession(day: number, libraryId: string, slot = 'AM'): PlannedSe
 	// workout that also exists in the picker.
 	const workout = WORKOUT_LIBRARY.find((w) => w.id === libraryId);
 	if (!workout) throw new Error(`mobility workout missing from library: ${libraryId}`);
+	// The session is named "Mobility" on every surface and carries its area as a
+	// badge, read back from the library workout's own area title. The general
+	// routines name no area, so they carry no badge.
+	const focusBadge = (Object.entries(FOCUS_AREA_TITLE) as [StretchFocus, string][]).find(
+		([focus, area]) => focus !== 'general' && area === workout.title,
+	)?.[1];
 	return {
 		day,
 		slot,
 		modality: 'mobility',
 		type: 'mobility',
-		title: workout.title,
+		title: TITLE.mobility,
 		purpose: workout.purpose,
 		prescription: {
 			summary: workout.summary,
 			intensity: workout.intensity,
 			targetRpe: workout.targetRpe,
+			...(focusBadge ? { focus: focusBadge } : {}),
 			workout: workout.workout,
 			libraryId: workout.id,
 			// The engine's own session, not one the runner added, so the rebuild
@@ -2992,12 +2999,16 @@ function composedMobilitySession(
 			? `${anchorNames[0]} and ${anchorNames[1]}`
 			: `Two holds for ${FOCUS_AREA_PHRASE[focus]}`;
 	const doseLine = setCountPhrase(holds[0]?.rounds);
+	// The session is named "Mobility" and carries the focus area as a badge, so
+	// the title stays the type and the pill names the area the anchor works. The
+	// general routine names no area, so it carries no badge.
+	const focusBadge = focus === 'general' ? undefined : FOCUS_AREA_TITLE[focus];
 	return {
 		day,
 		slot,
 		modality: 'mobility',
 		type: 'mobility',
-		title: FOCUS_AREA_TITLE[focus],
+		title: TITLE.mobility,
 		purpose:
 			focus === 'general'
 				? 'Range of motion across the areas running tightens, on the same area every session, with one stretch that covers another area.'
@@ -3008,6 +3019,9 @@ function composedMobilitySession(
 				: `${anchorLine} for ${FOCUS_AREA_PHRASE[focus]}, ${doseLine}, every session.`,
 			intensity: 'easy',
 			targetRpe: [1, 3],
+			// The focus area the anchor works, as a badge, so the card and the detail
+			// name the area while the title stays the plain "Mobility".
+			...(focusBadge ? { focus: focusBadge } : {}),
 			workout: { ...mobilityWorkout(routine), estimatedDurationMin: minutes },
 			notes: roaming
 				? 'The first hold never changes. The second keeps the same area, and the last one moves around the body from session to session.'
