@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { settleDecision, settleStep } from './calendarCarousel';
+import { pressSettle, settleDecision, settleStep } from './calendarCarousel';
 
 describe('settleStep', () => {
 	// The centre pane rests one pane-width in; a step of zero means no move.
@@ -61,5 +61,38 @@ describe('settleDecision', () => {
 
 	it('leaves a spent contact resting on the centre alone', () => {
 		expect(settleDecision(300, 300, true)).toEqual({ step: 0, stepped: true, recentre: false });
+	});
+});
+
+describe('pressSettle', () => {
+	// The regression this guards: a press that catches the snap mid-return must
+	// not step from a transient offset. Only a pane the carousel has actually
+	// come to rest on may complete the navigation.
+	it('does not step from a transient mid-transition offset, only recentres', () => {
+		expect(pressSettle(90, 300, false)).toEqual({ step: 0, recentre: true });
+		expect(pressSettle(420, 300, false)).toEqual({ step: 0, recentre: true });
+		expect(pressSettle(510, 300, false)).toEqual({ step: 0, recentre: true });
+		expect(pressSettle(40, 300, false)).toEqual({ step: 0, recentre: true });
+	});
+
+	// The round-2 behaviour this must not regress: a stationary tap after a
+	// swipe that came to rest on an adjacent pane still advances one month.
+	it('completes a swipe that came to rest on an off-centre pane', () => {
+		expect(pressSettle(0, 300, false)).toEqual({ step: -1, recentre: true });
+		expect(pressSettle(600, 300, false)).toEqual({ step: 1, recentre: true });
+	});
+
+	it('is a no-op resting on the centre', () => {
+		expect(pressSettle(300, 300, false)).toEqual({ step: 0, recentre: false });
+	});
+
+	it('never steps a spent contact, whatever its position', () => {
+		expect(pressSettle(600, 300, true)).toEqual({ step: 0, recentre: true });
+		expect(pressSettle(90, 300, true)).toEqual({ step: 0, recentre: true });
+		expect(pressSettle(300, 300, true)).toEqual({ step: 0, recentre: false });
+	});
+
+	it('is inert before the container has a measured width', () => {
+		expect(pressSettle(0, 0, false)).toEqual({ step: 0, recentre: false });
 	});
 });

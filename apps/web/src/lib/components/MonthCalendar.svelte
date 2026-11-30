@@ -6,7 +6,7 @@
 	import { store, ensurePlan } from '$lib/planStore.svelte';
 	import { type ClientSession, addDaysIso, formatIsoDay, weekDayInitials } from '$lib/plan';
 	import { monthGrid, monthLabel, shiftMonth } from '$lib/monthGrid';
-	import { settleDecision } from '$lib/calendarCarousel';
+	import { pressSettle, settleDecision } from '$lib/calendarCarousel';
 	import { groupDaysByWeek, type WeekSection } from '$lib/calendarWeeks';
 	import { today } from '$lib/today.svelte';
 	import { isSkipped } from '$lib/skipped.svelte';
@@ -255,18 +255,20 @@
 		settleTimer = setTimeout(settleCarousel, 110);
 	}
 	/**
-	 * A new touch or pointer contact begins. It may advance one month. Any
-	 * settle left pending from the last contact is completed first, so a quick
-	 * tap cannot strand the carousel on an inert adjacent pane; a contact that
-	 * starts at the centre has nothing pending, so it stays a no-op. The guard
-	 * is not reset on release: the trailing snap after a lift still belongs to
-	 * the contact, and only a new press starts a new one.
+	 * A new touch or pointer contact begins. It may advance one month. A settle
+	 * left pending from the last contact is completed first, so a quick tap
+	 * cannot strand the carousel on an inert adjacent pane. The pending settle
+	 * is only completed when the carousel has come to rest on a pane; a press
+	 * during the snap's return recentres without stepping, so a transient offset
+	 * never changes the month. The guard is not reset on release: the trailing
+	 * snap after a lift still belongs to the contact, and only a new press
+	 * starts a new one.
 	 */
 	function onCarouselPointerDown() {
 		if (settleTimer) {
 			clearTimeout(settleTimer);
 			settleTimer = undefined;
-			settleCarousel();
+			flushPendingSettle();
 		}
 		steppedThisContact = false;
 	}
@@ -276,6 +278,29 @@
 	 */
 	function onCarouselWheel() {
 		steppedThisContact = false;
+	}
+	/** Apply a settle decision: step the month if it moved, then re-centre. */
+	function applySettle(step: -1 | 0 | 1, recentre: boolean) {
+		if (!recentre) return;
+		if (step !== 0) {
+			animated = false;
+			monthOffset += step;
+			syncMonthUrl();
+		}
+		recenterCarousel();
+	}
+	/**
+	 * Complete the settle a press interrupted. `pressSettle` only steps when the
+	 * carousel already rests on a pane, so a press during the snap's return
+	 * leaves the month alone and just re-centres.
+	 */
+	function flushPendingSettle() {
+		const el = carouselEl;
+		if (!el) return;
+		const width = el.clientWidth;
+		if (!width) return;
+		const decision = pressSettle(el.scrollLeft, width, steppedThisContact);
+		applySettle(decision.step, decision.recentre);
 	}
 	/**
 	 * A swipe came to rest on a pane. A pane to either side means one month, and
@@ -291,14 +316,8 @@
 		const width = el.clientWidth;
 		if (!width) return;
 		const decision = settleDecision(el.scrollLeft, width, steppedThisContact);
-		if (!decision.recentre) return;
 		steppedThisContact = decision.stepped;
-		if (decision.step !== 0) {
-			animated = false;
-			monthOffset += decision.step;
-			syncMonthUrl();
-		}
-		recenterCarousel();
+		applySettle(decision.step, decision.recentre);
 	}
 
 	/**
