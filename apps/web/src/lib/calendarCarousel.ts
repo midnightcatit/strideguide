@@ -15,3 +15,30 @@ export function settleStep(scrollLeft: number, width: number, tolerance = 2): -1
 	if (Math.abs(delta) <= tolerance) return 0;
 	return delta > 0 ? 1 : -1;
 }
+
+export interface SettleDecision {
+	/** Months to move for this settle: -1, 0 or 1. */
+	step: -1 | 0 | 1;
+	/** Whether the contact has now spent its one step. */
+	stepped: boolean;
+}
+
+/**
+ * The decision for one settle, including the one-step-per-contact guard. A
+ * single touch contact may advance at most one month, so once a contact has
+ * stepped, a later settle in that same contact is inert even though the
+ * carousel has drifted off-centre again. That is the long drag that pauses, is
+ * recentred under the finger by its own step, then pauses once more: without
+ * the guard the second pause would step a second month. The caller owns the
+ * `stepped` flag and clears it when a new contact begins.
+ */
+export function settleDecision(
+	scrollLeft: number,
+	width: number,
+	stepped: boolean,
+	tolerance = 2,
+): SettleDecision {
+	if (stepped) return { step: 0, stepped };
+	const step = settleStep(scrollLeft, width, tolerance);
+	return { step, stepped: step !== 0 };
+}
