@@ -148,6 +148,7 @@ type Invariant =
 	| 'token'
 	| 'taper'
 	| 'recovery'
+	| 'raceRecovery'
 	| 'phase';
 
 /**
@@ -165,6 +166,7 @@ function checkPlan(c: Case, plan: PlanDraft): Record<Invariant, string[]> {
 		token: [],
 		taper: [],
 		recovery: [],
+		raceRecovery: [],
 		phase: [],
 	};
 	const profile = GOAL_PROFILES.find((p) => p.slug === c.slug)!;
@@ -271,6 +273,44 @@ function checkPlan(c: Case, plan: PlanDraft): Record<Invariant, string[]> {
 				out.recovery.push(
 					`week ${week.weekNumber} (recovery) is ${week.targetVolumeKm} km, over the peak of ${peak} km`,
 				);
+			}
+		}
+	}
+
+	// Race recovery after the race, scaled by race distance
+	// (research/wave-11/race-recovery.md): the days after race day are recovery,
+	// not training. The race week carries no quality, long run or hard strength
+	// after the race, and the first days after it carry no run at all. The
+	// run-free window can reach into the first recovery week when the race sits
+	// at the end of its week, so it is checked across every week.
+	const raceRestDays = profile.raceRecovery?.restDays ?? 0;
+	const raceWeekIdx = weeks.findIndex((wk) => wk.sessions.some((s) => s.type === 'race'));
+	const raceWeek = raceWeekIdx >= 0 ? weeks[raceWeekIdx] : undefined;
+	const raceSession = raceWeek?.sessions.find((s) => s.type === 'race');
+	const raceAbs = raceWeek && raceSession ? raceWeekIdx * 7 + raceSession.day : undefined;
+	if (raceAbs !== undefined) {
+		for (const week of weeks) {
+			const weekIdx = week.weekNumber - 1;
+			for (const s of week.sessions) {
+				if (s.type === 'race') continue;
+				const daysAfter = weekIdx * 7 + s.day - raceAbs;
+				if (daysAfter <= 0) continue;
+				if (week === raceWeek) {
+					if (s.type === 'long') {
+						out.raceRecovery.push(`week ${week.weekNumber} (race week) carries a long run after the race`);
+					}
+					if (HARD_TYPES.has(s.type)) {
+						out.raceRecovery.push(`week ${week.weekNumber} (race week) carries ${s.type} after the race`);
+					}
+					if (s.modality === 'strength') {
+						out.raceRecovery.push(`week ${week.weekNumber} (race week) carries strength after the race`);
+					}
+				}
+				if (daysAfter <= raceRestDays && s.modality === 'running') {
+					out.raceRecovery.push(
+						`week ${week.weekNumber} runs ${s.type} ${daysAfter} day(s) after the race, inside the run-free window of ${raceRestDays}`,
+					);
+				}
 			}
 		}
 	}
@@ -429,6 +469,10 @@ describe('plan-quality backtest (research/wave-6 rubric)', () => {
 
 	it('keeps the post-race recovery weeks easy and under the peak', () => {
 		assertHolds('recovery', 'recovery weeks');
+	});
+
+	it('keeps the days after the race to recovery, not training', () => {
+		assertHolds('raceRecovery', 'race recovery after the race');
 	});
 
 	it('holds the phase shape and lands the race in the taper', () => {
