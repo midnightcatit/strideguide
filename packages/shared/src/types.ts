@@ -96,6 +96,19 @@ export interface GoalProfileData {
 	 * does not stop dead at the finish line. Zero for a goal with no race.
 	 */
 	recoveryWeeks: number;
+	/**
+	 * How the days right after the race are treated, scaled by race distance
+	 * (research/wave-11/race-recovery.md). Absent for a goal with no race, where
+	 * the engine plans no special tail.
+	 */
+	raceRecovery?: {
+		/**
+		 * Days after the race, counting the day after as day one, that carry no run
+		 * at all: rest, walking or mobility only. Zero lets a genuinely easy run
+		 * the next day (a 5k or a 10k); the half and the marathon keep one or more.
+		 */
+		restDays: number;
+	};
 }
 
 /** What the user trains strength with. */

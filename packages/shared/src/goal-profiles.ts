@@ -29,6 +29,12 @@ export const GOAL_PROFILES: GoalProfileData[] = [
 		longRun: { peakFractionOfRace: 0.8, maxKm: 35 },
 		// Two to three easy weeks after the race before training resumes.
 		recoveryWeeks: 3,
+		// The marathon's damage window is still open on the day after the race,
+		// so that day is rest. Easy running is supported from about day two
+		// (Martínez-Navarro 2021 started its runs at 48 hours, not 24), which is
+		// why the run-free window is one day rather than Higdon's three-day
+		// convention (research/wave-11/race-recovery.md).
+		raceRecovery: { restDays: 1 },
 	},
 	{
 		slug: 'half-marathon',
@@ -58,6 +64,13 @@ export const GOAL_PROFILES: GoalProfileData[] = [
 		// else. maxKm sits above 21.1 so the cap never clips the target.
 		longRun: { peakFractionOfRace: 1.0, maxKm: 23 },
 		recoveryWeeks: 2,
+		// The half's recovery-strategy study found rest recovered fastest and that
+		// moderate or high intensity within three days slowed the repair of muscle
+		// microdamage, with an easy jog "from about day three" the reasonable
+		// return. The day of the race and the two days after it are run-free, and
+		// an easy run may start on the third day (Zhou 2026;
+		// research/wave-11/race-recovery.md).
+		raceRecovery: { restDays: 2 },
 	},
 	{
 		slug: '10k',
@@ -80,6 +93,11 @@ export const GOAL_PROFILES: GoalProfileData[] = [
 		// A 10K long run reaches about 14-16 km, past the race distance.
 		longRun: { peakFractionOfRace: 1.45, maxKm: 16 },
 		recoveryWeeks: 1,
+		// No dedicated recovery timeline exists after a 10k road race. The shorter
+		// race points at a shorter, milder window, so an easy run the day after is
+		// left open and no rest day is forced; this is the thinnest part of the
+		// note (research/wave-11/race-recovery.md).
+		raceRecovery: { restDays: 0 },
 	},
 	{
 		slug: '5k',
@@ -102,6 +120,9 @@ export const GOAL_PROFILES: GoalProfileData[] = [
 		// A 5K leans on quality, so its long run is about twice the race distance.
 		longRun: { peakFractionOfRace: 2.2, maxKm: 12 },
 		recoveryWeeks: 1,
+		// As for the 10k, the thin evidence points at a short, mild window, so an
+		// easy jog the day after is left open (research/wave-11/race-recovery.md).
+		raceRecovery: { restDays: 0 },
 	},
 	{
 		slug: 'whole-fitness',
