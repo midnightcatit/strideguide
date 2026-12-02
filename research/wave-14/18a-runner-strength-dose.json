@@ -1,0 +1,193 @@
+{
+  "workstream": "strength-programming",
+  "subtopic": "runner strength dose: sets, reps, load and frequency",
+  "generated_at": "2026-12-02T00:00:00Z",
+  "claims": [
+    {
+      "topic": "Frequency",
+      "claim": "Train strength two to three times a week to improve running economy. Two sessions a week is enough for economy gains in trained runners, and a third helps novices and non-strength-trained runners most.",
+      "evidence": "Systematic review of 24 controlled studies in middle- and long-distance runners reports 2 to 3 sessions a week as the common and effective dose, with 2 likely sufficient and 3 possibly superior for novice lifters.",
+      "confidence": "high",
+      "citation": {
+        "title": "Effects of Strength Training on the Physiological Determinants of Middle- and Long-Distance Running Performance: A Systematic Review",
+        "authors": "Blagrove RC, Howatson G, Hayes PR",
+        "year": 2018,
+        "venue": "Sports Medicine",
+        "type": "systematic-review",
+        "doi_or_url": "https://doi.org/10.1007/s40279-017-0835-7",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Sets: two to three, not more",
+      "claim": "Two to three sets per exercise is the runner dose. Two sets beat one, and strength gains plateau past about two to three sets, so a fourth set adds little for a runner.",
+      "evidence": "The 2026 ACSM position stand, an overview of 137 systematic reviews and more than 30,000 adults, found two sets beat one set and that strength gains plateaued past about two to three sets per exercise.",
+      "confidence": "high",
+      "citation": {
+        "title": "American College of Sports Medicine Position Stand. Resistance Training Prescription for Muscle Function, Hypertrophy, and Physical Performance in Healthy Adults: An Overview of Reviews",
+        "authors": "Currier BS, D'Souza AC, Fiatarone Singh MA, et al.",
+        "year": 2026,
+        "venue": "Medicine and Science in Sports and Exercise",
+        "type": "position-stand",
+        "doi_or_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Sets: beginner on-ramp",
+      "claim": "A beginner can start at one to two sets per exercise and still gain strength, then ramp toward two to three sets. A single hard set already produces real, if suboptimal, strength progress.",
+      "evidence": "A meta-analysis of the minimum effective dose for 1RM strength found one set performed one to three times a week produced significant gains in trained men over 8 to 12 weeks at high effort, while noting it is suboptimal against multi-set training.",
+      "confidence": "medium",
+      "citation": {
+        "title": "The Minimum Effective Training Dose Required to Increase 1RM Strength in Resistance-Trained Men: A Systematic Review and Meta-Analysis",
+        "authors": "Androulakis-Korakakis P, Fisher JP, Steele J",
+        "year": 2020,
+        "venue": "Sports Medicine",
+        "type": "systematic-review",
+        "doi_or_url": "https://doi.org/10.1007/s40279-019-01236-0",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Load: heavy beats light for running economy",
+      "claim": "Use heavy loads, about 80 percent of one rep max or above, to improve running economy. Light submaximal, isometric and low-load work did not improve economy against a control.",
+      "evidence": "A 2024 meta-analysis of 31 studies and 652 runners found high-load (at or above 80 percent of 1RM) and combined methods produced running economy gains, while submaximal and isometric training showed no improvement versus control. Gains from high loads were larger at higher running speeds and in runners with a higher VO2max.",
+      "confidence": "high",
+      "citation": {
+        "title": "Effect of Strength Training Programs in Middle- and Long-Distance Runners Economy at Different Running Speeds: A Systematic Review with Meta-analysis",
+        "authors": "Llanos-Lagos C, Ramirez-Campillo R, Moran J, Saez de Villarreal E",
+        "year": 2024,
+        "venue": "Sports Medicine",
+        "type": "meta-analysis",
+        "doi_or_url": "https://doi.org/10.1007/s40279-023-01978-y",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Load: near-maximal is clearest",
+      "claim": "Near-maximal loads, at or above about 90 percent of one rep max (roughly four reps or fewer), gave the clearest running economy improvements, more than heavy for higher reps and more than plyometrics alone.",
+      "evidence": "A meta-analysis comparing heavy resistance and plyometric training found near-maximal resistance training produced significant economy and time-trial improvements, larger than plyometric training, with the effect moderate in younger runners and trivial in middle-aged runners. Longer programs (10 to 14 weeks) beat short ones.",
+      "confidence": "high",
+      "citation": {
+        "title": "Heavy Resistance Training Versus Plyometric Training for Improving Running Economy and Running Time Trial Performance: A Systematic Review and Meta-analysis",
+        "authors": "Eihara Y, Takao K, Sugiyama T, Maeo S, Terada M, Kanehisa H, Isaka T",
+        "year": 2022,
+        "venue": "Sports Medicine - Open",
+        "type": "meta-analysis",
+        "doi_or_url": "https://doi.org/10.1186/s40798-022-00511-1",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "A maximal-strength block works",
+      "claim": "A short block of maximal strength work, about three to four sets of four reps near 90 percent of one rep max, improved running economy and time to exhaustion in trained runners, with no loss of aerobic capacity.",
+      "evidence": "A randomised study in distance runners found eight weeks of maximal strength training improved running economy at 70 percent of VO2max and time to exhaustion at maximal aerobic speed.",
+      "confidence": "high",
+      "citation": {
+        "title": "Maximal strength training improves running economy in distance runners",
+        "authors": "Storen O, Helgerud J, Stoa EM, Hoff J",
+        "year": 2008,
+        "venue": "Medicine and Science in Sports and Exercise",
+        "type": "rct",
+        "doi_or_url": "https://doi.org/10.1249/MSS.0b013e318168da2f",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "The rep band the runner reviews use",
+      "claim": "The runner literature programs two to six sets of three to ten reps at above 70 percent of one rep max, or one to two reps in reserve, with beginners on one to two sets. That is the band the engine's lower reps sit inside.",
+      "evidence": "Systematic review of strength training for middle- and long-distance runners reports programs spanning 2 to 6 sets of 3 to 10 reps at >70 percent 1RM or 1 to 2 reps in reserve, and places the strongest economy evidence with heavy loads at or above 90 percent 1RM.",
+      "confidence": "high",
+      "citation": {
+        "title": "Effects of Strength Training on the Physiological Determinants of Middle- and Long-Distance Running Performance: A Systematic Review",
+        "authors": "Blagrove RC, Howatson G, Hayes PR",
+        "year": 2018,
+        "venue": "Sports Medicine",
+        "type": "systematic-review",
+        "doi_or_url": "https://doi.org/10.1007/s40279-017-0835-7",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Heavy and explosive both work",
+      "claim": "Heavy weight training and explosive or plyometric training both improve running economy. Combining two methods, for example heavy plus plyometric, may beat either alone.",
+      "evidence": "A meta-analysis of endurance athletes found both heavy and explosive training improved running economy with no clear winner, and the 2024 economy meta-analysis found combined methods produced the largest economy effects of the methods studied.",
+      "confidence": "moderate",
+      "citation": {
+        "title": "Explosive Training and Heavy Weight Training are Effective for Improving Running Economy in Endurance Athletes: A Systematic Review and Meta-Analysis",
+        "authors": "Denadai BS, de Aguiar RA, de Lima LCR, Greco CC, Caputo F",
+        "year": 2017,
+        "venue": "Sports Medicine",
+        "type": "meta-analysis",
+        "doi_or_url": "https://doi.org/10.1007/s40279-016-0604-z",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Heavier loads train strength, not size",
+      "claim": "For strength, heavier loads beat lighter loads. For muscle size, loads from roughly 30 to 100 percent of one rep max build muscle to a similar degree when effort is near failure, so heavier and lighter reps do not separate on size.",
+      "evidence": "A network meta-analysis of resistance training load found strength gains were superior with high-load training, while muscle hypertrophy improved to a similar degree across low, moderate and high loads when sets were taken close to failure.",
+      "confidence": "high",
+      "citation": {
+        "title": "Resistance Training Load Effects on Muscle Hypertrophy and Strength Gain: Systematic Review and Network Meta-analysis",
+        "authors": "Lopez P, Radaelli R, Taaffe DR, Newton RU, Galvao DA, Trajano GS, Teodoro JL, Kraemer WJ, Hakkinen K, Pinto RS",
+        "year": 2021,
+        "venue": "Medicine and Science in Sports and Exercise",
+        "type": "meta-analysis",
+        "doi_or_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8126497/",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Why the engine's old base band was too light",
+      "claim": "The engine used to open base at 10 to 12 reps and build at 8 to 10, which sits in the light to moderate range where the economy evidence is null. The heavy range the economy meta-analyses support sits nearer 4 to 8 reps at or above 80 percent of one rep max.",
+      "evidence": "The 2024 and 2022 meta-analyses find submaximal work did not improve running economy and heavy to near-maximal loads did, so a base band of 10 to 12 reps was below the range the runner evidence supports.",
+      "confidence": "moderate",
+      "citation": {
+        "title": "Effect of Strength Training Programs in Middle- and Long-Distance Runners Economy at Different Running Speeds: A Systematic Review with Meta-analysis",
+        "authors": "Llanos-Lagos C, Ramirez-Campillo R, Moran J, Saez de Villarreal E",
+        "year": 2024,
+        "venue": "Sports Medicine",
+        "type": "meta-analysis",
+        "doi_or_url": "https://doi.org/10.1007/s40279-023-01978-y",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Economy gains need no added mass",
+      "claim": "Running economy gains from strength training do not require added body mass. Body composition and VO2max are generally unchanged when strength is added to a distance runner's programme.",
+      "evidence": "Systematic review of 24 controlled studies found maximal oxygen uptake and body composition were largely unaffected by adding strength training to distance running, while running economy, time-trial performance and anaerobic speed qualities improved.",
+      "confidence": "high",
+      "citation": {
+        "title": "Effects of Strength Training on the Physiological Determinants of Middle- and Long-Distance Running Performance: A Systematic Review",
+        "authors": "Blagrove RC, Howatson G, Hayes PR",
+        "year": 2018,
+        "venue": "Sports Medicine",
+        "type": "systematic-review",
+        "doi_or_url": "https://doi.org/10.1007/s40279-017-0835-7",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Ceiling on the strength dose",
+      "claim": "The runner ceiling is about three sets per exercise and about two to three sessions a week. Past that, added sets and sessions repay little for running and start to cost running time and recovery.",
+      "evidence": "The ACSM position stand places the strength plateau at about two to three sets per exercise, and the runner review places the effective frequency at two to three sessions a week; more volume is not tied to better running outcomes and competes with running for recovery.",
+      "confidence": "moderate",
+      "citation": {
+        "title": "American College of Sports Medicine Position Stand. Resistance Training Prescription for Muscle Function, Hypertrophy, and Physical Performance in Healthy Adults: An Overview of Reviews",
+        "authors": "Currier BS, D'Souza AC, Fiatarone Singh MA, et al.",
+        "year": 2026,
+        "venue": "Medicine and Science in Sports and Exercise",
+        "type": "position-stand",
+        "doi_or_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    }
+  ],
+  "summary_tier_a": "Runner strength is heavy and brief: two to three sessions a week, two to three sets per exercise, and loads at or above about 80 percent of one rep max, in a rep band that runs roughly 4 to 10. Running economy responds to heavy and near-maximal loads and does not respond to light submaximal work, so the old base band of 10 to 12 reps sat below what the runner evidence supports. The gains need no added body mass, and the dose plateaus at about three sets, so more is not better for running.",
+  "unverified": [
+    "No runner trial compares a flat rep count against a within-phase rep ramp inside a heavy band, so the exact base 8 to 10, build 6 to 8, peak 4 to 6 shape is a chosen encoding of the heavy-load evidence plus the standard progression rule, not a tested curve.",
+    "The translation of the ACSM two-to-three-set plateau onto a runner's full-body circuit is an application of general-adult guidance, not a runner-specific set trial."
+  ],
+  "notes": "This revises the base band set in research/wave-9/within-phase-progression.md (base 10 to 12, build 8 to 10, peak 6 to 8). The reps-before-load ramp shape from wave-9 is kept; only the band moved heavier, because the newer economy meta-analyses (Llanos-Lagos 2024, Eihara 2022) find light submaximal work does not improve running economy while heavy and near-maximal loads do. Source files that carry the same citations: wave-5/13a, 13b; wave-7/17a; wave-1/3b."
+}
