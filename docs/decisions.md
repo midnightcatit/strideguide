@@ -41,6 +41,9 @@ the whole plan read as rigid, and they wanted the days to move.
   backtest, which passes.
 - **Seeding.** The seed picks the starting walk direction, so two seeds give two
   rotations and one seed reproduces one plan.
+- **An example.** On Mon/Wed/Fri/Sat/Sun the long run walks Sun, Sat, Fri, Sat,
+  Sun and the quality days move with it; on Mon/Wed/Fri/Sun it holds on Sunday,
+  since there is no adjacent offered day to step to.
 
 Why: the owner reported that the long run landing on the same weekday every week
 read as rigid and asked for the days to move. This goes beyond the corpus on
