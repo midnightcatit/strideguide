@@ -10,6 +10,32 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## Onboarding builds the plan and goes straight in, with no preview step
+
+2026-12-02
+
+Decided: onboarding no longer shows the generated first week for editing. After
+`POST /plans/generate` stores the plan and the client loads it, the runner lands
+on the completion screen, or on the Google Health connect screen when a connector
+is configured. The Preview screen, its week-one edit flow, the add sheet and the
+category popover, and the client `rebuildFromPreview` call are removed
+(`apps/web/src/routes/onboarding/+page.svelte`, `apps/web/src/lib/api.ts`).
+
+Why: the owner found the edit-then-rebuild step rigid, a forced detour between
+the plan building and using it. The generated plan is already a complete starting
+point, and the runner can change any week later from the app, so the preview
+added a step without adding control. This supersedes the onboarding half of "Plan
+warnings reach the runner": the engine's own warnings still show on the plan
+overview, but the preview rebuild's warnings no longer reach the runner because
+no rebuild runs in onboarding.
+
+Rules out: a week-one edit step in onboarding, and preview rebuild warnings
+surfacing there. The `POST /plans/preview` route and its rebuild stay in the API
+as a server capability; only the onboarding call path is gone. Week one is still
+whatever the engine generated for the start date picked in onboarding.
+
+---
+
 ## Race recovery after a race scales with distance, and the race-week tail is recovery
 
 2026-12-01
