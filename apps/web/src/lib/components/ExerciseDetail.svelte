@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { MoveMedia } from '@strideguide/shared/plan';
 	import MoveDemo from '$lib/components/MoveDemo.svelte';
+	import ExerciseThumb from '$lib/components/ExerciseThumb.svelte';
 
 	/**
 	 * The shared detail for a drill or a move: its demo when we have one, what it
@@ -11,6 +12,7 @@
 	let {
 		name,
 		media,
+		imagePath,
 		why,
 		works,
 		form,
@@ -20,6 +22,8 @@
 		name: string;
 		/** The two-pose demo, when the library has one. */
 		media?: MoveMedia;
+		/** A single still to show when there is no two-pose demo, so it is never blank. */
+		imagePath?: string;
 		/** One plain sentence on why the drill or move helps running. */
 		why: string;
 		/** The plain line on what it works and where you feel it. */
@@ -34,6 +38,10 @@
 <div class="expand-body">
 	{#if media}
 		<div class="mb-3"><MoveDemo {media} {name} /></div>
+	{:else if imagePath}
+		<div class="mb-3">
+			<ExerciseThumb image={imagePath} alt="{name}, demonstration" size="h-44 w-full max-w-[260px]" fit="contain" />
+		</div>
 	{/if}
 	<p class="text-sm leading-relaxed">{why}</p>
 	<p class="mt-2 text-sm leading-relaxed text-steel">{works}</p>

@@ -22,8 +22,8 @@
 		composerCategoryForFilter,
 		customRef,
 		filterFavoriteRefs,
+		libraryRefs,
 		matchesFavorite,
-		recipeRefs,
 		resolveFavoriteRefs,
 		type FavoriteCategory,
 	} from '$lib/favorite-picker';
@@ -133,14 +133,14 @@
 
 	const shownMachineGroups = $derived(groupByMuscleGroup(shownMachines));
 
-	/** The curated recipes, filtered by the category chip, the body part and the search. */
+	/** The whole library, filtered by the category chip, the body part and the search. */
 	const shownRecipes = $derived(
-		filterFavoriteRefs(recipeRefs(), workoutFilter, workoutTokens, activeWorkoutPart),
+		filterFavoriteRefs(libraryRefs(), workoutFilter, workoutTokens, activeWorkoutPart),
 	);
 
-	/** The parts present in the category-matched recipes, so a chip is never empty. */
+	/** The parts present in the category-matched library, so a chip is never empty. */
 	const recipeParts = $derived(
-		bodyPartsInRefs(filterFavoriteRefs(recipeRefs(), workoutFilter, workoutTokens, 'all')),
+		bodyPartsInRefs(filterFavoriteRefs(libraryRefs(), workoutFilter, workoutTokens, 'all')),
 	);
 
 	/** The runner's own workouts, filtered the same way. */
@@ -499,8 +499,11 @@
 			Saved to your account. The plan does not use them yet.
 		</p>
 
-		<!-- The curated recipes: the sessions a runner asks for by name. -->
+		<!-- The full workout library, with the curated named recipes tagged. -->
 		<h4 class="mt-5 text-xs font-medium uppercase tracking-widest text-steel">Library</h4>
+		<p class="mt-0.5 text-xs text-steel">
+			Every session in the library. Curated picks are marked.
+		</p>
 		{#if shownRecipes.length === 0}
 			<p class="mt-2 text-xs text-steel">No library workouts match. Try another word or filter.</p>
 		{:else}
@@ -532,8 +535,11 @@
 								</span>
 							{/if}
 							<span class="min-w-0 flex-1">
-								<span class="block break-words text-sm">
-									<span class="font-display font-medium">{ref.title}</span>
+								<span class="flex flex-wrap items-baseline gap-x-2">
+									<span class="break-words text-sm font-display font-medium">{ref.title}</span>
+									{#if ref.curated}
+										<span class="rounded-full border border-badge bg-badge-wash px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-badge">Curated</span>
+									{/if}
 									{#if workoutLengthLabel(ref.durationMin)}
 										<span class="tabular text-xs text-steel">· {workoutLengthLabel(ref.durationMin)}</span>
 									{/if}

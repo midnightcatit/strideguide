@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type CustomWorkout } from '@strideguide/shared';
-import { NAMED_WORKOUTS } from '@strideguide/shared/plan';
+import { NAMED_WORKOUTS, WORKOUT_LIBRARY } from '@strideguide/shared/plan';
 import {
 	categoryForCustomWorkout,
 	categoryForLibraryWorkout,
@@ -8,6 +8,7 @@ import {
 	customRef,
 	filterFavoriteRefs,
 	imageForLabels,
+	libraryRefs,
 	matchesFavorite,
 	recipeRefs,
 	resolveFavoriteRefs,
@@ -89,6 +90,22 @@ describe('favourite workout refs', () => {
 	it('gives the five by five recipe its squat image', () => {
 		const fiveByFive = recipeRefs().find((r) => r.id === 'five-by-five-full-body-60');
 		expect(fiveByFive?.imagePath).toBe('/exercises/glutes/barbell-back-squat.webp');
+	});
+
+	it('lists the whole database, not only the curated recipes', () => {
+		const refs = libraryRefs();
+		expect(refs.map((r) => r.id)).toEqual(WORKOUT_LIBRARY.map((w) => w.id));
+		expect(refs.length).toBeGreaterThan(NAMED_WORKOUTS.length);
+	});
+
+	it('tags the curated recipes and leaves the rest untagged', () => {
+		const refs = libraryRefs();
+		const curated = new Set(NAMED_WORKOUTS.map((w) => w.id));
+		for (const ref of refs) {
+			expect(ref.curated, ref.id).toBe(curated.has(ref.id));
+		}
+		expect(refs.some((r) => r.curated)).toBe(true);
+		expect(refs.some((r) => !r.curated)).toBe(true);
 	});
 
 	it('resolves ids in order, skips unknown ids, and resolves custom ids', () => {
