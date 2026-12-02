@@ -27,15 +27,15 @@ days from the race (day after = day one):
 
 Running resumes only after the no-run window, and the first runs back are easy.
 
-Why the counts: the owner's words are "5k and 10k: 2 days with no running; the
-3rd day is strength or stretching before running resumes (running may resume
-from about day 4)". Day three is itself a strength or stretch day with no run, so
-the run-free window is three days and the first run is day four; encoding it as
-two would let a run land on the strength-or-stretch day. The half is the owner's
-"full week (7 days) with no running", the first four also with no lower-body
-strength (stretching and recovery tactics, upper-body strength only). The
-marathon is "no running for about 1.5 to 2 weeks, stretching throughout, easing
-back into running after week 2".
+Why: the counts follow the owner's words directly. "5k and 10k: 2 days with no
+running; the 3rd day is strength or stretching before running resumes (running
+may resume from about day 4)". Day three is itself a strength or stretch day
+with no run, so the run-free window is three days and the first run is day four;
+encoding it as two would let a run land on the strength-or-stretch day. The half
+is the owner's "full week (7 days) with no running", the first four also with no
+lower-body strength (stretching and recovery tactics, upper-body strength only).
+The marathon is "no running for about 1.5 to 2 weeks, stretching throughout,
+easing back into running after week 2".
 
 - **The window's sessions are recovery, not easy runs.** The run-free days carry
   recovery strength (upper body and core lead, easy effort, no loading, at most
@@ -60,7 +60,7 @@ back into running after week 2".
   to easy running instead. This keeps the load model's "never build" guarantee
   true on the race week.
 
-Why the wider window, and the tradeoff on the record: this is a deliberate
+The tradeoff, on the record: this is a deliberate
 product choice by the owner, and it is more conservative than the evidence.
 research/wave-11/race-recovery.md would allow earlier, easier movement, and each
 part of the owner's window is longer than what it supports:
