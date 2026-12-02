@@ -78,7 +78,11 @@ export function circuitSize(minutes?: number): number {
  * leg-press pattern, a hip hinge, knee flexion and calf work. The spine leads
  * every sequence, so an upper-body or core accessory never displaces a
  * lower-body pattern; when a session is short, the accessory is the first thing
- * cut (research/wave-7/17a).
+ * cut (research/wave-7/17a). The posterior-chain pattern (hip abduction and
+ * adduction) is not a fifth spine slot; it fills the long-session slot each
+ * sequence used to give a second squat, so a full session carries the hip
+ * abductor work the research rates among the highest value for runners without
+ * pushing an accessory out of a shorter one (research/wave-13/18b).
  */
 const LOWER_SPINE: MovePattern[] = ['squat', 'hinge', 'knee-flexion', 'calf'];
 
@@ -103,15 +107,16 @@ const LEGS_LEAN_PUSH: StrengthFocus = {
 	id: 'legs',
 	label: 'legs and hips',
 	title: 'Leg day',
-	// Spine, the lean's extra lower move, then the accessories, then a second
-	// squat, so a long session stays lower-heavy.
-	patterns: [...LOWER_SPINE, 'knee-extension', 'push', 'core', 'squat'],
+	// Spine, the lean's extra lower move, then the accessories, then a
+	// posterior-chain slot, so a long session stays lower-heavy and always
+	// carries the hip abduction and adduction work.
+	patterns: [...LOWER_SPINE, 'knee-extension', 'push', 'core', 'posterior-chain'],
 };
 const LEGS_LEAN_PULL: StrengthFocus = {
 	id: 'legs',
 	label: 'legs and hips',
 	title: 'Leg day',
-	patterns: [...LOWER_SPINE, 'knee-extension', 'pull', 'core', 'squat'],
+	patterns: [...LOWER_SPINE, 'knee-extension', 'pull', 'core', 'posterior-chain'],
 };
 const UPPER_CORE_LEAN: StrengthFocus = {
 	id: 'upper-core',
@@ -145,8 +150,14 @@ export function focusFor(index: number, count: number): StrengthFocus | null {
 }
 
 // The full-body session with no lean: the spine, then a pull and a push
-// accessory, then core and a second squat to fill a long session.
-const PATTERN_SEQUENCE: MovePattern[] = [...LOWER_SPINE, 'pull', 'push', 'core', 'squat'];
+// accessory, then core and a posterior-chain slot to fill a long session.
+const PATTERN_SEQUENCE: MovePattern[] = [
+	...LOWER_SPINE,
+	'pull',
+	'push',
+	'core',
+	'posterior-chain',
+];
 
 const LEVELS: Record<string, string[]> = {
 	beginner: ['beginner'],

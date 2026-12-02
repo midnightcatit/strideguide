@@ -281,7 +281,7 @@ describe('generatePlan (preferences)', () => {
 			return strength.prescription.blocks![0]!.sets.length;
 		};
 		expect(setCount('beginner')).toBe(2);
-		expect(setCount('advanced')).toBe(4);
+		expect(setCount('advanced')).toBe(3);
 	});
 
 	it('sizes the circuit by session length', () => {
@@ -912,7 +912,7 @@ describe('generatePlan (strength and mobility shaping)', () => {
 		const built = generatePlan({ ...base, weekShapes: [{ strengthIntent: 'build' }] });
 		const eased = generatePlan({ ...base, weekShapes: [{ strengthIntent: 'ease' }] });
 		expect(strengthSets(plain.weeks[0]!)).toBe(3);
-		expect(strengthSets(built.weeks[0]!)).toBe(4);
+		expect(strengthSets(built.weeks[0]!)).toBe(3);
 		expect(strengthSets(eased.weeks[0]!)).toBe(2);
 	});
 

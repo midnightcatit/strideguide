@@ -10,6 +10,46 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## Runner strength moved heavy and brief, and the ripped goal is its own goal
+
+2026-12-02
+
+Decided: the runner strength prescription goes heavy and brief, and a muscle or
+body-composition goal is a separate goal, not a bend of the runner plan.
+
+- **Reps moved heavier.** Base is now 8 to 10, build 6 to 8, peak 4 to 6 (was base
+  10 to 12, build 8 to 10, peak 6 to 8). Running economy responds to loads at or
+  above about 80 percent of one rep max and does not respond to light submaximal
+  work, so the old base band sat under the range the runner evidence supports
+  (research/wave-13/18a). This revises the base band in
+  research/wave-9/within-phase-progression.md; the reps-before-load ramp shape is
+  kept and only the band moved.
+- **Sets cap at two to three.** Strength gains plateau past about two to three
+  sets (2026 ACSM position stand), so the old ceiling of five left nothing on the
+  table for a runner (research/wave-13/18a).
+- **The posterior-chain pattern fills the long-session lower slot.** The hip
+  abduction and adduction work the research rates highly for runners was in the
+  catalog but unreachable by the circuit builder; it now takes the slot a second
+  squat used to fill, so a full session carries it (research/wave-13/18b).
+- **A ripped or muscular goal is separate.** Body composition is driven by energy
+  balance and protein, not by lifting: added runner strength changes neither body
+  mass nor VO2max, fat loss needs an energy deficit and muscle needs about 1.6
+  g/kg/day protein (research/wave-13/18b). The plan engine models neither, and
+  `modalityMix` is data for the goal table, not a lever the scheduler reads, so a
+  muscle profile added now would misrepresent what the plan delivers. It is
+  recommended as its own goal once the engine can carry a hypertrophy strength
+  preset and nutrition guidance.
+
+Why: the runner dose should match the evidence that running economy responds to
+heavy loads, and the owner's two questions resolve differently. The runner fix is
+supported and shipped; the muscle goal is a separate product, so it is recorded
+rather than forced into the runner plan.
+
+Rules out: folding a ripped goal into the runner plan, a runner strength dose above
+three sets, and light high-rep base blocks.
+
+---
+
 ## The why and week narration passes were losing their model text, so the pass, the prompt and the gate were fixed
 
 2026-11-30

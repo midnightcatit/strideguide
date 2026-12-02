@@ -1,0 +1,298 @@
+{
+  "workstream": "strength-programming",
+  "subtopic": "hypertrophy and interference, injury cushioning, and body composition",
+  "generated_at": "2026-12-02T00:00:00Z",
+  "claims": [
+    {
+      "topic": "Interference: what is at risk",
+      "claim": "Concurrent endurance work largely preserves maximal strength and muscle size, so ordinary runner strength does not cost strength or size. Explosive strength is the quality most at risk, and mainly when aerobic and strength work share a session.",
+      "evidence": "A 2022 meta-analysis of 43 studies found concurrent aerobic and strength training did not compromise maximal strength (SMD -0.06, 95 percent CI -0.20 to 0.09) or hypertrophy (SMD -0.01), but attenuated explosive strength (SMD -0.28, 95 percent CI -0.48 to -0.08), with the attenuation more pronounced in the same session than when sessions were separated by at least three hours.",
+      "confidence": "high",
+      "citation": {
+        "title": "Compatibility of Concurrent Aerobic and Strength Training for Skeletal Muscle Size and Function: An Updated Systematic Review and Meta-Analysis",
+        "authors": "Schumann M, Feuerbacher JF, Sunkeler M, Freitag N, Ronnestad BR, Doma K, Lundberg TR",
+        "year": 2022,
+        "venue": "Sports Medicine",
+        "type": "meta-analysis",
+        "doi_or_url": "https://doi.org/10.1007/s40279-021-01587-7",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Interference: keep the sessions apart",
+      "claim": "Separate strength and running by at least three hours or onto different days, keep strength before any same-session running, and keep strength at least three hours after a hard run and about 24 hours before a key run. Interference is conditional and schedule-dependent, not an unconditional cost.",
+      "evidence": "A 2024 systematic review with meta-analysis on concurrent training found interference is limited and depends on sex and training status, and session-order reviews report that resistance before aerobic work develops maximal strength better and that separating sessions by about three hours reduces acute interference. The runner review recommends the three-hour and 24-hour spacing.",
+      "confidence": "moderate",
+      "citation": {
+        "title": "Concurrent Strength and Endurance Training: A Systematic Review and Meta-Analysis on the Impact of Sex and Training Status on Interference and Performance",
+        "authors": "Huiberts RO, Wust RCI, van der Zwaard S",
+        "year": 2024,
+        "venue": "Sports Medicine",
+        "type": "meta-analysis",
+        "doi_or_url": "https://doi.org/10.1007/s40279-023-01934-w",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Interference: running blunts hypertrophy",
+      "claim": "High running frequency and duration blunt strength and especially hypertrophy gains, more than cycling does. A big running block plus a big lifting block is where the two goals pull against each other.",
+      "evidence": "A meta-analysis of concurrent training found running interfered with strength and hypertrophy more than cycling, with the effect growing with endurance frequency and duration, so strength volume should stay moderate and never stack on a high-volume running block.",
+      "confidence": "moderate",
+      "citation": {
+        "title": "Concurrent training: a meta-analysis examining interference of aerobic and resistance exercises",
+        "authors": "Wilson JM, Marin PJ, Rhea MR, Wilson SM, Loenneke JP, Anderson JC",
+        "year": 2012,
+        "venue": "Journal of Strength and Conditioning Research",
+        "type": "meta-analysis",
+        "doi_or_url": "https://doi.org/10.1519/JSC.0b013e31823a3e2d",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "How much is too much",
+      "claim": "For a runner, strength stops paying past about three sets per exercise and two to three sessions a week, and a muscle-building dose of ten or more weekly sets per muscle competes with running for recovery and can blunt the explosive strength running speed needs.",
+      "evidence": "The ACSM position stand places the strength plateau at about two to three sets and hypertrophy gains continuing to about 18 to 20 weekly sets per muscle group, so a hypertrophy dose is several times the runner dose; the concurrent-training meta-analysis shows explosive strength is the quality running loses when strength volume grows.",
+      "confidence": "moderate",
+      "citation": {
+        "title": "American College of Sports Medicine Position Stand. Resistance Training Prescription for Muscle Function, Hypertrophy, and Physical Performance in Healthy Adults: An Overview of Reviews",
+        "authors": "Currier BS, D'Souza AC, Fiatarone Singh MA, et al.",
+        "year": 2026,
+        "venue": "Medicine and Science in Sports and Exercise",
+        "type": "position-stand",
+        "doi_or_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Injury: strength training prevents injury overall",
+      "claim": "Strength training is the exercise modality with the strongest injury-prevention effect in sport, cutting injuries to under a third and overuse injuries by roughly half, and the effect is dose-dependent.",
+      "evidence": "A meta-analysis of 25 randomised trials and 26,610 participants found strength training produced the strongest injury-prevention effect of the interventions studied (RR 0.315, 95 percent CI 0.207 to 0.480) while stretching showed no benefit. A follow-up review found strength training superior, dose-dependent and safe for acute and overuse injuries.",
+      "confidence": "high",
+      "citation": {
+        "title": "The effectiveness of exercise interventions to prevent sports injuries: a systematic review and meta-analysis of randomised controlled trials",
+        "authors": "Lauersen JB, Bertelsen DM, Andersen LB",
+        "year": 2014,
+        "venue": "British Journal of Sports Medicine",
+        "type": "meta-analysis",
+        "doi_or_url": "https://doi.org/10.1136/bjsports-2013-092538",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Injury: the runner-specific picture is measured",
+      "claim": "In runners specifically, exercise-based prevention is not proven as a whole: pooled programs reduced neither injury risk nor rate, but supervised, multicomponent programs two to four times a week were the ones that helped. This is why the runner claim stays measured.",
+      "evidence": "A 2024 systematic review and meta-analysis found pooled exercise programs gave no reduction in injury risk or rate versus running only, but studies with supervision and higher compliance showed significantly lower injury risk, and the authors concluded the evidence was insufficient to recommend general programs.",
+      "confidence": "high",
+      "citation": {
+        "title": "Do Exercise-Based Prevention Programs Reduce Injury in Endurance Runners? A Systematic Review and Meta-Analysis",
+        "authors": "Wu H, Brooke-Wavell K, Fong DTP, Paquette MR, Blagrove RC",
+        "year": 2024,
+        "venue": "Sports Medicine",
+        "type": "meta-analysis",
+        "doi_or_url": "https://doi.org/10.1007/s40279-024-01993-7",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Injury: eccentric hamstring (Nordic)",
+      "claim": "Nordic hamstring curls, the eccentric knee-flexion move, roughly halve hamstring strain injuries when done with good compliance. They also do not hurt sprint speed and may slightly improve it.",
+      "evidence": "A meta-analysis of 15 studies and 8,459 athletes found an injury risk ratio of 0.49 (95 percent CI 0.32 to 0.74) for programs including the Nordic hamstring exercise, and a separate meta-analysis found it had a small positive effect on sprint performance.",
+      "confidence": "high",
+      "citation": {
+        "title": "Including the Nordic hamstring exercise in injury prevention programmes halves the rate of hamstring injuries: a systematic review and meta-analysis of 8459 athletes",
+        "authors": "van Dyk N, Behan FP, Whiteley R",
+        "year": 2019,
+        "venue": "British Journal of Sports Medicine",
+        "type": "meta-analysis",
+        "doi_or_url": "https://doi.org/10.1136/bjsports-2018-100045",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Injury: hip and core beat ankle and foot",
+      "claim": "In novice runners, a physiotherapist-guided hip and core strength program cut lower-limb overuse injuries by about a third, while an ankle and foot program did not and even raised acute injuries. The hip and core work carries the runner injury evidence.",
+      "evidence": "A three-arm randomised trial (Run RCT) assigned 325 novice runners to hip and core, ankle and foot, or control for 24 weeks. The hip and core group had fewer lower-limb injuries (hazard ratio 0.66, 95 percent CI 0.45 to 0.97) and lower overuse-injury prevalence, while the ankle and foot group did not reduce overuse injuries and had higher acute injuries (hazard ratio 3.60).",
+      "confidence": "high",
+      "citation": {
+        "title": "Hip and core exercise programme prevents running-related overuse injuries in adult novice recreational runners: a three-arm randomised controlled trial (Run RCT)",
+        "authors": "Leppanen M, Viiala J, Kaikkonen P, Tokola K, Vasankari T, Nigg BM, Krosshaug T, Werthner P, Parkkari J, Pasanen K",
+        "year": 2024,
+        "venue": "British Journal of Sports Medicine",
+        "type": "rct",
+        "doi_or_url": "https://doi.org/10.1136/bjsports-2023-107926",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Injury: hip abductors and knee and ITB",
+      "claim": "Hip abductor strength is associated with lower running-injury risk: weaker hip abductors track with iliotibial band syndrome and patellofemoral pain, and higher eccentric hip abduction strength predicts lower patellofemoral pain risk in novice runners.",
+      "evidence": "A systematic review found an association between hip abduction strength and lower-extremity running injury. A one-year observational study of novice runners found higher peak eccentric hip abduction strength was associated with reduced risk of patellofemoral pain, and a hip-abductor strengthening program reduced pain and changed knee biomechanics in runners with patellofemoral pain.",
+      "confidence": "moderate",
+      "citation": {
+        "title": "Hip abductor strength and lower extremity running related injury in distance runners: A systematic review",
+        "authors": "Mucha MD, Caldwell W, Schlueter EL, Walters C, Hassen A",
+        "year": 2017,
+        "venue": "Journal of Science and Medicine in Sport",
+        "type": "systematic-review",
+        "doi_or_url": "https://pubmed.ncbi.nlm.nih.gov/27693442/",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Injury: the hip abduction machine is high value",
+      "claim": "The seated hip abduction machine produces some of the highest gluteus medius and gluteus maximus activation of the abduction exercises tested and targets the gluteus medius better than free-weight variations, so it is an efficient way to load a muscle runners often under-train.",
+      "evidence": "A systematic review of gluteal electromyography found the seated hip abduction machine produced about 71 percent MVIC gluteus maximus and about 80 percent MVIC gluteus medius, among the highest of the seated exercises reviewed, and a later comparison found it better targeted the gluteus medius while minimising tensor fascia latae activation.",
+      "confidence": "moderate",
+      "citation": {
+        "title": "An Examination of the Gluteal Muscle Activity Associated with Dynamic Hip Abduction and Hip External Rotation Exercise: A Systematic Review",
+        "authors": "Macadam P, Cronin J, Contreras B",
+        "year": 2015,
+        "venue": "International Journal of Sports Physical Therapy",
+        "type": "systematic-review",
+        "doi_or_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4595911/",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Injury: posterior chain strength",
+      "claim": "Hip-extension work loads the gluteus maximus and hamstrings harder than the squat, which is the direct way to build the posterior chain running relies on. The hip thrust produced roughly two to three times the gluteus maximus activity of the back squat at matched effort.",
+      "evidence": "An electromyography comparison at estimated 10RM found the barbell hip thrust produced about 69.5 percent versus 29.4 percent upper gluteus maximus mean activity and 40.8 percent versus 14.9 percent biceps femoris mean activity against the back squat.",
+      "confidence": "moderate",
+      "citation": {
+        "title": "A Comparison of Gluteus Maximus, Biceps Femoris, and Vastus Lateralis Electromyographic Activity in the Back Squat and Barbell Hip Thrust Exercises",
+        "authors": "Contreras B, Vigotsky AD, Schoenfeld BJ, Beardsley C, Cronin J",
+        "year": 2015,
+        "venue": "Journal of Applied Biomechanics",
+        "type": "rct",
+        "doi_or_url": "https://doi.org/10.1123/jab.2014-0301",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Injury: adductors and groin",
+      "claim": "The Copenhagen adduction exercise, a single adductor move, cut groin problems by about 41 percent in male footballers and raises eccentric hip adduction strength, the proposed mechanism.",
+      "evidence": "A cluster-randomised trial of 35 teams and 652 players found the intervention group reported 41 percent fewer groin problems (OR 0.59, 95 percent CI 0.40 to 0.86), and a follow-up study showed the exercise increased eccentric hip adduction strength.",
+      "confidence": "moderate",
+      "citation": {
+        "title": "The Adductor Strengthening Programme prevents groin problems among male football players: a cluster-randomised controlled trial",
+        "authors": "Haroy J, Clarsen B, Wiger EG, et al.",
+        "year": 2019,
+        "venue": "British Journal of Sports Medicine",
+        "type": "rct",
+        "doi_or_url": "https://doi.org/10.1136/bjsports-2017-098937",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Injury: calf and Achilles loading",
+      "claim": "Targeted plantar flexor and Achilles loading improves both tendon capacity and running economy, so loading is the active ingredient rather than rest.",
+      "evidence": "A 14-week muscle-tendon training study raised plantar flexor strength about 10 percent and Achilles tendon stiffness about 31 percent and lowered the energy cost of running.",
+      "confidence": "moderate",
+      "citation": {
+        "title": "Enthalpy efficiency of the soleus muscle contributes to improvements in running economy",
+        "authors": "Bohm S, Mersmann F, Santuz A, Arampatzis A",
+        "year": 2021,
+        "venue": "Proceedings of the Royal Society B: Biological Sciences",
+        "type": "cohort",
+        "doi_or_url": "https://doi.org/10.1098/rspb.2020.2784",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Injury: balance and ankle sprains",
+      "claim": "Balance and proprioceptive training cut the risk of ankle sprain by about a third to 38 percent, with the benefit largest in people who have already sprained an ankle. This is a cheap addition a runner can do on rest days.",
+      "evidence": "A systematic review and meta-analysis found balance training reduced ankle sprain incidence with a pooled risk ratio of 0.62 (95 percent CI 0.43 to 0.90), and related reviews report reductions of roughly 35 to 43 percent.",
+      "confidence": "high",
+      "citation": {
+        "title": "Effects of proprioceptive training on the incidence of ankle sprain in athletes: systematic review and meta-analysis",
+        "authors": "de Vasconcelos GS, Cini A, Sbruzzi G, Lima CS",
+        "year": 2018,
+        "venue": "Clinical Rehabilitation",
+        "type": "meta-analysis",
+        "doi_or_url": "https://doi.org/10.1177/0269215518788683",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Body composition: strength does not change it",
+      "claim": "Adding runner strength training does not re-shape a runner's body composition. It generally does not increase body mass and it does not reduce VO2max, so the runner strength prescription is not a route to getting lean or muscular.",
+      "evidence": "Systematic review of 24 controlled studies found maximal oxygen uptake and body composition were largely unaffected by adding strength training to distance running, and hypertrophy is attenuated when strength is combined with endurance training.",
+      "confidence": "high",
+      "citation": {
+        "title": "Effects of Strength Training on the Physiological Determinants of Middle- and Long-Distance Running Performance: A Systematic Review",
+        "authors": "Blagrove RC, Howatson G, Hayes PR",
+        "year": 2018,
+        "venue": "Sports Medicine",
+        "type": "systematic-review",
+        "doi_or_url": "https://doi.org/10.1007/s40279-017-0835-7",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Body composition: fat loss is an energy deficit",
+      "claim": "Fat loss is driven by an energy deficit, not by lifting. In a four-week energy deficit combined with hard concurrent training, a higher protein intake produced greater fat loss and greater lean-mass gain than a lower one.",
+      "evidence": "A randomised trial found that during a substantial energy deficit with intense exercise, 2.4 versus 1.2 g/kg/day protein produced greater lean-mass gain (+1.2 kg versus +0.1 kg) and greater fat loss (-4.8 kg versus -3.5 kg) over four weeks, with no difference in performance. The deficit is what drives the fat loss; protein and training protect the lean mass.",
+      "confidence": "high",
+      "citation": {
+        "title": "Higher compared with lower dietary protein during an energy deficit combined with intense exercise promotes greater lean mass gain and fat mass loss: a randomized trial",
+        "authors": "Longland TM, Oikawa SY, Mitchell CJ, Devries MC, Phillips SM",
+        "year": 2016,
+        "venue": "American Journal of Clinical Nutrition",
+        "type": "rct",
+        "doi_or_url": "https://doi.org/10.3945/ajcn.115.119339",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Body composition: protein supports muscle",
+      "claim": "Muscle gain needs adequate protein, about 1.6 g/kg/day for resistance-training gains, with higher intake in an energy deficit to protect lean mass. Protein is a nutrition lever, outside what a strength circuit alone provides.",
+      "evidence": "A meta-regression placed the protein plateau for resistance-training muscle and strength gains at about 1.62 g/kg/day, and the ISSN position stand gives 1.4 to 2.0 g/kg/day for exercising individuals, rising to 2.3 to 3.1 g/kg/day in an energy deficit to preserve lean mass.",
+      "confidence": "high",
+      "citation": {
+        "title": "A systematic review, meta-analysis and meta-regression of the effect of protein supplementation on resistance training-induced gains in muscle mass and strength in healthy adults",
+        "authors": "Morton RW, Murphy KT, McKellar SR, Schoenfeld BJ, Henselmans M, Helms E, Aragon AA, Devries MC, Banfield L, Krieger JW, Phillips SM",
+        "year": 2018,
+        "venue": "British Journal of Sports Medicine",
+        "type": "meta-analysis",
+        "doi_or_url": "https://doi.org/10.1136/bjsports-2017-097608",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Body composition: running volume is an energy lever with a floor",
+      "claim": "Running volume raises energy expenditure, which can support leanness, but chasing leanness with high running plus low intake risks low energy availability, which harms bone, hormones and performance. Body composition is a fuel and recovery question before it is a strength question.",
+      "evidence": "Low energy availability is defined as energy intake minus exercise energy expenditure relative to fat-free mass, and appetite does not reliably compensate for high exercise energy expenditure; the 2023 IOC consensus frames prolonged low energy availability as the REDs syndrome of impaired health and performance.",
+      "confidence": "high",
+      "citation": {
+        "title": "Energy availability in athletes",
+        "authors": "Loucks AB, Kiens B, Wright HH",
+        "year": 2011,
+        "venue": "Journal of Sports Sciences",
+        "type": "narrative-review",
+        "doi_or_url": "https://doi.org/10.1080/02640414.2011.588958",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    },
+    {
+      "topic": "Ripped and running are separate goals",
+      "claim": "A running-performance strength plan and a muscle or body-composition plan pull in different directions. The runner plan is heavy, low-volume and two to three sets to protect running; a muscle plan needs higher volume and, for visible leanness, an energy deficit, both of which trade against running economy and recovery.",
+      "evidence": "The runner economy evidence favours heavy low-volume work that adds no mass, while hypertrophy continues to about 18 to 20 weekly sets per muscle and fat loss needs an energy deficit with high protein; the concurrent-training evidence shows growing strength volume blunts the explosive strength running speed relies on. The two prescriptions do not align.",
+      "confidence": "moderate",
+      "citation": {
+        "title": "American College of Sports Medicine Position Stand. Resistance Training Prescription for Muscle Function, Hypertrophy, and Physical Performance in Healthy Adults: An Overview of Reviews",
+        "authors": "Currier BS, D'Souza AC, Fiatarone Singh MA, et al.",
+        "year": 2026,
+        "venue": "Medicine and Science in Sports and Exercise",
+        "type": "position-stand",
+        "doi_or_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC12965823/",
+        "retrieved_at": "2026-12-02T00:00:00Z"
+      }
+    }
+  ],
+  "summary_tier_a": "Injury cushioning rests on specific moves, not on lifting in general: eccentric hamstring curls (Nordic) roughly halve hamstring strains, a hip and core program cut overuse injuries in novice runners while an ankle and foot program did not, hip abduction work tracks with lower knee and ITB injury, and calf and Achilles loading builds the tendon that takes every step. Adding runner strength does not change body composition: it adds no mass and does not raise VO2max. Body composition is driven by energy balance and protein, and a muscle or ripped goal needs a hypertrophy dose and often an energy deficit, both of which trade against running economy and recovery. This means the runner strength plan and a ripped or muscular goal are separate goals, and the runner strength change does not serve the muscle goal.",
+  "unverified": [
+    "No runner trial tests a combined hypertrophy and running plan against a running-only plan for body composition, so the trade-off is reasoned from the separate hypertrophy, concurrent-training and energy-availability evidence rather than from one runner body-composition trial.",
+    "Hip abductor strengthening reliably raises strength but its effect on running mechanics in healthy runners is mixed, and the clearest mechanics benefits are shown in symptomatic runners (patellofemoral pain, medial tibial stress syndrome)."
+  ],
+  "notes": "Reuses cited evidence already in the corpus: wave-5/13a (Nordic, hip abductor, posterior chain, calf, concurrent training), wave-5/13b (interference, injury prevention, hip thrust), wave-5/13d (Run RCT, balance, Achilles), wave-5/13e (hip abduction machine, posterior chain), wave-1/3b (body composition unaffected, concurrent running interference), wave-3/9a (protein, energy availability). The separate-goal recommendation is recorded in docs/decisions.md."
+}

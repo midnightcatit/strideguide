@@ -192,6 +192,16 @@ describe('strength variety: rotation', () => {
 		// The squat slot is not one fixed machine across weeks.
 		expect(squats.size).toBeGreaterThan(1);
 	});
+
+	it('fills the long-session lower slot with posterior-chain work', () => {
+		// Each sequence gives its long-session lower slot to the posterior-chain
+		// pattern (hip abduction and adduction), which the machine tier supplies,
+		// so a full session carries the hip abductor work the research rates highly
+		// for runners (research/wave-13/18b).
+		for (const s of strengthOf(base)) {
+			expect(patternsOf(s)).toContain('posterior-chain');
+		}
+	});
 });
 
 describe('strength variety: the lean pill', () => {
@@ -241,9 +251,9 @@ describe('strength variety: the lean pill', () => {
 
 describe('strength variety: within-phase progression', () => {
 	const BANDS: Record<string, [number, number]> = {
-		base: [10, 12],
-		build: [8, 10],
-		peak: [6, 8],
+		base: [8, 10],
+		build: [6, 8],
+		peak: [4, 6],
 	};
 
 	it('ramps reps across a phase and resets at the phase change', () => {

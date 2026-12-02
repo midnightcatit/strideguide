@@ -27,9 +27,12 @@ A plan flows through these stages:
    (base, build, peak, taper, post-race recovery), builds the weekly volume and long-run curve,
    derives training paces from VDOT, and lays out running, strength and mobility sessions. It
    computes every distance, pace, duration and count. A strength session is full-body with a lean
-   over a fixed lower-body spine (a squat pattern, a hip hinge, knee flexion, calf work), and each
-   set takes its rest from a band by phase and level, written into the sequence as an explicit rest
-   card after every set. A plyometric set always takes at least 90 seconds, above the band. The
+   over a fixed lower-body spine (a squat pattern, a hip hinge, knee flexion, calf work), with the
+   posterior-chain pattern (hip abduction and adduction) filling the long-session lower slot. It
+   runs two to three sets of heavy reps, the band the running-economy evidence supports (base 8 to
+   10, build 6 to 8, peak 4 to 6, research/wave-13/18a). Each set takes its rest from a band by
+   phase and level, written into the sequence as an explicit rest card after every set. A
+   plyometric set always takes at least 90 seconds, above the band. The
    card after a move's final set is the pause before the next move, and the final set of the final
    move runs into the cool-down, which takes no rest card. The session length the schedule reserves
    is the sum of its parts, work plus rest. Mobility picks the focus from the runner's answers (a

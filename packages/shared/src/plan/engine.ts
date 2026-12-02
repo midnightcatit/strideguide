@@ -2718,29 +2718,35 @@ export function generatePlan(input: PlanInput): PlanDraft {
  * The sets a strength session runs, from the runner's level, nudged one notch by
  * the model's week emphasis. The model only names an intent; the engine owns the
  * count and keeps it in a sane band, so a shaped week never writes a number.
- * Base carries the full dose; build and peak cut a set for the maintenance dose
- * with the load kept; the taper's single session is short
- * (research/wave-7/17a).
+ * The runner dose is two to three sets, the range the 2026 ACSM position stand
+ * finds trains strength without added returns past it (two sets beat one, gains
+ * plateau past about two to three, research/wave-13/18a). Base carries the full
+ * dose; build and peak cut a set for the maintenance dose with the load kept;
+ * the taper's single session is short (research/wave-7/17a).
  */
 function strengthSetCount(level: string, phase: string, intent?: StrengthIntent): number {
-	const base = level === 'beginner' ? 2 : level === 'advanced' ? 4 : 3;
+	const base = level === 'beginner' ? 2 : 3;
 	const anchor = phase === 'base' ? base : phase === 'taper' ? 2 : Math.max(2, base - 1);
 	const delta = intent === 'build' ? 1 : intent === 'ease' ? -1 : 0;
-	return clamp(anchor + delta, 2, 5);
+	return clamp(anchor + delta, 2, 3);
 }
 
 /**
- * The rep band for a phase. Base runs higher and light, build sits in the
- * middle, and peak drops to the lowest reps and heaviest effort, so a phase
- * change resets with its drop. Reps then climb from the low to the high end
- * across the phase's own weeks (research/wave-9 adds the progression note).
+ * The rep band for a phase, set in the heavy range running economy responds to.
+ * Meta-analyses find loads at or above about 80 percent of one rep max drive
+ * running economy while light submaximal work does not, and the clearest gains
+ * sit at near maximal loads, so base opens moderate and heavy (about 8 to 10
+ * reps), build sits at 6 to 8, and peak drops to the heaviest effort at 4 to 6
+ * (research/wave-13/18a, 18b). A phase change resets with its drop, and reps then
+ * climb from the low to the high end across the phase's own weeks
+ * (research/wave-9, wave-13/18a).
  */
 const REP_BANDS: Record<string, [number, number]> = {
-	base: [10, 12],
-	build: [8, 10],
-	peak: [6, 8],
-	taper: [8, 8],
-	recovery: [8, 8],
+	base: [8, 10],
+	build: [6, 8],
+	peak: [4, 6],
+	taper: [6, 8],
+	recovery: [8, 10],
 };
 
 /** The strength session context: where the week sits, and the seed and recent moves. */
@@ -2810,9 +2816,9 @@ function strengthSession(
 	// the leg patterns and drops the accessories: an upper-body accessory never
 	// displaces a lower-body pattern (research/wave-7/17a).
 	const circuit = heavySport ? fullCircuit.slice(0, 4) : fullCircuit;
-	// Reps climb across the phase's weeks, so a base block runs 10 then 11 then
-	// 12; the phase change resets with its drop to build's 8 and peak's 6. RPE
-	// drifts up a point across the phase as the reps climb.
+	// Reps climb across the phase's weeks, so a base block runs 8 then 9 then 10;
+	// the phase change resets with its drop to build's 6 and peak's 4. RPE drifts
+	// up a point across the phase as the reps climb.
 	const band = REP_BANDS[phase] ?? [8, 10];
 	const progress = ctx.phaseWeeks > 1 ? ctx.weekInPhase / (ctx.phaseWeeks - 1) : 0;
 	const reps = Math.round(band[0] + (band[1] - band[0]) * progress);
