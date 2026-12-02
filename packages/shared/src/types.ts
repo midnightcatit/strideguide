@@ -339,6 +339,12 @@ export interface SessionPrescription {
 	/** For strength sessions. */
 	blocks?: StrengthSet[];
 	/**
+	 * For strength sessions: the phase's rep band, [low, high]. The high end is
+	 * the target a logged move must clear, at the target effort, for the 2-for-2
+	 * load bump. Absent on older sessions, which the UI reads as no band.
+	 */
+	repBand?: [number, number];
+	/**
 	 * The day's lean, as the body parts it adds, joined with " + " and most
 	 * emphasized first (at most three), or "full body" for an unleaned day.
 	 * Shown as a pill so the composition title and the lean never clash.

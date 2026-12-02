@@ -12,6 +12,7 @@
 	import PreviewSheet from '$lib/components/PreviewSheet.svelte';
 	import NotesSheet from '$lib/components/NotesSheet.svelte';
 	import { mergeSessionWhy } from '$lib/sessionWhy';
+	import { loadAdviceNote } from '$lib/strengthLoad';
 	import { isStarted } from '$lib/started.svelte';
 	import { store } from '$lib/planStore.svelte';
 	import { prefs } from '$lib/prefs.svelte';
@@ -506,6 +507,7 @@
 						{#each visibleRows as row, i (i)}
 							{@const info = rowInfo(row.label)}
 							{@const detail = stepDetail(row.label)}
+							{@const adviceNote = loadAdviceNote(row.label)}
 							<li>
 								<button
 									type="button"
@@ -519,6 +521,9 @@
 										<span class="tabular text-sm text-steel" aria-hidden="true">{openRow === `r${i}` ? '−' : '+'}</span>
 									</span>
 								</button>
+								{#if adviceNote}
+									<p class="px-3 pt-1 text-xs leading-relaxed text-steel">{adviceNote}</p>
+								{/if}
 								{#if openRow === `r${i}`}
 									{#if detail}
 										<div class="mt-1"><ExerciseDetail {...detail} /></div>
@@ -533,6 +538,7 @@
 										{#each row.sub as s, si (si)}
 											{@const sinfo = rowInfo(s.label)}
 											{@const sdetail = stepDetail(s.label)}
+											{@const sAdvice = loadAdviceNote(s.label)}
 											<li>
 												<button
 													type="button"
@@ -546,6 +552,9 @@
 														<span class="tabular text-steel" aria-hidden="true">{openRow === `s${i}-${si}` ? '−' : '+'}</span>
 													</span>
 												</button>
+												{#if sAdvice}
+													<p class="px-3 pt-1 text-xs leading-relaxed text-steel">{sAdvice}</p>
+												{/if}
 												{#if openRow === `s${i}-${si}`}
 													{#if sdetail}
 														<div class="mt-1"><ExerciseDetail {...sdetail} /></div>

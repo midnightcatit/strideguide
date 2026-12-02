@@ -19,6 +19,25 @@ export interface ScheduleBlock {
 	end: string;
 }
 
+/**
+ * The last logged work on one move: the working weight and the top set's reps,
+ * with the count of consecutive sessions that cleared the top of the rep band at
+ * the target effort. The log sheet prefills from it and the 2-for-2 rule reads
+ * the count. Keyed by the move's name in the prefs JSON.
+ */
+export interface StrengthLoadEntry {
+	/** The working weight, in kg. */
+	weightKg: number;
+	/** The top set's reps. */
+	reps: number;
+	/** The session effort, when the runner set one. */
+	rpe?: number;
+	/** Consecutive sessions that cleared the top of the band at the target effort. */
+	hits: number;
+	/** When the entry was last written. */
+	at?: string;
+}
+
 export interface Prefs {
 	units: Units;
 	/** 0 = Monday, 1 = Sunday. */
@@ -85,6 +104,13 @@ export interface Prefs {
 	 * days alone. The plan engine places sessions inside these windows when present.
 	 */
 	schedule?: ScheduleBlock[];
+	/**
+	 * The last weight and reps the runner logged per move, keyed by the move's
+	 * name, so the log sheet can prefill what they lifted last time and the
+	 * 2-for-2 rule can nudge the load up. The same user-scoped prefs JSON the
+	 * other small settings live in, so it follows the runner across devices.
+	 */
+	strengthLoads?: Record<string, StrengthLoadEntry>;
 }
 
 export const DEFAULT_PREFS: Prefs = { units: 'imperial', weekStart: 0 };

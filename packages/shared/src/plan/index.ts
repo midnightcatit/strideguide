@@ -6,6 +6,7 @@ export * from './muscle-groups';
 export * from './bodyweight';
 export * from './exercises';
 export * from './catalog';
+export * from './strength-load';
 export * from './gyms';
 export * from './move-media';
 export * from './mobility';

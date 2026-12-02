@@ -60,6 +60,7 @@ async function applyPrefs(): Promise<void> {
 		prefs.connectNudgeDismissed = res.prefs.connectNudgeDismissed;
 		prefs.schedule = res.prefs.schedule;
 		prefs.loadModel = res.prefs.loadModel;
+		prefs.strengthLoads = res.prefs.strengthLoads;
 		prefsState.loaded = true;
 		prefsState.failed = false;
 	} catch {

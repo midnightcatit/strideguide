@@ -11,6 +11,7 @@ import {
 	loadModelSchema,
 	machineItemsSchema,
 	scheduleSchema,
+	strengthLoadsSchema,
 } from '../lib/prefs-schema';
 import { changeStoredPrefs, d1PrefsStore } from '../lib/prefs-store';
 import { schema } from '../db';
@@ -58,6 +59,7 @@ settings.put(
 			connectNudgeDismissed: z.boolean().optional(),
 			schedule: scheduleSchema.optional(),
 			loadModel: loadModelSchema.optional(),
+			strengthLoads: strengthLoadsSchema.optional(),
 		}),
 	),
 	async (c) => {
