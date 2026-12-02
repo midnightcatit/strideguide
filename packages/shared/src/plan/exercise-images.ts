@@ -1,7 +1,14 @@
 /**
  * Exercise images: one still per exercise, keyed by our catalog slug and served
- * straight from apps/web/static/exercises/<muscle-group>/<slug>.webp. Harvested
- * from Calistree datasheets (see research/wave-8). No em dashes.
+ * straight from apps/web/static/exercises/<muscle-group>/<slug>.webp.
+ *
+ * Sources and licences: the bulk of the manifest was harvested from Calistree
+ * datasheets (research/wave-8). Calistree's library is free to browse and use in
+ * your own training, but it publishes no redistribution licence, so those stills
+ * are flagged for a licensing review and should not be treated as clear to
+ * relicense. Later additions that needed new media come from yuhonas/
+ * free-exercise-db (Unlicense, public domain), named in the comment beside each
+ * entry. No em dashes.
  */
 
 export interface ExerciseImage {
@@ -22,6 +29,8 @@ export const EXERCISE_IMAGES: Record<string, ExerciseImage> = {
 	'arm-circles': { path: '/exercises/other/arm-circles.webp', group: 'other' },
 	'arnold-press': { path: '/exercises/shoulders/arnold-press.webp', group: 'shoulders' },
 	'assisted-nordic-curl': { path: '/exercises/legs/assisted-nordic-curl.webp', group: 'legs' },
+	// free-exercise-db "Band Assisted Pull-Up" (Unlicense).
+	'assisted-pull-up-dip': { path: '/exercises/back/assisted-pull-up-dip.webp', group: 'back' },
 	'assisted-reverse-nordic': { path: '/exercises/legs/assisted-reverse-nordic.webp', group: 'legs' },
 	'back-extension': { path: '/exercises/back/back-extension.webp', group: 'back' },
 	'back-extension-reverse-hyper': { path: '/exercises/back/back-extension-reverse-hyper.webp', group: 'back' },
@@ -32,6 +41,8 @@ export const EXERCISE_IMAGES: Record<string, ExerciseImage> = {
 	'banded-hamstring-curl-standing': { path: '/exercises/legs/banded-hamstring-curl-standing.webp', group: 'legs' },
 	'banded-hip-adduction': { path: '/exercises/legs/banded-hip-adduction.webp', group: 'legs' },
 	'banded-knee-drive': { path: '/exercises/legs/banded-knee-drive.webp', group: 'legs' },
+	// free-exercise-db "Seated Band Hamstring Curl" (Unlicense).
+	'banded-leg-curl': { path: '/exercises/legs/banded-leg-curl.webp', group: 'legs' },
 	'banded-rear-delt-fly': { path: '/exercises/shoulders/banded-rear-delt-fly.webp', group: 'shoulders' },
 	'banded-side-leg-raise': { path: '/exercises/glutes/banded-side-leg-raise.webp', group: 'glutes' },
 	'banded-single-lat-pulldown': { path: '/exercises/back/banded-single-lat-pulldown.webp', group: 'back' },
@@ -77,6 +88,8 @@ export const EXERCISE_IMAGES: Record<string, ExerciseImage> = {
 	'dumbbell-overhead-press': { path: '/exercises/back/dumbbell-overhead-press.webp', group: 'back' },
 	'dumbbell-reverse-lunge': { path: '/exercises/glutes/dumbbell-reverse-lunge.webp', group: 'glutes' },
 	'dumbbell-row': { path: '/exercises/back/dumbbell-row.webp', group: 'back' },
+	// free-exercise-db "Dumbbell Step Ups" (Unlicense).
+	'dumbbell-step-up': { path: '/exercises/glutes/dumbbell-step-up.webp', group: 'glutes' },
 	'elbows-supine-plank': { path: '/exercises/core/elbows-supine-plank.webp', group: 'core' },
 	'elevated-glute-bridge': { path: '/exercises/glutes/elevated-glute-bridge.webp', group: 'glutes' },
 	'face-pull': { path: '/exercises/back/face-pull.webp', group: 'back' },
@@ -109,6 +122,8 @@ export const EXERCISE_IMAGES: Record<string, ExerciseImage> = {
 	'incline-dumbbell-bench-press': { path: '/exercises/chest/incline-dumbbell-bench-press.webp', group: 'chest' },
 	'incline-pike-push-up': { path: '/exercises/shoulders/incline-pike-push-up.webp', group: 'shoulders' },
 	'incline-push-up': { path: '/exercises/chest/incline-push-up.webp', group: 'chest' },
+	// free-exercise-db "Split Squats" (Unlicense).
+	'isometric-split-squat-hold': { path: '/exercises/glutes/isometric-split-squat-hold.webp', group: 'glutes' },
 	'jackknife-pull-up': { path: '/exercises/back/jackknife-pull-up.webp', group: 'back' },
 	'jump-rope': { path: '/exercises/legs/jump-rope.webp', group: 'legs' },
 	'jumping-deep-squat': { path: '/exercises/legs/jumping-deep-squat.webp', group: 'legs' },
@@ -133,6 +148,8 @@ export const EXERCISE_IMAGES: Record<string, ExerciseImage> = {
 	'leg-press-single-leg-variation': { path: '/exercises/glutes/leg-press-single-leg-variation.webp', group: 'glutes' },
 	'leg-swings-front-to-back': { path: '/exercises/other/leg-swings-front-to-back.webp', group: 'other' },
 	'leg-swings-side-to-side': { path: '/exercises/other/leg-swings-side-to-side.webp', group: 'other' },
+	// free-exercise-db "Barbell Step Ups" (Unlicense).
+	'loaded-step-up': { path: '/exercises/glutes/loaded-step-up.webp', group: 'glutes' },
 	'lunge-knee-crunch': { path: '/exercises/legs/lunge-knee-crunch.webp', group: 'legs' },
 	'lying-bent-legs-windshield-wiper': { path: '/exercises/core/lying-bent-legs-windshield-wiper.webp', group: 'core' },
 	'lying-hip-adduction': { path: '/exercises/legs/lying-hip-adduction.webp', group: 'legs' },
@@ -164,6 +181,8 @@ export const EXERCISE_IMAGES: Record<string, ExerciseImage> = {
 	'reverse-hyperextension': { path: '/exercises/glutes/reverse-hyperextension.webp', group: 'glutes' },
 	'reverse-lunge': { path: '/exercises/glutes/reverse-lunge.webp', group: 'glutes' },
 	'reverse-nordic': { path: '/exercises/legs/reverse-nordic.webp', group: 'legs' },
+	// free-exercise-db "Rowing, Stationary" (Unlicense).
+	'rowing-machine': { path: '/exercises/other/rowing-machine.webp', group: 'other' },
 	'seated-ankle-pull': { path: '/exercises/legs/seated-ankle-pull.webp', group: 'legs' },
 	'seated-butterfly-adductor-stretch': { path: '/exercises/other/seated-butterfly-adductor-stretch.webp', group: 'other' },
 	'seated-cable-row': { path: '/exercises/back/seated-cable-row.webp', group: 'back' },
@@ -188,6 +207,8 @@ export const EXERCISE_IMAGES: Record<string, ExerciseImage> = {
 	'skater-jump': { path: '/exercises/glutes/skater-jump.webp', group: 'glutes' },
 	'sliding-leg-curl': { path: '/exercises/back/sliding-leg-curl.webp', group: 'back' },
 	'smith-machine-squat': { path: '/exercises/glutes/smith-machine-squat.webp', group: 'glutes' },
+	// free-exercise-db "Split Jump" (Unlicense).
+	'split-jump': { path: '/exercises/legs/split-jump.webp', group: 'legs' },
 	'stability-ball-hamstring-curl': { path: '/exercises/legs/stability-ball-hamstring-curl.webp', group: 'legs' },
 	'stability-ball-plank-tuck': { path: '/exercises/core/stability-ball-plank-tuck.webp', group: 'core' },
 	'standing-ankle-eversion-and-inversion': { path: '/exercises/legs/standing-ankle-eversion-and-inversion.webp', group: 'legs' },
@@ -205,6 +226,8 @@ export const EXERCISE_IMAGES: Record<string, ExerciseImage> = {
 	'supine-hamstring-stretch-with-strap': { path: '/exercises/other/supine-hamstring-stretch-with-strap.webp', group: 'other' },
 	'thoracic-rotation': { path: '/exercises/other/thoracic-rotation.webp', group: 'other' },
 	'thoracic-rotations-quadruped-t-spine': { path: '/exercises/chest/thoracic-rotations-quadruped-t-spine.webp', group: 'chest' },
+	// free-exercise-db "Inverted Row with Straps" (Unlicense).
+	'trx-row': { path: '/exercises/back/trx-row.webp', group: 'back' },
 	'tibialis-raise': { path: '/exercises/legs/tibialis-raise.webp', group: 'legs' },
 	'tiptoe-walk': { path: '/exercises/legs/tiptoe-walk.webp', group: 'legs' },
 	'tricep-extension': { path: '/exercises/chest/tricep-extension.webp', group: 'chest' },
@@ -226,7 +249,6 @@ export const EXERCISE_IMAGES: Record<string, ExerciseImage> = {
 export const EXERCISE_IMAGES_MISSING: string[] = [
 	'broad-jump',
 	'pike-press',
-	'split-jump',
 ];
 
 /** The image for an exercise slug, or undefined when it has none. */
@@ -234,4 +256,33 @@ export function exerciseImage(slug?: string): ExerciseImage | undefined {
 	return slug && Object.prototype.hasOwnProperty.call(EXERCISE_IMAGES, slug)
 		? EXERCISE_IMAGES[slug]
 		: undefined;
+}
+
+/**
+ * The slug the manifest keys on: lower case, runs of anything that is not a
+ * letter or digit become a single hyphen, and the ends are trimmed.
+ */
+export function slugifyExercise(name: string): string {
+	return name
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '');
+}
+
+/** The image path for a move or drill name, or undefined when it has none. */
+export function exerciseImageForName(name?: string): string | undefined {
+	return name ? exerciseImage(slugifyExercise(name))?.path : undefined;
+}
+
+/**
+ * The first image among the labels that has one, or undefined. A run step
+ * simply has no image, which is fine: callers show an image only where the
+ * manifest carries one.
+ */
+export function exerciseImageForLabels(labels: readonly string[]): string | undefined {
+	for (const label of labels) {
+		const image = exerciseImage(slugifyExercise(label));
+		if (image) return image.path;
+	}
+	return undefined;
 }

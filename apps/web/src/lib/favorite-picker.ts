@@ -8,8 +8,9 @@
 
 import {
 	BODY_PARTS,
-	exerciseImage,
+	exerciseImageForLabels,
 	NAMED_WORKOUTS,
+	slugifyExercise,
 	bodyPartsForWorkout,
 	matchesBodyPart,
 	WORKOUT_LIBRARY,
@@ -50,6 +51,8 @@ export interface FavoriteWorkoutRef {
 	bodyParts?: BodyPart[];
 	/** The exercise still to show, when the workout resolves to one. */
 	imagePath?: string;
+	/** True for a named recipe the coach curates, so the picker can tag it. */
+	curated?: boolean;
 }
 
 /**
@@ -81,13 +84,12 @@ export function composerCategoryForFilter(filter: FavoriteCategory | 'all'): Cus
 	return filter === 'run' ? 'running' : filter;
 }
 
-/** Lowercase a name to the slug shape the exercise image manifest uses. */
-export function slugifyExercise(name: string): string {
-	return name
-		.toLowerCase()
-		.replace(/[^a-z0-9]+/g, '-')
-		.replace(/^-+|-+$/g, '');
-}
+/**
+ * The slug shape the exercise image manifest uses. Kept as a re-export so the
+ * picker's callers and tests keep one import path while the rule itself lives
+ * with the manifest.
+ */
+export { slugifyExercise };
 
 /**
  * The first image among the labels that has one, or undefined. Labels that name
@@ -95,11 +97,7 @@ export function slugifyExercise(name: string): string {
  * where the manifest carries one.
  */
 export function imageForLabels(labels: readonly string[]): string | undefined {
-	for (const label of labels) {
-		const image = exerciseImage(slugifyExercise(label));
-		if (image) return image.path;
-	}
-	return undefined;
+	return exerciseImageForLabels(labels);
 }
 
 /** The labels of a library workout's main work, which is where its moves live. */
@@ -113,7 +111,10 @@ function libraryWorkLabels(w: LibraryWorkout): string[] {
 	return labels;
 }
 
-/** A library workout as a pick, with its category and its image when one exists. */
+/** The curated recipes, as a set of ids, so a library pick can be tagged. */
+const CURATED_IDS = new Set(NAMED_WORKOUTS.map((w) => w.id));
+
+/** A library workout as a pick, with its category, image and curated tag. */
 export function libraryRef(w: LibraryWorkout): FavoriteWorkoutRef {
 	return {
 		id: w.id,
@@ -124,10 +125,22 @@ export function libraryRef(w: LibraryWorkout): FavoriteWorkoutRef {
 		summary: w.summary,
 		bodyParts: bodyPartsForWorkout(w),
 		imagePath: imageForLabels(libraryWorkLabels(w)),
+		curated: CURATED_IDS.has(w.id),
 	};
 }
 
-/** The curated recipes, as picks. These are the named sessions a runner asks for by name. */export function recipeRefs(): FavoriteWorkoutRef[] {
+/**
+ * Every workout the picker can show, straight from the database, so a runner
+ * can favourite any session the library carries rather than only the curated
+ * recipes. The curated named recipes are tagged, not singled out, so the full
+ * list reads as one library with the coach's picks marked.
+ */
+export function libraryRefs(): FavoriteWorkoutRef[] {
+	return WORKOUT_LIBRARY.map(libraryRef);
+}
+
+/** Only the curated recipes, as picks. Kept for callers that want the picks alone. */
+export function recipeRefs(): FavoriteWorkoutRef[] {
 	return NAMED_WORKOUTS.map(libraryRef);
 }
 

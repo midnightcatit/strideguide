@@ -2,7 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { formatClock } from '@strideguide/shared/units';
 	import type { SessionWhy } from '@strideguide/shared';
-	import { SHORT_WHY, findDrill, findMove, mediaForMove, withRestCards, type MachineExercise } from '@strideguide/shared/plan';
+	import { SHORT_WHY, findDrill, findMove, mediaForMove, exerciseImageForName, withRestCards, type MachineExercise } from '@strideguide/shared/plan';
 	import { api } from '$lib/api';
 	import { collapseRests, type ClientBlock, type ClientLog, type ClientSession, type ClientStep } from '$lib/plan';
 	import { fmtDistance, fmtPaceBand, fmtStepDistance, sessionLabel } from '$lib/prefs.svelte';
@@ -146,6 +146,9 @@
 			return {
 				name: move.name,
 				media: mediaForMove(move.name),
+				// A move with no two-pose demo still has a still, so the drilldown
+				// shows the exercise rather than nothing at all.
+				imagePath: exerciseImageForName(move.name),
 				why: move.why,
 				works: `Works your ${move.muscles.join(' and ')}. ${move.feel}`,
 				form: move.form,
@@ -158,6 +161,7 @@
 			return {
 				name: drill.name,
 				media: mediaForMove(drill.name),
+				imagePath: exerciseImageForName(drill.name),
 				why: drill.why,
 				works: `${drill.feel} Targets ${drill.targets.join(', ')}.`,
 				form: drill.form,

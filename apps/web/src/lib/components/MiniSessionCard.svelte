@@ -2,8 +2,10 @@
 	import { type ClientLog, type ClientSession, formatDuration, sessionTypeLabel } from '$lib/plan';
 	import { fmtDistance, sessionLabel } from '$lib/prefs.svelte';
 	import ModalityMark from '$lib/components/ModalityMark.svelte';
+	import ExerciseThumb from '$lib/components/ExerciseThumb.svelte';
 	import { isStarted } from '$lib/started.svelte';
 	import { isSkipped } from '$lib/skipped.svelte';
+	import { exerciseImageForLabels } from '@strideguide/shared/plan';
 
 	let {
 		session,
@@ -53,6 +55,15 @@
 		if (!p.timeStart) return base;
 		return base ? `${p.timeStart} · ${base}` : p.timeStart;
 	});
+	// A representative still for the session's first move that has one, or nothing,
+	// so a run card is unchanged and a strength card reads at a glance.
+	const image = $derived.by(() => {
+		const labels: string[] = [];
+		for (const block of p.workout?.blocks ?? []) {
+			for (const s of block.steps ?? []) labels.push(s.label);
+		}
+		return exerciseImageForLabels(labels);
+	});
 </script>
 
 <button
@@ -68,9 +79,14 @@
 		<ModalityMark modality={session.modality} type={session.type} size="h-3.5 w-3.5" />
 		<span class="tabular truncate text-[10px] uppercase tracking-wide">{sessionTypeLabel(session.type)}</span>
 	</span>
-	<span class="font-display mt-1 truncate text-sm font-semibold {skipped
-		? 'text-steel line-through decoration-2 decoration-steel/50'
-		: ''}">{sessionLabel(session)}</span>
+	<span class="mt-1 flex items-center gap-1.5">
+		{#if image}
+			<ExerciseThumb {image} alt="" size="h-5 w-5" rounded="rounded" />
+		{/if}
+		<span class="font-display min-w-0 truncate text-sm font-semibold {skipped
+			? 'text-steel line-through decoration-2 decoration-steel/50'
+			: ''}">{sessionLabel(session)}</span>
+	</span>
 	<span class="mt-1.5 flex items-center justify-between gap-2">
 		<span class="tabular truncate text-xs text-steel">{detail}</span>
 		<span class="shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide {statusClass}">{statusLabel}</span>

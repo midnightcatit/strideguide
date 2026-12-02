@@ -259,3 +259,11 @@ w02e	Low lunge to pyramid	Lizard & leg extension	alt-fuzzy:leg extension
 w02f	Downward dog pushup	Downward dog to chaturanga	name-fuzzy:downward dog
 w02g	One-leg dog plank to figure-4 table top	Downward Dog to Figure-4 Side Support Flow	alt-fuzzy:downward dog
 w02h	Downward dog to figure-4 table top	Figure-4 flip, Downward dog figure-4 to reverse table top	name-fuzzy:downward dog
+ext-split-jump	Split jump	Split squat jump	have:split-jump
+ext-dumbbell-step-up	Dumbbell step up		have:dumbbell-step-up
+ext-loaded-step-up	Weighted step up	Loaded step up	have:loaded-step-up
+ext-isometric-split-squat-hold	Isometric split squat	Split squat hold	have:isometric-split-squat-hold
+ext-rowing-machine	Rowing machine	Erg rowing	have:rowing-machine
+ext-trx-row	TRX row	Suspension row	have:trx-row
+ext-banded-leg-curl	Banded leg curl	Seated band hamstring curl	have:banded-leg-curl
+ext-assisted-pull-up-dip	Assisted pull-up / dip	Band assisted pull-up	have:assisted-pull-up-dip

@@ -4,6 +4,7 @@
 		WORKOUT_LIBRARY,
 		bodyPartsForWorkout,
 		bodyPartsIn,
+		exerciseImageForLabels,
 		findMove,
 		moveCategory,
 		matchesBodyPart,
@@ -16,6 +17,7 @@
 	import { prefs } from '$lib/prefs.svelte';
 	import { modal } from '$lib/actions';
 	import WorkoutFilter from '$lib/components/WorkoutFilter.svelte';
+	import ExerciseThumb from '$lib/components/ExerciseThumb.svelte';
 	import type { CustomWorkoutInput } from '$lib/api';
 
 	let {
@@ -92,6 +94,15 @@
 			.join(' ')
 			.toLowerCase();
 		return tokens.every((t) => hay.includes(t));
+	}
+
+	/** The still for a workout's first step that has one. The box below is fixed. */
+	function workoutImage(w: LibraryWorkout): string | undefined {
+		const labels: string[] = [];
+		for (const block of w.workout.blocks) {
+			for (const step of block.steps ?? []) labels.push(step.label);
+		}
+		return exerciseImageForLabels(labels);
 	}
 
 	const byFilter = $derived(
@@ -380,15 +391,18 @@
 							<button
 								type="button"
 								onclick={() => onPick(w)}
-								class="flex h-full w-full flex-col rounded-xl border border-hairline p-3 text-left transition-colors hover:border-signal-ink"
+								class="flex h-full w-full items-start gap-3 rounded-xl border border-hairline p-3 text-left transition-colors hover:border-signal-ink"
 							>
-								<span class="flex flex-wrap items-baseline gap-x-2">
-									<span class="font-display font-medium">{w.title}</span>
-									{#if workoutLengthLabel(w.durationMin)}
-										<span class="tabular text-xs text-steel">· {workoutLengthLabel(w.durationMin)}</span>
-									{/if}
+								<ExerciseThumb image={workoutImage(w)} alt="" size="h-12 w-12" />
+								<span class="min-w-0 flex-1">
+									<span class="flex flex-wrap items-baseline gap-x-2">
+										<span class="font-display font-medium">{w.title}</span>
+										{#if workoutLengthLabel(w.durationMin)}
+											<span class="tabular text-xs text-steel">· {workoutLengthLabel(w.durationMin)}</span>
+										{/if}
+									</span>
+									<span class="mt-1 block text-xs leading-relaxed text-steel">{w.summary}</span>
 								</span>
-								<span class="mt-1 text-xs leading-relaxed text-steel">{w.summary}</span>
 							</button>
 						</li>
 					{/each}

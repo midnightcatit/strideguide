@@ -9,6 +9,8 @@
 	import { sessionWhyLine } from '$lib/sessionWhy';
 	import { strengthPills } from '$lib/sessionPills';
 	import { sessionScheduleLabel } from '$lib/sessionSchedule';
+	import { exerciseImageForLabels } from '@strideguide/shared/plan';
+	import ExerciseThumb from '$lib/components/ExerciseThumb.svelte';
 
 	let {
 		session,
@@ -157,6 +159,15 @@
 	// One clause for the card, from the shared reason: the plan's own reason with
 	// the model's rewording where it passed the gate, the static amount note last.
 	const whyLine = $derived(sessionWhyLine(p));
+	// A representative still for the session's first move that has one. Runs and
+	// sessions with no catalog move carry none, so the card is unchanged for them.
+	const image = $derived.by(() => {
+		const labels: string[] = [];
+		for (const block of p.workout?.blocks ?? []) {
+			for (const s of block.steps ?? []) labels.push(s.label);
+		}
+		return exerciseImageForLabels(labels);
+	});
 </script>
 
 <article
@@ -218,9 +229,14 @@
 			</span>
 		</div>
 
-		<h2 class="font-display mt-1.5 truncate text-xl font-semibold leading-tight {skipped
-			? 'text-steel line-through decoration-2 decoration-steel/50'
-			: ''}">{sessionLabel(session)}</h2>
+		<div class="mt-1.5 flex items-center gap-2.5">
+			{#if image}
+				<ExerciseThumb {image} alt="" size="h-6 w-6" />
+			{/if}
+			<h2 class="font-display min-w-0 truncate text-xl font-semibold leading-tight {skipped
+				? 'text-steel line-through decoration-2 decoration-steel/50'
+				: ''}">{sessionLabel(session)}</h2>
+		</div>
 
 		{#if pills.length || whyLine || p.changeNote}
 			<hr class="my-3 border-hairline" />

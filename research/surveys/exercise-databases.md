@@ -107,6 +107,20 @@ So the honest answer is: use the Compendium for the science of energy cost, use 
 citations. None of those is a peer-reviewed "workout database", because that artifact does not
 exist in the science community.
 
+## Addendum: Calistree (2026-12-02)
+
+Calistree (https://calistree.app) is the source of the exercise stills and
+two-pose demo frames already committed under `apps/web/static/exercises` and
+`apps/web/static/moves` (PR #311, see research/wave-8). Its site states the
+exercise library is "freely available for everyone to enjoy and use in their
+training". That is a personal-use statement, not a redistribution licence:
+Calistree publishes no open licence or `LICENSE` file for its media, and the
+images are served from its own app. Verdict: the Calistree-sourced assets are
+**not clearly safe to redistribute in a commercial product**, and should be
+migrated to a licence-safe source (free-exercise-db, Unlicense, first choice;
+RepDB free tier with attribution as fallback). See
+research/wave-8/media-backfill.md for the full note and the migration plan.
+
 ## Sources
 
 - yuhonas/free-exercise-db, README and LICENSE.md, https://github.com/yuhonas/free-exercise-db
