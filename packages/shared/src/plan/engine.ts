@@ -1666,11 +1666,18 @@ export function generatePlan(input: PlanInput): PlanDraft {
 
 	// The days right after a race are race recovery, not training, scaled by race
 	// distance (research/wave-11/race-recovery.md). The race is a fixed calendar
-	// event, so the run-free window is measured in absolute days from the race
-	// rather than within one week: a race on a week's last day pushes the window
-	// into the first recovery week, and a race on its first day leaves the whole
-	// week as tail.
-	const raceRestDays = input.profile.raceRecovery?.restDays ?? 0;
+	// event, so the windows are measured in absolute days from the race rather
+	// than within one week: a race on a week's last day pushes the window into
+	// the first recovery week, and a race on its first day leaves the whole week
+	// as tail. Two windows come from the profile: the run-free days, and the
+	// within them the days that also carry no lower-body strength. Both are the
+	// owner's spec, deliberately more conservative than the evidence
+	// (docs/decisions.md).
+	const raceNoRunDays = input.profile.raceRecovery?.noRunDays ?? 0;
+	const raceNoLowerBodyDays = Math.min(
+		input.profile.raceRecovery?.noLowerBodyStrengthDays ?? 0,
+		raceNoRunDays,
+	);
 	const raceAbsoluteDay =
 		raceCovered &&
 		raceWeekIndex !== undefined &&
@@ -1679,12 +1686,31 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		RACE_DISTANCE_KM[input.profile.slug] !== undefined
 			? raceWeekIndex * 7 + toOffset(raceDay)
 			: undefined;
-	// True for the run-free days after the race: rest, walking or mobility only.
-	const inRaceRestWindow = (week: number, day: number): boolean => {
-		if (raceAbsoluteDay === undefined || raceRestDays <= 0) return false;
-		const daysAfter = week * 7 + toOffset(day) - raceAbsoluteDay;
-		return daysAfter > 0 && daysAfter <= raceRestDays;
+	// The days after the race in absolute days, or undefined when there is no
+	// covered race to measure from. The day after the race is day one.
+	const daysAfterRace = (week: number, day: number): number | undefined =>
+		raceAbsoluteDay === undefined ? undefined : week * 7 + toOffset(day) - raceAbsoluteDay;
+	// True for the run-free days after the race: rest, mobility or upper-body
+	// strength only, never a run.
+	const inNoRunWindow = (week: number, day: number): boolean => {
+		if (raceNoRunDays <= 0) return false;
+		const daysAfter = daysAfterRace(week, day);
+		return daysAfter !== undefined && daysAfter > 0 && daysAfter <= raceNoRunDays;
 	};
+	// True inside the run-free window for the days that also carry no lower-body
+	// strength: stretching, mobility and upper-body strength only.
+	const inNoLowerBodyWindow = (week: number, day: number): boolean => {
+		if (raceNoLowerBodyDays <= 0) return false;
+		const daysAfter = daysAfterRace(week, day);
+		return daysAfter !== undefined && daysAfter > 0 && daysAfter <= raceNoLowerBodyDays;
+	};
+
+	// The runner's mobility plan, read once: the recovery window below uses it to
+	// know whether the runner already gets stretching in a given week, and the
+	// week loop reuses it for the normal placement.
+	const flex = input.baseline.flexibility;
+	const flexGap = flex ? Math.max(0, flex.goal - flex.current) : 0;
+	const mobility = mobilityPrescription(flexGap, input.baseline);
 
 	const weeks: PlannedWeek[] = [];
 	// The same window problem repeats every week, so placement notes are gathered
@@ -1861,8 +1887,17 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		// week is easy running, and a beginner meets quality once the easy base has
 		// grown.
 		const experience = input.baseline.experience ?? 'beginner';
+		// A race week keeps its single sharpener even when the taper has taken its
+		// volume under the floor: the week is short by design and the tune-up is
+		// the point, the same reason the taper is left out of the "easy only week"
+		// rule below. Without this an eased build can nudge the week under the
+		// floor, drop the sharpener and hand its volume to easy running instead.
 		const qualityCap =
-			hasQuality && volume >= QUALITY_MIN_VOLUME_KM ? (experience === 'beginner' ? 1 : 2) : 0;
+			hasQuality && (volume >= QUALITY_MIN_VOLUME_KM || isRaceWeek)
+				? experience === 'beginner'
+					? 1
+					: 2
+				: 0;
 		// A genuinely short week (fewer than two real runs fit in it) is easy
 		// running: a quality session or a long run would be most of the week on its
 		// own, so neither is worth prescribing. The taper keeps its intensity, so it
@@ -1999,7 +2034,7 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		// still drop a day rather than shrink one into a token jog.
 		if (isRaceWeek) {
 			for (const d of days) {
-				if (!afterRace(d) || inRaceRestWindow(w, d)) continue;
+				if (!afterRace(d) || inNoRunWindow(w, d)) continue;
 				if (!easyDays.includes(d)) easyDays.push(d);
 			}
 		}
@@ -2034,13 +2069,13 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		}
 
 		// The days after the race are race recovery, scaled by race distance. The
-		// first days carry no run at all (rest, walking or mobility), and the
-		// quality and long-run days in the race week's tail become easy runs, the
-		// same way a recovery week drops to easy running. The run-free window is
-		// applied in every week, because a race on a week's last day reaches into
-		// the first recovery week (research/wave-11/race-recovery.md).
+		// first days carry no run at all (rest, mobility or upper-body strength),
+		// and the quality and long-run days in the race week's tail become easy
+		// runs, the same way a recovery week drops to easy running. The run-free
+		// window is applied in every week, because a race on a week's last day
+		// reaches into the first recovery week (research/wave-11/race-recovery.md).
 		if (raceAbsoluteDay !== undefined) {
-			easyDays = easyDays.filter((d) => !inRaceRestWindow(w, d));
+			easyDays = easyDays.filter((d) => !inNoRunWindow(w, d));
 		}
 
 		const load = sportLoad(input);
@@ -2337,6 +2372,33 @@ export function generatePlan(input: PlanInput): PlanDraft {
 			}
 		});
 
+		// The run-free window after a race is recovery, not training: its days
+		// carry recovery strength and mobility, never a run. The strength sits on
+		// the last run-free days, so the strength or stretch day comes as the
+		// window closes and the first easy runs are about to begin, which is the
+		// owner's "the third day is strength or stretching" for a 5k or a 10k.
+		// Nothing in the window is hard, and inside the no-lower-body window the
+		// strength is upper body and core only (research/wave-11/race-recovery.md,
+		// docs/decisions.md).
+		if (raceAbsoluteDay !== undefined && raceNoRunDays > 0) {
+			const windowDays = days.filter((d) => inNoRunWindow(w, d));
+			if (windowDays.length) {
+				const recoveryStrengthDays = new Set(
+					windowDays.slice(-Math.min(strengthCount, windowDays.length)),
+				);
+				windowDays.forEach((d, i) => {
+					if (!recoveryStrengthDays.has(d)) return;
+					sessions.push(
+						recoveryStrengthSession(d, 'AM', input, !inNoLowerBodyWindow(w, d), {
+							week: w,
+							index: i,
+							seed: planSeed,
+						}),
+					);
+				});
+			}
+		}
+
 		// Strength on its own days, in the morning. Every session runs the
 		// full-body lower spine with the day's lean, so the index and the count
 		// go into the session, along with the week and phase position that seed
@@ -2418,9 +2480,6 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		// runs longer when it covers a second part. With no selection the older
 		// vote-driven focus anchors every session, so an existing plan does not
 		// change. The dose rules and the routine data live in mobility-plan.ts.
-		const flex = input.baseline.flexibility;
-		const flexGap = flex ? Math.max(0, flex.goal - flex.current) : 0;
-		const mobility = mobilityPrescription(flexGap, input.baseline);
 		if (mobility && phase !== 'taper') {
 			// The gap sets how often the runner stretches; the model may lean that
 			// frequency by one session either way, kept inside the week.
@@ -2942,6 +3001,94 @@ function strengthSession(
 		// The reserved time is the session's real length, work plus rest, so the
 		// schedule and the length shown both account for the rest cards.
 		durationMin: workout.estimatedDurationMin ?? input.baseline.sessionMinutes ?? 45,
+	};
+}
+
+/**
+ * The recovery window's strength: upper body and core lead, with no heavy
+ * lower-body work at all inside the no-lower-body window and only one light
+ * hinge outside it. A program strength day keeps a lower-body spine by design
+ * (research/wave-7/17a); this session deliberately does not, because the days
+ * after a race are recovery, not training (research/wave-11/race-recovery.md).
+ */
+const RECOVERY_UPPER_FOCUS: StrengthFocus = {
+	id: 'recovery-upper',
+	label: 'upper body and core',
+	title: 'Recovery strength',
+	// Upper-body and core patterns only, repeated so a long circuit stays
+	// upper-body led.
+	patterns: ['push', 'pull', 'core', 'push', 'core', 'pull', 'core', 'push'],
+};
+const RECOVERY_UPPER_LIGHT_LEGS_FOCUS: StrengthFocus = {
+	...RECOVERY_UPPER_FOCUS,
+	// One light hip hinge joins the upper-body and core work once the
+	// no-lower-body window has passed, so the window has some lower-body work
+	// but never a heavy dose.
+	patterns: ['push', 'pull', 'core', 'hinge', 'core', 'push', 'core', 'pull'],
+};
+
+/**
+ * A recovery-strength session for the run-free window after a race. Upper body
+ * and core lead and the effort is easy, with no hard lower-body work and no
+ * loading, so the session keeps the habit without asking the running muscles to
+ * repair and adapt at the same time. `includeLightLower` adds the single light
+ * hinge once the no-lower-body window has passed (research/wave-11/race-recovery.md).
+ */
+function recoveryStrengthSession(
+	day: number,
+	slot: string,
+	input: PlanInput,
+	includeLightLower: boolean,
+	ctx: { week: number; index: number; seed: number },
+): PlannedSession {
+	const mode = input.baseline.equipment ?? 'machines';
+	const level = input.baseline.experience ?? 'beginner';
+	const focus = includeLightLower ? RECOVERY_UPPER_LIGHT_LEGS_FOCUS : RECOVERY_UPPER_FOCUS;
+	const slotSeed = hashSeed(ctx.seed, ctx.week, day, slot, ctx.index);
+	const circuit = buildStrengthCircuit({
+		mode,
+		minutes: input.baseline.sessionMinutes,
+		items: input.equipment,
+		loaded: false,
+		level,
+		machines: input.machines,
+		favorites: input.favoriteMachines,
+		focus,
+		seed: ctx.seed,
+		sessionSeed: slotSeed,
+		cursors: new Map(),
+		recent: [],
+	});
+	const reps = 10;
+	const setCount = 2;
+	const rpe: [number, number] = [3, 4];
+	const workout = strengthWorkout(circuit, reps, setCount, level, 'recovery', rpe);
+	const shape = strengthShape(circuit);
+	const type: SessionArchetype = shape === 'machines' ? 'machine-circuit' : 'full-body-strength';
+	const noun = shape === 'machines' ? 'machines' : 'moves';
+	return {
+		day,
+		slot,
+		modality: 'strength',
+		type,
+		title: 'Recovery strength',
+		purpose:
+			'Gentle upper-body and core strength while the legs recover. Keeps the habit without loading the running muscles.',
+		prescription: {
+			summary: `${circuit.length} ${noun} · ${setCount} × ${reps}, easy effort.`,
+			intensity: 'easy',
+			blocks: circuit.map((m) => ({
+				machine: m.name,
+				sets: Array.from({ length: setCount }, () => ({ reps, weightKg: 0 })),
+			})),
+			targetRpe: rpe,
+			// The parts the circuit leans on, in the same vocabulary the program
+			// strength pill uses, so the card reads honestly for the window.
+			focus: leanFocusLabel(focus.id, circuit),
+			notes: 'Keep it easy. This is recovery, not a training dose: stop well short of failure.',
+			workout,
+		},
+		durationMin: workout.estimatedDurationMin ?? 30,
 	};
 }
 

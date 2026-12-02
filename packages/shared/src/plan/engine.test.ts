@@ -467,9 +467,11 @@ describe('generatePlan (preferences)', () => {
 			baseline: { experience: 'intermediate', strengthDays: 2 },
 		});
 		const strengthCount = (w: PlannedWeek) =>
-			w.sessions.filter((s) => s.modality === 'strength').length;
+			w.sessions.filter((s) => s.modality === 'strength' && s.prescription.intensity !== 'easy')
+				.length;
 		const setsIn = (w: PlannedWeek) =>
-			w.sessions.find((s) => s.modality === 'strength')!.prescription.blocks![0]!.sets.length;
+			w.sessions.find((s) => s.modality === 'strength' && s.prescription.intensity !== 'easy')!
+				.prescription.blocks![0]!.sets.length;
 		// Base carries the full requested count and the full set dose.
 		const baseWeeks = p.weeks.filter((w) => w.phase === 'base');
 		expect(baseWeeks.length).toBeGreaterThan(0);
@@ -1714,13 +1716,21 @@ describe('race-relative long run and post-race recovery', () => {
 		const peakVol = Math.max(...p.weeks.slice(0, raceWeek + 1).map((w) => w.targetVolumeKm));
 		for (const w of after) {
 			expect(w.phase).toBe('recovery');
-			// Easy running only: no long run, no quality and no strength.
-			expect(w.sessions.every((s) => s.type === 'easy' || s.type === 'mobility')).toBe(true);
+			// Easy running, mobility, and the window's recovery strength: no long
+			// run and no hard strength (research/wave-11/race-recovery.md).
+			expect(
+				w.sessions.every(
+					(s) =>
+						s.type === 'easy' ||
+						s.type === 'mobility' ||
+						(s.modality === 'strength' && s.prescription.intensity === 'easy'),
+				),
+			).toBe(true);
 			expect(w.targetVolumeKm).toBeLessThan(peakVol);
 		}
 	});
 
-	it('keeps every available day working in a recovery week, even on a two-day plan', () => {
+	it('keeps the recovery week easy, with the run-free window the only days off', () => {
 		const p = generatePlan({
 			profile: half,
 			baseline: { experience: 'intermediate' },
@@ -1728,16 +1738,26 @@ describe('race-relative long run and post-race recovery', () => {
 			startDate: '2026-11-30',
 			targetDate: '2027-04-01',
 		});
-		const recovery = p.weeks.filter((w) => w.phase === 'recovery');
-		expect(recovery.length).toBeGreaterThan(0);
+		const noRunDays = half.raceRecovery!.noRunDays;
+		const raceWeekIdx = p.weeks.findIndex((w) => w.sessions.some((s) => s.type === 'race'));
+		const race = p.weeks[raceWeekIdx]!.sessions.find((s) => s.type === 'race')!;
+		const raceAbs = raceWeekIdx * 7 + race.day;
+		const recovery = p.weeks.slice(raceWeekIdx + 1);
+		expect(recovery.length).toBe(half.recoveryWeeks);
 		for (const w of recovery) {
-			const runDays = w.sessions
-				.filter((s) => s.modality === 'running')
-				.map((s) => s.day)
-				.sort((a, b) => a - b);
-			// The long-run day is not dropped: both available days carry an easy run.
-			expect(runDays).toEqual([0, 4]);
+			const wi = w.weekNumber - 1;
+			// No long run, and every available day outside the run-free window
+			// still carries an easy run rather than going idle.
 			expect(w.sessions.some((s) => s.type === 'long')).toBe(false);
+			for (const d of [0, 4]) {
+				const daysAfter = wi * 7 + d - raceAbs;
+				const carries = w.sessions.some((s) => s.modality === 'running' && s.day === d);
+				if (daysAfter > noRunDays) {
+					expect(carries, `day ${d} of week ${w.weekNumber}`).toBe(true);
+				} else {
+					expect(carries, `day ${d} of week ${w.weekNumber}`).toBe(false);
+				}
+			}
 		}
 	});
 
@@ -1771,6 +1791,13 @@ describe('race-relative long run and post-race recovery', () => {
 
 describe('post-race recovery scales with race distance', () => {
 	const HARD = ['tempo', 'interval', 'hills', 'race-pace', 'threshold'];
+	const SLUGS = ['marathon', 'half-marathon', '10k', '5k'];
+	/** The lower-body patterns a strength circuit holds when it is leg work. */
+	const LOWER_PATTERNS = new Set(['squat', 'hinge', 'knee-flexion', 'knee-extension', 'calf']);
+	const hasLowerBody = (s: PlannedSession) =>
+		(s.prescription.blocks ?? []).some((b) =>
+			LOWER_PATTERNS.has(findMove(b.machine)?.pattern ?? ''),
+		);
 	const racePlan = (slug: string, targetDate: string, availableDays: number[] = [0, 1, 2, 3, 4, 5]) =>
 		generatePlan({
 			profile: GOAL_PROFILES.find((p) => p.slug === slug)!,
@@ -1782,54 +1809,102 @@ describe('post-race recovery scales with race distance', () => {
 	const raceWeekOf = (plan: ReturnType<typeof generatePlan>) => {
 		const week = plan.weeks.find((w) => w.sessions.some((s) => s.type === 'race'))!;
 		const race = week.sessions.find((s) => s.type === 'race')!;
-		return { week, race };
+		return { week, race, raceDate: addDays(week.startDate, race.day) };
 	};
+	/** Every session in the plan with its real ISO date. */
+	const dated = (plan: ReturnType<typeof generatePlan>) =>
+		plan.weeks.flatMap((w) => w.sessions.map((s) => ({ s, date: addDays(w.startDate, s.day) })));
+	/** Whole days from the race date to a session's date. */
+	const daysAfter = (raceDate: string, date: string) =>
+		Math.round((isoToDate(date).getTime() - isoToDate(raceDate).getTime()) / 86_400_000);
+	const windowOf = (slug: string) => GOAL_PROFILES.find((p) => p.slug === slug)!.raceRecovery!;
 
-	it.each(['marathon', 'half-marathon', '10k', '5k'])(
-		'clears quality, the long run and strength from the days after a %s race',
-		(slug) => {
-			// A Monday race, so every other day in the race week falls after it.
-			const { week, race } = raceWeekOf(racePlan(slug, '2027-04-12'));
-			const after = week.sessions.filter((s) => s.day > race.day);
-			expect(after.some((s) => HARD.includes(s.type))).toBe(false);
-			expect(after.some((s) => s.type === 'long')).toBe(false);
-			expect(after.some((s) => s.modality === 'strength')).toBe(false);
-		},
-	);
-
-	it.each(['marathon', 'half-marathon'])(
-		'keeps the day after a %s race off the feet',
-		(slug) => {
-			// The day after a Monday race is Tuesday, which this runner has open.
-			const { week, race } = raceWeekOf(racePlan(slug, '2027-04-12', [0, 1, 2, 3, 4, 5, 6]));
-			expect(week.sessions.some((s) => s.day - race.day === 1 && s.modality === 'running')).toBe(
-				false,
+	it.each(SLUGS)('keeps the %s window run-free, then returns with an easy run', (slug) => {
+		// A Monday race, so the window opens in the race week's own tail.
+		const { noRunDays } = windowOf(slug);
+		const plan = racePlan(slug, '2027-04-12');
+		const { raceDate } = raceWeekOf(plan);
+		const all = dated(plan);
+		for (let k = 1; k <= noRunDays; k++) {
+			const runs = all.filter(
+				(x) => x.date === addDays(raceDate, k) && x.s.modality === 'running' && x.s.type !== 'race',
 			);
-		},
-	);
-
-	it.each(['10k', '5k'])('runs easy, never quality, the day after a %s race', (slug) => {
-		const { week, race } = raceWeekOf(racePlan(slug, '2027-04-12', [0, 1, 2, 3, 4, 5, 6]));
-		const dayAfter = week.sessions.filter((s) => s.day - race.day === 1);
-		expect(dayAfter.some((s) => s.modality === 'running' && s.type === 'easy')).toBe(true);
-		expect(dayAfter.some((s) => HARD.includes(s.type))).toBe(false);
+			expect(runs, `${slug}: a run ${k} day(s) after the race`).toEqual([]);
+		}
+		// The first run back is easy, never a quality session.
+		const back = all.filter(
+			(x) => x.date === addDays(raceDate, noRunDays + 1) && x.s.modality === 'running',
+		);
+		expect(back.length, `${slug}: a run the day the window closes`).toBeGreaterThan(0);
+		for (const x of back) expect(x.s.type, `${slug}: first run back`).toBe('easy');
 	});
 
-	it('carries the run-free window into the week after a race on the last day', () => {
-		// A Sunday race leaves no tail in its own week, so the run-free days after
-		// it open the next week instead. The marathon clears one day, the half two.
-		for (const [slug, restDays] of [
-			['marathon', 1],
-			['half-marathon', 2],
-		] as const) {
+	it.each(SLUGS)(
+		'carries the %s window into the week after a race on the last day',
+		(slug) => {
+			// A Sunday race leaves no tail in its own week, so the run-free days
+			// open the next week instead.
+			const { noRunDays } = windowOf(slug);
 			const plan = racePlan(slug, '2027-04-11', [0, 1, 2, 3, 4, 5, 6]);
-			const { week, race } = raceWeekOf(plan);
-			const raceDate = addDays(week.startDate, race.day);
-			const run = plan.weeks
-				.flatMap((w) => w.sessions.map((s) => ({ s, date: addDays(w.startDate, s.day) })))
-				.find((x) => x.date === addDays(raceDate, restDays) && x.s.modality === 'running');
-			expect(run, `${slug}: a run ${restDays} day(s) after the race`).toBeUndefined();
-		}
+			const { raceDate } = raceWeekOf(plan);
+			const all = dated(plan);
+			const runsToDate = all.filter(
+				(x) => x.s.modality === 'running' && x.s.type !== 'race' && x.date > raceDate,
+			);
+			for (const x of runsToDate) {
+				expect(
+					daysAfter(raceDate, x.date),
+					`${slug}: a run ${daysAfter(raceDate, x.date)} day(s) after the race`,
+				).toBeGreaterThan(noRunDays);
+			}
+		},
+	);
+
+	it.each(SLUGS)('keeps quality and the long run out of the %s tail', (slug) => {
+		const plan = racePlan(slug, '2027-04-12');
+		const { raceDate } = raceWeekOf(plan);
+		const after = dated(plan).filter((x) => x.date > raceDate);
+		expect(after.some((x) => HARD.includes(x.s.type))).toBe(false);
+		expect(after.some((x) => x.s.type === 'long')).toBe(false);
+	});
+
+	it.each(SLUGS)(
+		'puts recovery strength in the %s window, upper-body only in its no-lower-body days',
+		(slug) => {
+			const { noRunDays, noLowerBodyStrengthDays } = windowOf(slug);
+			const plan = racePlan(slug, '2027-04-12');
+			const { raceDate } = raceWeekOf(plan);
+			const all = dated(plan);
+			const inWindow = all.filter((x) => {
+				const k = daysAfter(raceDate, x.date);
+				return k > 0 && k <= noRunDays;
+			});
+			const strength = inWindow.filter((x) => x.s.modality === 'strength');
+			expect(strength.length, `${slug}: recovery strength in the window`).toBeGreaterThan(0);
+			for (const x of strength) {
+				expect(x.s.prescription.intensity, `${slug}: window strength is recovery`).toBe('easy');
+				const k = daysAfter(raceDate, x.date);
+				if (k <= noLowerBodyStrengthDays) {
+					expect(
+						hasLowerBody(x.s),
+						`${slug}: lower-body strength ${k} day(s) after the race`,
+					).toBe(false);
+				}
+			}
+			// No hard strength is left anywhere in the tail.
+			for (const x of all.filter((x) => x.s.modality === 'strength' && x.date > raceDate)) {
+				expect(x.s.prescription.intensity, `${slug}: hard strength after the race`).toBe('easy');
+			}
+		},
+	);
+
+	it('scales the run-free window with race distance', () => {
+		// The owner's spec: two days plus a strength or stretch day for the short
+		// races, a full week for the half, about two weeks for the marathon.
+		expect(windowOf('5k')).toEqual({ noRunDays: 3, noLowerBodyStrengthDays: 2 });
+		expect(windowOf('10k')).toEqual({ noRunDays: 3, noLowerBodyStrengthDays: 2 });
+		expect(windowOf('half-marathon')).toEqual({ noRunDays: 7, noLowerBodyStrengthDays: 4 });
+		expect(windowOf('marathon')).toEqual({ noRunDays: 14, noLowerBodyStrengthDays: 4 });
 	});
 });
 
@@ -2186,10 +2261,11 @@ describe('the week floor follows the goal and the runner (minimums)', () => {
 			targetDate: '2027-05-01',
 		});
 		// The experienced marathon floor, well above a beginner's short-goal week.
-		// The race week is exempt: its days after the race are race recovery and
-		// the race itself is the week's load, not counted here
-		// (research/wave-11/race-recovery.md).
+		// The race week and the post-race recovery weeks are exempt: their days are
+		// recovery, not training, and the run-free window can leave a week with no
+		// running at all (research/wave-11/race-recovery.md).
 		for (const w of p.weeks) {
+			if (w.phase === 'recovery') continue;
 			if (w.sessions.some((s) => s.type === 'race')) continue;
 			expect(w.targetVolumeKm).toBeGreaterThanOrEqual(9);
 		}
