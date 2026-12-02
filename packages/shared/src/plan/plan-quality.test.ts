@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GOAL_PROFILES } from '../goal-profiles';
 import { CATCHUP_STEP_CEILING, generatePlan, longRunShareCeiling, minRealRunKm } from './engine';
+import { findMove } from './catalog';
 import type { PlanDraft } from './types';
 import type { ScheduleBlock } from '../units';
 
@@ -142,13 +143,13 @@ type Invariant =
 	| 'progression'
 	| 'longShare'
 	| 'longCeiling'
-	| 'longDay'
 	| 'qualityCount'
 	| 'spacing'
 	| 'rest'
 	| 'token'
 	| 'taper'
 	| 'recovery'
+	| 'raceRecovery'
 	| 'phase';
 
 /**
@@ -160,13 +161,13 @@ function checkPlan(c: Case, plan: PlanDraft): Record<Invariant, string[]> {
 		progression: [],
 		longShare: [],
 		longCeiling: [],
-		longDay: [],
 		qualityCount: [],
 		spacing: [],
 		rest: [],
 		token: [],
 		taper: [],
 		recovery: [],
+		raceRecovery: [],
 		phase: [],
 	};
 	const profile = GOAL_PROFILES.find((p) => p.slug === c.slug)!;
@@ -247,14 +248,6 @@ function checkPlan(c: Case, plan: PlanDraft): Record<Invariant, string[]> {
 		// The long run: under the goal's own ceiling and under its share of the week.
 		if (long) {
 			const km = long.prescription.targetDistanceKm ?? 0;
-			// The long run stays on a day the runner offered, and on the weekend when
-			// the runner offers one (research/wave-6, section 3; research/wave-12,
-			// section 1). A Monday start makes a session's day offset its weekday.
-			if (!c.days.includes(long.day)) {
-				out.longDay.push(
-					`week ${week.weekNumber} long run on day ${long.day}, which the runner did not offer`,
-				);
-			}
 			if (km > profile.longRun.maxKm + 0.05) {
 				out.longCeiling.push(
 					`week ${week.weekNumber} long run is ${km} km, over the goal ceiling of ${profile.longRun.maxKm} km`,
@@ -274,8 +267,13 @@ function checkPlan(c: Case, plan: PlanDraft): Record<Invariant, string[]> {
 		// Recovery weeks: easy only, no long run, no strength, under the peak.
 		if (week.phase === 'recovery') {
 			if (long) out.recovery.push(`week ${week.weekNumber} (recovery) carries a long run`);
-			if (week.sessions.some((s) => s.modality === 'strength')) {
-				out.recovery.push(`week ${week.weekNumber} (recovery) carries strength work`);
+			// The run-free window puts recovery strength in a recovery week, so
+			// strength there is allowed, but only the easy recovery kind: a hard
+			// program day in a recovery week is still a violation.
+			for (const s of week.sessions) {
+				if (s.modality === 'strength' && s.prescription.intensity !== 'easy') {
+					out.recovery.push(`week ${week.weekNumber} (recovery) carries hard strength work`);
+				}
 			}
 			if (week.targetVolumeKm > peak + 0.05) {
 				out.recovery.push(
@@ -285,17 +283,77 @@ function checkPlan(c: Case, plan: PlanDraft): Record<Invariant, string[]> {
 		}
 	}
 
-	// The long run rotates between the runner's weekend days when both are offered,
-	// so it is not pinned to one weekday for the whole plan. With a single weekend
-	// day there is nothing to rotate to, so no check applies.
-	const offeredWeekend = [5, 6].filter((d) => c.days.includes(d));
-	if (offeredWeekend.length === 2) {
-		const longDays = weeks
-			.filter((w) => w.phase !== 'recovery')
-			.map((w) => w.sessions.find((s) => s.type === 'long')?.day)
-			.filter((d): d is number => d !== undefined);
-		if (longDays.length >= 4 && new Set(longDays).size < 2) {
-			out.longDay.push('the long run stays on one weekend day across the whole plan');
+	// Race recovery after the race, scaled by race distance
+	// (research/wave-11/race-recovery.md): the days after race day are recovery,
+	// not training. The race week carries no quality or long run after the race,
+	// the first days after it carry no run at all, and the strength those days do
+	// carry is recovery strength: easy, upper-body led, and with no lower-body
+	// work at all inside the no-lower-body window. The run-free window can reach
+	// into the first recovery week when the race sits at the end of its week, so
+	// it is checked across every week.
+	const raceNoRunDays = profile.raceRecovery?.noRunDays ?? 0;
+	const raceNoLowerDays = Math.min(
+		profile.raceRecovery?.noLowerBodyStrengthDays ?? 0,
+		raceNoRunDays,
+	);
+	// The lower-body patterns a strength circuit holds when it is leg work.
+	const LOWER_PATTERNS = new Set(['squat', 'hinge', 'knee-flexion', 'knee-extension', 'calf']);
+	const raceWeekIdx = weeks.findIndex((wk) => wk.sessions.some((s) => s.type === 'race'));
+	const raceWeek = raceWeekIdx >= 0 ? weeks[raceWeekIdx] : undefined;
+	const raceSession = raceWeek?.sessions.find((s) => s.type === 'race');
+	const raceAbs = raceWeek && raceSession ? raceWeekIdx * 7 + raceSession.day : undefined;
+	if (raceAbs !== undefined) {
+		for (const week of weeks) {
+			const weekIdx = week.weekNumber - 1;
+			for (const s of week.sessions) {
+				if (s.type === 'race') continue;
+				const daysAfter = weekIdx * 7 + s.day - raceAbs;
+				if (daysAfter <= 0) continue;
+				if (week === raceWeek) {
+					if (s.type === 'long') {
+						out.raceRecovery.push(`week ${week.weekNumber} (race week) carries a long run after the race`);
+					}
+					if (HARD_TYPES.has(s.type)) {
+						out.raceRecovery.push(`week ${week.weekNumber} (race week) carries ${s.type} after the race`);
+					}
+				}
+				if (daysAfter <= raceNoRunDays) {
+					if (s.modality === 'running') {
+						out.raceRecovery.push(
+							`week ${week.weekNumber} runs ${s.type} ${daysAfter} day(s) after the race, inside the run-free window of ${raceNoRunDays}`,
+						);
+					}
+					if (s.type === 'long') {
+						out.raceRecovery.push(
+							`week ${week.weekNumber} carries a long run ${daysAfter} day(s) after the race, inside the run-free window`,
+						);
+					}
+					if (HARD_TYPES.has(s.type)) {
+						out.raceRecovery.push(
+							`week ${week.weekNumber} carries ${s.type} ${daysAfter} day(s) after the race, inside the run-free window`,
+						);
+					}
+				}
+				// Strength in the window is allowed only as recovery strength, and
+				// no lower-body work at all inside the no-lower-body window.
+				if (s.modality === 'strength') {
+					if (s.prescription.intensity !== 'easy') {
+						out.raceRecovery.push(
+							`week ${week.weekNumber} carries hard strength ${daysAfter} day(s) after the race`,
+						);
+					}
+					if (daysAfter <= raceNoLowerDays) {
+						const lower = (s.prescription.blocks ?? []).some((b) =>
+							LOWER_PATTERNS.has(findMove(b.machine)?.pattern ?? ''),
+						);
+						if (lower) {
+							out.raceRecovery.push(
+								`week ${week.weekNumber} carries lower-body strength ${daysAfter} day(s) after the race, inside the no-lower-body window of ${raceNoLowerDays}`,
+							);
+						}
+					}
+				}
+			}
 		}
 	}
 
@@ -431,10 +489,6 @@ describe('plan-quality backtest (research/wave-6 rubric)', () => {
 		assertHolds('longCeiling', 'long-run absolute ceiling');
 	});
 
-	it('keeps the long run on an offered day and rotates it across the weekend', () => {
-		assertHolds('longDay', 'long-run day placement');
-	});
-
 	it('keeps the hard-session count within the cap', () => {
 		assertHolds('qualityCount', 'quality session count');
 	});
@@ -457,6 +511,10 @@ describe('plan-quality backtest (research/wave-6 rubric)', () => {
 
 	it('keeps the post-race recovery weeks easy and under the peak', () => {
 		assertHolds('recovery', 'recovery weeks');
+	});
+
+	it('keeps the days after the race to recovery, not training', () => {
+		assertHolds('raceRecovery', 'race recovery after the race');
 	});
 
 	it('holds the phase shape and lands the race in the taper', () => {

@@ -122,6 +122,13 @@ export interface PlanInput {
 		longRun: { peakFractionOfRace?: number; peakKm?: number; maxKm: number };
 		/** Easy weeks the plan adds after race day. */
 		recoveryWeeks: number;
+		/**
+		 * How the days right after the race are treated, scaled by race distance
+		 * (research/wave-11/race-recovery.md). Absent on a goal with no race. The
+		 * windows are the owner's spec, deliberately more conservative than the
+		 * evidence (docs/decisions.md).
+		 */
+		raceRecovery?: { noRunDays: number; noLowerBodyStrengthDays: number };
 	};
 	baseline: Baseline;
 	/** Available training days, 0 = Monday … 6 = Sunday. */

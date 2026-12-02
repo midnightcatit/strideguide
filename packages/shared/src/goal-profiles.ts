@@ -29,6 +29,15 @@ export const GOAL_PROFILES: GoalProfileData[] = [
 		longRun: { peakFractionOfRace: 0.8, maxKm: 35 },
 		// Two to three easy weeks after the race before training resumes.
 		recoveryWeeks: 3,
+		// The owner's marathon window: no running for about two weeks, stretching
+		// throughout, easing back after week two, and the first four days also
+		// free of lower-body strength. That is 14 run-free days with the first 4
+		// also no lower-body strength. The evidence would allow easy running from
+		// about day two (Martínez-Navarro 2021 started its runs at 48 hours, not
+		// 24), so this is the owner's product choice, deliberately more
+		// conservative than the note (research/wave-11/race-recovery.md,
+		// docs/decisions.md).
+		raceRecovery: { noRunDays: 14, noLowerBodyStrengthDays: 4 },
 	},
 	{
 		slug: 'half-marathon',
@@ -58,6 +67,12 @@ export const GOAL_PROFILES: GoalProfileData[] = [
 		// else. maxKm sits above 21.1 so the cap never clips the target.
 		longRun: { peakFractionOfRace: 1.0, maxKm: 23 },
 		recoveryWeeks: 2,
+		// The owner's half window: a full week with no running, running resumes
+		// in the second week, and the first four days also carry no lower-body
+		// strength. The half's own evidence points at an easy jog from about day
+		// three (Zhou 2026), so the owner's week is the more conservative choice
+		// (docs/decisions.md).
+		raceRecovery: { noRunDays: 7, noLowerBodyStrengthDays: 4 },
 	},
 	{
 		slug: '10k',
@@ -80,6 +95,12 @@ export const GOAL_PROFILES: GoalProfileData[] = [
 		// A 10K long run reaches about 14-16 km, past the race distance.
 		longRun: { peakFractionOfRace: 1.45, maxKm: 16 },
 		recoveryWeeks: 1,
+		// The owner's 10k window: two days with no running, the third day is
+		// strength or stretching, and running resumes from about day four. That is
+		// three run-free days, the first two also with no lower-body strength.
+		// The evidence after a 10k road race is thin, and an easy run the day
+		// after is plausible; the owner chose the rest (docs/decisions.md).
+		raceRecovery: { noRunDays: 3, noLowerBodyStrengthDays: 2 },
 	},
 	{
 		slug: '5k',
@@ -102,6 +123,11 @@ export const GOAL_PROFILES: GoalProfileData[] = [
 		// A 5K leans on quality, so its long run is about twice the race distance.
 		longRun: { peakFractionOfRace: 2.2, maxKm: 12 },
 		recoveryWeeks: 1,
+		// As for the 10k, the owner's 5k window is two days with no running, the
+		// third day strength or stretching, and running from about day four, so
+		// three run-free days with the first two also no lower-body strength. The
+		// evidence here is the thinnest of all (docs/decisions.md).
+		raceRecovery: { noRunDays: 3, noLowerBodyStrengthDays: 2 },
 	},
 	{
 		slug: 'whole-fitness',
