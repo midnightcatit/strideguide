@@ -10,7 +10,83 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
-## Race recovery after a race scales with distance, and the race-week tail is recovery
+## Post-race recovery windows widen to the owner's spec, and the window carries recovery strength
+
+2026-12-02
+
+Decided: the run-free window after a race widens to the owner's spec, and the
+window now carries recovery strength and mobility rather than easy runs. This
+replaces the daily run-free windows and the "easy running only" tail of
+2026-12-01 ("Race recovery after a race scales with distance"). The profile
+`raceRecovery` now carries two windows per distance, both measured in absolute
+days from the race (day after = day one):
+
+- **No running.** 5k and 10k: 3 days. Half: 7 days. Marathon: 14 days.
+- **No lower-body strength** (within the run-free window). 5k and 10k: the first
+  2 days. Half: the first 4 days. Marathon: the first 4 days.
+
+Running resumes only after the no-run window, and the first runs back are easy.
+
+Why the counts: the owner's words are "5k and 10k: 2 days with no running; the
+3rd day is strength or stretching before running resumes (running may resume
+from about day 4)". Day three is itself a strength or stretch day with no run, so
+the run-free window is three days and the first run is day four; encoding it as
+two would let a run land on the strength-or-stretch day. The half is the owner's
+"full week (7 days) with no running", the first four also with no lower-body
+strength (stretching and recovery tactics, upper-body strength only). The
+marathon is "no running for about 1.5 to 2 weeks, stretching throughout, easing
+back into running after week 2".
+
+- **The window's sessions are recovery, not easy runs.** The run-free days carry
+  recovery strength (upper body and core lead, easy effort, no loading, at most
+  one light hip hinge once the no-lower-body window has passed and none inside
+  it) and mobility. The strength sits on the last run-free days, so the strength
+  or stretch day comes as the window closes and the first easy runs begin, which
+  is the owner's "the third day is strength or stretching" for a 5k or a 10k. A
+  strength circuit in the window deliberately does not carry the program
+  lower-body spine: the spine is for training days, and these are not training
+  days.
+- **Stretching follows the runner's own mobility plan.** The engine keeps its
+  rule that mobility appears only when the runner asked for it (a gap, a niggle,
+  a selected part), so the window adds recovery strength for everyone but adds no
+  stretching to a runner who opted out. Where the runner has a mobility plan, the
+  existing recovery-week placement already covers the window.
+- **Nothing in the window is hard.** No quality, no long run, no hard strength,
+  checked across every week because a race on a week's last day pushes the window
+  into the first recovery week.
+- **The taper race week keeps its single sharpener.** The race week now keeps its
+  one quality session even when the taper has taken its volume under the quality
+  floor, so easing a build cannot drop the sharpener and hand the week's volume
+  to easy running instead. This keeps the load model's "never build" guarantee
+  true on the race week.
+
+Why the wider window, and the tradeoff on the record: this is a deliberate
+product choice by the owner, and it is more conservative than the evidence.
+research/wave-11/race-recovery.md would allow earlier, easier movement, and each
+part of the owner's window is longer than what it supports:
+
+- Marathon: easy to steady running from 48 hours did no harm (Martínez-Navarro
+  2021); the owner's two weeks of no running is far longer than that.
+- Half: an easy jog "from about day three" is the reasonable return (Zhou 2026),
+  and rest recovered fastest in that study; the owner's full week is longer than
+  either.
+- 5k and 10k: the evidence is thin, and an easy jog the next day is plausible but
+  not mandated; the owner's three run-free days is a choice, not a finding.
+
+The tradeoff is accepted: a slightly slower return at the five-to-ten kilometre
+end and a much slower one at the marathon end, in exchange for a safer, more
+cautious ramp that the owner wants. The window is a window, not a rigid rule.
+
+Rules out: a run inside the no-run window at any distance; lower-body strength
+inside the no-lower-body window; a quality session, long run or hard strength
+anywhere in the window; forcing stretching on a runner who did not ask for it;
+and the earlier windows (marathon 1 day, half 2 days, 10k and 5k none) from the
+2026-12-01 entry. See `packages/shared/src/goal-profiles.ts` (`raceRecovery` per
+goal), `packages/shared/src/plan/engine.ts` (the window and `recoveryStrengthSession`),
+`packages/shared/src/plan/plan-quality.test.ts` (the `raceRecovery` invariant)
+and research/wave-11/race-recovery.md.
+
+---
 
 2026-12-01
 

@@ -31,7 +31,10 @@ A plan flows through these stages:
    set takes its rest from a band by phase and level, written into the sequence as an explicit rest
    card after every set. A plyometric set always takes at least 90 seconds, above the band. The
    card after a move's final set is the pause before the next move, and the final set of the final
-   move runs into the cool-down, which takes no rest card. The session length the schedule reserves
+   move runs into the cool-down, which takes no rest card. The only session that does not carry the
+   lower-body spine is the recovery strength in the run-free window after a race: it leads on the
+   upper body and core, keeps the effort easy, and drops the spine on purpose because those days are
+   recovery, not training (research/wave-11/race-recovery.md). The session length the schedule reserves
    is the sum of its parts, work plus rest. Mobility picks the focus from the runner's answers (a
    named niggle counts most, then terrain, then the sports they do), anchors it on a fixed first
    hold and a second hold that rotates within the focus, and adds one roaming stretch that cycles
@@ -112,8 +115,8 @@ this table and fails if a listed test is gone, skipped, or turned into an expect
 | rest-days | Every week keeps at least one true rest day, two for a beginner | never schedules a zero-rest week | packages/shared/src/plan/plan-quality.test.ts | hard |
 | no-token-run | No running session is under fifteen minutes, or under the week's real-run floor on a low-volume week | never schedules a token run | packages/shared/src/plan/plan-quality.test.ts | hard |
 | taper-reduction | Volume falls off the peak across the taper and never rises within it | tapers the volume down off the peak | packages/shared/src/plan/plan-quality.test.ts | hard |
-| post-race-recovery-weeks | Post-race recovery weeks carry easy running only and are not heavier than the build peak | keeps the post-race recovery weeks easy and under the peak | packages/shared/src/plan/plan-quality.test.ts | hard |
-| race-recovery-after-race | The days after the race are recovery, not training: no quality, long run or hard strength after the race, and the first days carry no run, scaled by race distance | keeps the days after the race to recovery, not training | packages/shared/src/plan/plan-quality.test.ts | hard |
+| post-race-recovery-weeks | Post-race recovery weeks carry easy running, mobility and the window's recovery strength (easy, upper-body led), and are not heavier than the build peak | keeps the post-race recovery weeks easy and under the peak | packages/shared/src/plan/plan-quality.test.ts | hard |
+| race-recovery-after-race | The days after the race are recovery, not training: no quality or long run after the race, no run inside the run-free window, and the strength there is easy and upper-body led with no lower-body work inside the no-lower-body window, all scaled by race distance | keeps the days after the race to recovery, not training | packages/shared/src/plan/plan-quality.test.ts | hard |
 | phase-shape | A race plan runs base, build, peak and taper, and lands the race in a taper week | holds the phase shape and lands the race in the taper | packages/shared/src/plan/plan-quality.test.ts | hard |
 | load-model-never-builds | The load model may ease or hold a week, never raise it above the engine's curve | a stricter load intent beats an AI build intent, never the other way | packages/shared/src/plan/load-wiring.test.ts | hard |
 | load-model-never-raises | Folding the load read onto the engine shapes only ever lowers a week | lowers an AI build to the model ease, and never raises a week | packages/shared/src/plan/load.test.ts | hard |
