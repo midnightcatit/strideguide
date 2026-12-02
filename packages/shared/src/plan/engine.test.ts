@@ -2052,24 +2052,34 @@ describe('week structure (research/wave-6)', () => {
 		}
 	});
 
-	it('rotates the long run between the offered weekend days, never off them', () => {
-		// Both weekend days offered: the anchor alternates between Saturday and
-		// Sunday across the plan, so the long run does not land on the same weekday
-		// every week, and it never leaves the weekend the runner offered.
-		const p = plan('marathon', { experience: 'intermediate' }, [0, 2, 4, 5, 6]);
-		const longDays = p.weeks
-			.filter((w) => w.phase !== 'recovery')
-			.map((w) => w.sessions.find((s) => s.type === 'long')?.day)
-			.filter((d): d is number => d !== undefined);
-		expect(longDays.length).toBeGreaterThan(4);
-		for (const d of longDays) expect([5, 6]).toContain(d);
-		// Both weekend weekdays appear, so the anchor is not pinned to one day.
-		expect(new Set(longDays).size).toBe(2);
+	it('rotates the long run across the offered days, never off them, a week apart', () => {
+		// All seven days offered: the anchor walks one calendar day at a time
+		// across the week, so the long run does not land on the same weekday every
+		// week, and it never lands on a day the runner did not offer.
+		const p = plan('marathon', { experience: 'intermediate' }, [0, 1, 2, 3, 4, 5, 6]);
+		const longDays = p.weeks.map((w) => w.sessions.find((s) => s.type === 'long')?.day);
+		const present = longDays.filter((d): d is number => d !== undefined);
+		expect(present.length).toBeGreaterThan(6);
+		for (const d of present) {
+			expect(d).toBeGreaterThanOrEqual(0);
+			expect(d).toBeLessThanOrEqual(6);
+		}
+		// Several weekdays appear, so the anchor is not pinned to one day.
+		expect(new Set(present).size).toBeGreaterThanOrEqual(3);
+		// Consecutive long runs stay roughly a week apart: six, seven or eight days.
+		for (let i = 1; i < longDays.length; i++) {
+			const prev = longDays[i - 1];
+			const cur = longDays[i];
+			if (prev === undefined || cur === undefined) continue;
+			const gap = 7 + cur - prev;
+			expect(gap).toBeGreaterThanOrEqual(6);
+			expect(gap).toBeLessThanOrEqual(8);
+		}
 	});
 
-	it('keeps the long run on the only weekend day when the runner offers one', () => {
-		// Mon/Wed/Fri/Sun: Sunday is the only weekend day, so the anchor cannot
-		// rotate off it without leaving the weekend the research places it on.
+	it('holds the long run when the runner offers no adjacent days', () => {
+		// Mon/Wed/Fri/Sun: no two offered days are calendar-adjacent, so any move
+		// would open a five or nine day gap. The anchor holds on the canonical day.
 		const p = plan('marathon', { experience: 'intermediate' }, [0, 2, 4, 6]);
 		const longDays = p.weeks
 			.filter((w) => w.phase !== 'recovery')
@@ -2079,8 +2089,27 @@ describe('week structure (research/wave-6)', () => {
 		for (const d of longDays) expect(d).toBe(6);
 	});
 
+	it('rotates the quality, easy and strength days too, so no session type is pinned', () => {
+		// All seven days offered: as the long run walks, the quality, easy and
+		// strength days follow it, so no session type sits on one weekday all plan.
+		const p = plan('marathon', { experience: 'intermediate' }, [0, 1, 2, 3, 4, 5, 6]);
+		const daysFor = (pred: (s: { type: string; modality: string }) => boolean) =>
+			p.weeks
+				.filter((w) => w.phase === 'build' || w.phase === 'peak')
+				.flatMap((w) => w.sessions.filter(pred).map((s) => s.day));
+		const quality = daysFor((s) => HARD.includes(s.type));
+		const easy = daysFor((s) => s.modality === 'running' && s.type === 'easy');
+		const strength = daysFor((s) => s.modality === 'strength');
+		expect(quality.length).toBeGreaterThan(4);
+		expect(easy.length).toBeGreaterThan(4);
+		expect(strength.length).toBeGreaterThan(4);
+		expect(new Set(quality).size).toBeGreaterThanOrEqual(2);
+		expect(new Set(easy).size).toBeGreaterThanOrEqual(2);
+		expect(new Set(strength).size).toBeGreaterThanOrEqual(2);
+	});
+
 	it('keeps the long run off a quality day when it rotates', () => {
-		const p = plan('marathon', { experience: 'intermediate' }, [0, 2, 4, 5, 6]);
+		const p = plan('marathon', { experience: 'intermediate' }, [0, 1, 2, 3, 4, 5, 6]);
 		for (const w of p.weeks.filter((x) => x.phase !== 'recovery')) {
 			const long = w.sessions.find((s) => s.type === 'long');
 			if (!long) continue;

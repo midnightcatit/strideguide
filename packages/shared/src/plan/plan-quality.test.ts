@@ -143,6 +143,7 @@ type Invariant =
 	| 'progression'
 	| 'longShare'
 	| 'longCeiling'
+	| 'longDay'
 	| 'qualityCount'
 	| 'spacing'
 	| 'rest'
@@ -161,6 +162,7 @@ function checkPlan(c: Case, plan: PlanDraft): Record<Invariant, string[]> {
 		progression: [],
 		longShare: [],
 		longCeiling: [],
+		longDay: [],
 		qualityCount: [],
 		spacing: [],
 		rest: [],
@@ -248,6 +250,13 @@ function checkPlan(c: Case, plan: PlanDraft): Record<Invariant, string[]> {
 		// The long run: under the goal's own ceiling and under its share of the week.
 		if (long) {
 			const km = long.prescription.targetDistanceKm ?? 0;
+			// The long run always sits on a day the runner offered, however far the
+			// anchor walks (a Monday start makes a session's day offset its weekday).
+			if (!c.days.includes(long.day)) {
+				out.longDay.push(
+					`week ${week.weekNumber} long run on day ${long.day}, which the runner did not offer`,
+				);
+			}
 			if (km > profile.longRun.maxKm + 0.05) {
 				out.longCeiling.push(
 					`week ${week.weekNumber} long run is ${km} km, over the goal ceiling of ${profile.longRun.maxKm} km`,
@@ -354,6 +363,22 @@ function checkPlan(c: Case, plan: PlanDraft): Record<Invariant, string[]> {
 					}
 				}
 			}
+		}
+	}
+
+	// Consecutive long runs stay roughly a week apart: the anchor walks one
+	// calendar day at a time, so the gap is six, seven or eight days, never a two
+	// day or a nine day gap.
+	const longByWeek = weeks.map((w) => w.sessions.find((s) => s.type === 'long')?.day);
+	for (let i = 1; i < longByWeek.length; i++) {
+		const prev = longByWeek[i - 1];
+		const cur = longByWeek[i];
+		if (prev === undefined || cur === undefined) continue;
+		const gap = 7 + cur - prev;
+		if (gap < 6 || gap > 8) {
+			out.longDay.push(
+				`week ${i + 1} long run is ${gap} days after week ${i}, not about a week apart`,
+			);
 		}
 	}
 
@@ -487,6 +512,10 @@ describe('plan-quality backtest (research/wave-6 rubric)', () => {
 
 	it('keeps the long run under the goal ceiling', () => {
 		assertHolds('longCeiling', 'long-run absolute ceiling');
+	});
+
+	it('keeps the long run on an offered day and about a week apart', () => {
+		assertHolds('longDay', 'long-run day placement');
 	});
 
 	it('keeps the hard-session count within the cap', () => {
