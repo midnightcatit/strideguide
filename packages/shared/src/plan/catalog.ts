@@ -82,7 +82,7 @@ export function circuitSize(minutes?: number): number {
  * adduction) is not a fifth spine slot; it fills the long-session slot each
  * sequence used to give a second squat, so a full session carries the hip
  * abductor work the research rates among the highest value for runners without
- * pushing an accessory out of a shorter one (research/wave-13/18b).
+ * pushing an accessory out of a shorter one (research/wave-14/18b).
  */
 const LOWER_SPINE: MovePattern[] = ['squat', 'hinge', 'knee-flexion', 'calf'];
 

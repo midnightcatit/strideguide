@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-28T05:01:39.740Z",
-  "fingerprint": "d5d37feda8cd811c",
+  "generatedAt": "2026-12-02T15:20:15.995Z",
+  "fingerprint": "148e5e07d1460857",
   "views": [
     {
       "id": "pipeline",
@@ -723,10 +723,10 @@
           ]
         },
         {
-          "id": "boundary:the-roughly-ten-percent-weekly-ceiling-holds",
-          "label": "The roughly ten percent weekly ceiling holds",
+          "id": "boundary:the-roughly-ten-percent-weekly-ceiling-holds-unless-a-catch-up-is-owed",
+          "label": "The roughly ten percent weekly ceiling holds, unless a catch-up is owed",
           "kind": "boundary",
-          "note": "No positive step exceeds it; the two-week progression ceiling is about thirty percent.",
+          "note": "On the gentle ramp no positive step exceeds it and the two-week progression ceiling is about thirty percent. A runner well below what a race goal needs, on a runway too short to reach it gently, gets the evidence-bounded catch-up ceiling instead (about twenty percent a week, squared over two weeks).",
           "links": [
             {
               "kind": "doc",
@@ -790,7 +790,7 @@
           "id": "boundary:writing-is-a-boundary-too",
           "label": "Writing is a boundary too",
           "kind": "boundary",
-          "note": "Every user-facing string follows the human-writing rules (no em dashes, no AI tells, mono for data), including any prompt that produces visible text. See [AGENTS.md](./AGENTS.md) and the `human-writing` skill. Every prose model path carries `WRITING_RULES` in the prompt it sends and runs the reply through `sanitizeText` before it is stored or shown; the guard in `packages/shared/src/writing-guard.test.ts` finds the prose call sites and fails when one is missing them.",
+          "note": "Every user-facing string follows the human-writing rules (no em dashes, no AI tells, mono for data), including any prompt that produces visible text. See [AGENTS.md](./AGENTS.md) and the `human-writing` skill. Every prose model path carries `WRITING_RULES` in the prompt it sends and runs the reply through `sanitizeText` before it is stored or shown; the guard in `packages/shared/src/writing-guard.test.ts` finds the prose call sites and fails when one is missing them. The plan's own prose is written the same way: one grounded paragraph per week (`plan_weeks.narration_text`, written from a unit-free view of the week and gated so a reply states no number that view did not carry and no distance or pace, with the gate's reject reasons recorded on the pass's `ai_jobs` row) and a per-session why (`whyText`, a short note grounded in the engine's structural reason and closed with one practical focus, gated the same way, with the structural reason kept as the fallback). The week paragraphs are written after the plan is saved; the session whys are written for the opening weeks at creation and the rest on demand, so the plan page and a session never wait on the model.",
           "links": [
             {
               "kind": "doc",
@@ -837,7 +837,7 @@
         },
         {
           "id": "inv:weekly-progression-ceiling",
-          "label": "No build week rises more than about thirty percent over the week two before it",
+          "label": "No build week rises more than the two-week progression ceiling the ramp used: about thirty percent on the gentle ramp, or the square of the catch-up ceiling (about forty-four percent at twenty percent a week) on a catch-up",
           "kind": "boundary",
           "note": "Enforced by: keeps every build week under the two-week progression ceiling (hard).",
           "links": [
@@ -873,9 +873,9 @@
         },
         {
           "id": "inv:long-run-share-ceiling",
-          "label": "The long run is at most half the week it is delivered in",
+          "label": "The long run is at most half the week it is delivered in, or the higher low-volume share on a short week",
           "kind": "boundary",
-          "note": "Enforced by: keeps the long run under half the week (hard).",
+          "note": "Enforced by: keeps the long run within its share of the week, half at normal volume (hard).",
           "links": [
             {
               "kind": "doc",
@@ -889,14 +889,14 @@
             },
             {
               "kind": "test",
-              "label": "keeps the long run under half the week",
-              "href": "packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-under-half-the-week"
+              "label": "keeps the long run within its share of the week, half at normal volume",
+              "href": "packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-within-its-share-of-the-week-half-at-normal-volume"
             }
           ]
         },
         {
-          "id": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-under-half-the-week",
-          "label": "keeps the long run under half the week",
+          "id": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-within-its-share-of-the-week-half-at-normal-volume",
+          "label": "keeps the long run within its share of the week, half at normal volume",
           "kind": "test",
           "note": "Guards the invariant \"long-run-share-ceiling\".",
           "links": [
@@ -1053,7 +1053,7 @@
         },
         {
           "id": "inv:no-token-run",
-          "label": "No running session is under fifteen minutes",
+          "label": "No running session is under fifteen minutes, or under the week's real-run floor on a low-volume week",
           "kind": "boundary",
           "note": "Enforced by: never schedules a token run (hard).",
           "links": [
@@ -1125,7 +1125,7 @@
         },
         {
           "id": "inv:post-race-recovery-weeks",
-          "label": "Post-race recovery weeks carry easy running only and are not heavier than the build peak",
+          "label": "Post-race recovery weeks carry easy running, mobility and the window's recovery strength (easy, upper-body led), and are not heavier than the build peak",
           "kind": "boundary",
           "note": "Enforced by: keeps the post-race recovery weeks easy and under the peak (hard).",
           "links": [
@@ -1151,6 +1151,42 @@
           "label": "keeps the post-race recovery weeks easy and under the peak",
           "kind": "test",
           "note": "Guards the invariant \"post-race-recovery-weeks\".",
+          "links": [
+            {
+              "kind": "test",
+              "label": "plan-quality.test.ts",
+              "href": "packages/shared/src/plan/plan-quality.test.ts"
+            }
+          ]
+        },
+        {
+          "id": "inv:race-recovery-after-race",
+          "label": "The days after the race are recovery, not training: no quality or long run after the race, no run inside the run-free window, and the strength there is easy and upper-body led with no lower-body work inside the no-lower-body window, all scaled by race distance",
+          "kind": "boundary",
+          "note": "Enforced by: keeps the days after the race to recovery, not training (hard).",
+          "links": [
+            {
+              "kind": "doc",
+              "label": "SYSTEM.md",
+              "href": "SYSTEM.md#invariants"
+            },
+            {
+              "kind": "test",
+              "label": "plan-quality.test.ts",
+              "href": "packages/shared/src/plan/plan-quality.test.ts"
+            },
+            {
+              "kind": "test",
+              "label": "keeps the days after the race to recovery, not training",
+              "href": "packages/shared/src/plan/plan-quality.test.ts#keeps-the-days-after-the-race-to-recovery-not-training"
+            }
+          ]
+        },
+        {
+          "id": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-days-after-the-race-to-recovery-not-training",
+          "label": "keeps the days after the race to recovery, not training",
+          "kind": "test",
+          "note": "Guards the invariant \"race-recovery-after-race\".",
           "links": [
             {
               "kind": "test",
@@ -1269,7 +1305,7 @@
         },
         {
           "id": "inv:long-run-ten-percent-step",
-          "label": "The long run builds without a step over the roughly ten percent weekly ceiling",
+          "label": "The long run builds without a step over the roughly ten percent weekly ceiling on a plan that does not need to catch up",
           "kind": "boundary",
           "note": "Enforced by: still holds the roughly ten percent weekly ceiling on the long run (hard).",
           "links": [
@@ -1751,7 +1787,7 @@
         },
         {
           "from": "inv:long-run-share-ceiling",
-          "to": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-under-half-the-week",
+          "to": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-within-its-share-of-the-week-half-at-normal-volume",
           "kind": "enforced",
           "label": "enforced by"
         },
@@ -1794,6 +1830,12 @@
         {
           "from": "inv:post-race-recovery-weeks",
           "to": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-post-race-recovery-weeks-easy-and-under-the-peak",
+          "kind": "enforced",
+          "label": "enforced by"
+        },
+        {
+          "from": "inv:race-recovery-after-race",
+          "to": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-days-after-the-race-to-recovery-not-training",
           "kind": "enforced",
           "label": "enforced by"
         },
@@ -1920,6 +1962,266 @@
           ]
         },
         {
+          "id": "decision:post-race-recovery-windows-widen-to-the-owners-spec-and-the-window-carries-recovery-strength",
+          "label": "Post-race recovery windows widen to the owner's spec, and the window carries recovery strength",
+          "kind": "decision",
+          "note": "2026-12-02. the run-free window after a race widens to the owner's spec, and the window now carries recovery strength and mobility rather than easy runs. This replaces the daily run-free windows and the \"easy running only\" tail of 2026-12-01 (\"Race recovery after a race scales with distance\"). The profile `raceRecovery` now carries two windows per distance, both measured in absolute days from the race (day after = day one):",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "Post-race recovery windows widen to the owner's spec, and the window carries recovery strength",
+              "href": "docs/decisions.md#post-race-recovery-windows-widen-to-the-owners-spec-and-the-window-carries-recovery-strength"
+            }
+          ]
+        },
+        {
+          "id": "decision:onboarding-builds-the-plan-and-goes-straight-in-with-no-preview-step",
+          "label": "Onboarding builds the plan and goes straight in, with no preview step",
+          "kind": "decision",
+          "note": "2026-12-02. onboarding no longer shows the generated first week for editing. After `POST /plans/generate` stores the plan and the client loads it, the runner lands on the completion screen, or on the Google Health connect screen when a connector is configured. The Preview screen, its week-one edit flow, the add sheet and the category popover, and the client `rebuildFromPreview` call are removed (`apps/web/src/routes/onboarding/+page.svelte`, `apps/web/src/lib/api.ts`).",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "Onboarding builds the plan and goes straight in, with no preview step",
+              "href": "docs/decisions.md#onboarding-builds-the-plan-and-goes-straight-in-with-no-preview-step"
+            }
+          ]
+        },
+        {
+          "id": "decision:race-recovery-after-a-race-scales-with-distance-and-the-race-week-tail-is-recovery",
+          "label": "Race recovery after a race scales with distance, and the race-week tail is recovery",
+          "kind": "decision",
+          "note": "2026-12-01. the days after a race are planned as recovery, not training, and the run-free window scales with race distance. The race week drops any quality session and long run from its tail, and the profile carries a `raceRecovery` window: one rest day for the marathon, two for the half, and none forced for the 10k and the 5k, where an easy jog the next day is left open rather than required.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "Race recovery after a race scales with distance, and the race-week tail is recovery",
+              "href": "docs/decisions.md#race-recovery-after-a-race-scales-with-distance-and-the-race-week-tail-is-recovery"
+            }
+          ]
+        },
+        {
+          "id": "decision:the-why-and-week-narration-passes-were-losing-their-model-text-so-the-pass-the-prompt-and-the-gate-were-fixed",
+          "label": "The why and week narration passes were losing their model text, so the pass, the prompt and the gate were fixed",
+          "kind": "decision",
+          "note": "2026-11-30. both the session why and the week paragraph were falling back to the deterministic text, and the fix is in the pass, the prompt and the gate rather than in the fallback.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "The why and week narration passes were losing their model text, so the pass, the prompt and the gate were fixed",
+              "href": "docs/decisions.md#the-why-and-week-narration-passes-were-losing-their-model-text-so-the-pass-the-prompt-and-the-gate-were-fixed"
+            }
+          ]
+        },
+        {
+          "id": "decision:every-mobility-session-is-titled-mobility-and-the-area-it-anchors-on-is-the-badge",
+          "label": "Every mobility session is titled Mobility, and the area it anchors on is the badge",
+          "kind": "decision",
+          "note": "2026-11-30. every mobility session the engine builds is now titled the plain \"Mobility\" on every surface, and the area it anchors on is carried as a badge in `prescription.focus`. This extends the part-based naming to the other two engine paths: the vote-driven focus path (`composedMobilitySession`) and the favorite path (`mobilitySession`) both take the title \"Mobility\" and set `focus` to the area they anchor on (`FOCUS_AREA_TITLE`, such as \"Hips and glutes\"), so the session card, the detail and the week all read \"Mobility\" with the area in the pill. The general routine names no area, so it carries no badge. The engine's reason composer now reads that field rather than the title: `why.ts` `mobilityArea()` reads `prescription.focus`, so the role and day lines still name the area without depending on the title spelling.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "Every mobility session is titled Mobility, and the area it anchors on is the badge",
+              "href": "docs/decisions.md#every-mobility-session-is-titled-mobility-and-the-area-it-anchors-on-is-the-badge"
+            }
+          ]
+        },
+        {
+          "id": "decision:a-narration-pass-writes-only-while-the-week-it-describes-is-unchanged-and-never-reports-a-newer-plan-ready",
+          "label": "A narration pass writes only while the week it describes is unchanged, and never reports a newer plan ready",
+          "kind": "decision",
+          "note": "2026-11-29. the week-paragraph pass is guarded against a rebuild that lands while it is running, in the follow-up to the narration change above.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "A narration pass writes only while the week it describes is unchanged, and never reports a newer plan ready",
+              "href": "docs/decisions.md#a-narration-pass-writes-only-while-the-week-it-describes-is-unchanged-and-never-reports-a-newer-plan-ready"
+            }
+          ]
+        },
+        {
+          "id": "decision:the-week-paragraph-and-the-session-why-are-written-from-the-plans-own-data-and-the-session-whys-are-written-on-demand",
+          "label": "The week paragraph and the session why are written from the plan's own data, and the session whys are written on demand",
+          "kind": "decision",
+          "note": "2026-11-29. the plan page's week blurbs and the per-session why are now written by the model from the plan's own data, grounded, instead of being templated.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "The week paragraph and the session why are written from the plan's own data, and the session whys are written on demand",
+              "href": "docs/decisions.md#the-week-paragraph-and-the-session-why-are-written-from-the-plans-own-data-and-the-session-whys-are-written-on-demand"
+            }
+          ]
+        },
+        {
+          "id": "decision:a-mobility-sessions-length-follows-the-day-the-rest-day-carries-the-long-form",
+          "label": "A mobility session's length follows the day: the rest day carries the long form",
+          "kind": "decision",
+          "note": "2026-11-29. on the part-based mobility path the longer form now lands on a rest day rather than on every second session by index. A rest day is a day with no run, strength or sport, and the placement still pairs mobility with a day that already has a session first, so a rest day is the fallback. When a composed session lands on a rest day it covers one more selected part, so it carries two or more parts and runs longer (about eight to eleven minutes at the top of the set ramp); a post-run session keeps the base coverage and stays short. The engine works out the day each composed session will land on up front, using the same candidate order and favorite alternation the placement loop uses, and passes a `long` flag into `sessionCoverage`, so the length follows the day rather than a fixed `index % 2` alternation. Everything else holds: the anchor dose is committed up front and never trimmed, the rotation still covers every selected part across the week, and the weekly per-target plateau still caps the set count. If the week's budget is already spent, the set count drops and the rest day keeps the short form rather than passing the plateau: the long form is the shape, the budget is the ceiling.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "A mobility session's length follows the day: the rest day carries the long form",
+              "href": "docs/decisions.md#a-mobility-sessions-length-follows-the-day-the-rest-day-carries-the-long-form"
+            }
+          ]
+        },
+        {
+          "id": "decision:an-insight-must-change-what-the-runner-does-next-or-say-nothing",
+          "label": "An insight must change what the runner does next, or say nothing",
+          "kind": "decision",
+          "note": "2026-11-29. a day insight is only worth writing when it does at least one of three things: it changes what the runner does next, it names something they could not read off their own log, or it connects today to the plan ahead. A restatement of the day (\"you ran 8.1 km, as planned\") does none of them, so it is not an insight and is never written. The pass now reads the plan and the logs together rather than the day's log alone: the day's sessions, the rest of the week still to come, and the week's running tally (planned, logged, skipped) are all in the facts. A pure selector (`selectInsightFocus`) picks one angle, in this order:",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "An insight must change what the runner does next, or say nothing",
+              "href": "docs/decisions.md#an-insight-must-change-what-the-runner-does-next-or-say-nothing"
+            }
+          ]
+        },
+        {
+          "id": "decision:a-mobility-session-is-titled-mobility-and-the-parts-it-covers-are-a-badge",
+          "label": "A mobility session is titled Mobility, and the parts it covers are a badge",
+          "kind": "decision",
+          "note": "2026-11-29. a composed mobility session built from the runner's selected stretch parts is now titled the plain \"Mobility\" and carries the parts it covers as a badge on the prescription (`focus`), the way a strength day carries its lean as a pill. The badge names the parts the session's own holds cover, the anchor part first, joined with \" + \" and capped at three so it reads at a glance; a session that covers more still runs every covered part's holds, the badge just names the leading ones. The session card and the detail show \"Mobility\" with the parts in the badge; the guided player shows the title alone, \"Mobility\", and names each hold in its steps. So the roaming stretch, which cycles the whole library, can never make the title claim one part the session does not. The drill-to-part mapping was checked and is honest: a calves anchor is built from calf holds only, and the doorway chest stretch reaches a calves session as the roaming stretch, not through a mislabelled drill, so the title change is the whole fix. The runs, the strength composition titles and the walks are untouched, and the no-selection vote-driven focus path keeps its area titles (the entry \"Mobility anchors on the parts the runner selected, and varies in parts and length\" froze that path so an existing plan does not change).",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "A mobility session is titled Mobility, and the parts it covers are a badge",
+              "href": "docs/decisions.md#a-mobility-session-is-titled-mobility-and-the-parts-it-covers-are-a-badge"
+            }
+          ]
+        },
+        {
+          "id": "decision:the-calendar-week-drives-the-week-stats-the-plan-week-stays-for-the-plan",
+          "label": "The calendar week drives the week stats, the plan week stays for the plan",
+          "kind": "decision",
+          "note": "2026-11-29. the Today week-so-far card and the Progress week metrics group by the runner's calendar week (their week start, Monday by default and Sunday when they set it), not the plan's own week. A calendar week runs from the runner's week start to the day before the next one, so in its first week a plan that began on a Sunday shows only that Sunday when the week starts on Monday: that calendar week ends on the plan's first day, and the Monday after opens the next one. The week boundary is extracted into `apps/web/src/lib/calendarWeek.ts` (`calendarWeek`, `startOfWeekIso`, `weekColumn`, `weekdayIndexFromIso`, `weekDates`) with a colocated test, and `plan.ts` re-exports the week helpers so there is one implementation. The weekly distance bucket and the last-weeks series in `metrics.ts` take the runner's week start too. The plan's own week is kept where it is the right unit: the plan structure, the phases, the calendar's plan-week sections (`calendarWeeks.ts`) and the day panel's week number.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "The calendar week drives the week stats, the plan week stays for the plan",
+              "href": "docs/decisions.md#the-calendar-week-drives-the-week-stats-the-plan-week-stays-for-the-plan"
+            }
+          ]
+        },
+        {
+          "id": "decision:mobility-ramps-its-sets-with-the-plan-phase-and-each-session-is-sized-to-what-it-covers",
+          "label": "Mobility ramps its sets with the plan phase, and each session is sized to what it covers",
+          "kind": "decision",
+          "note": "2026-11-29. mobility holds now run a set count that ramps with the plan phase rather than a fixed two rounds: base one set, build two, peak three, recovery one. The set count is capped so no target muscle passes the weekly static plateau (about 600 seconds, ten minutes a week per muscle) and no single session passes a fifteen-minute ceiling. A session covers more parts when the week has few sessions for the selection, and one more on the longer session of a week with room, so the length scales with coverage and varies session to session rather than sitting at four to five minutes. The anchor holds are committed up front at the session's set count and are never trimmed by the roaming stretch or by the coverage. The low-volume running weeks and the run warm-up and cool-down paths are untouched.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "Mobility ramps its sets with the plan phase, and each session is sized to what it covers",
+              "href": "docs/decisions.md#mobility-ramps-its-sets-with-the-plan-phase-and-each-session-is-sized-to-what-it-covers"
+            }
+          ]
+        },
+        {
+          "id": "decision:mobility-anchors-on-the-parts-the-runner-selected-and-varies-in-parts-and-length",
+          "label": "Mobility anchors on the parts the runner selected, and varies in parts and length",
+          "kind": "decision",
+          "note": "2026-11-29. mobility can be built from a new `Baseline.stretchParts` field, the parts the runner picks in onboarding, all that apply, in the finer stretch vocabulary (quads, hamstrings, glutes, calves, adductors, hips, chest, back, shoulders; a subset of the body-part list in `workout-filters.ts`). Each existing drill is mapped to the parts it works through its own targets and that same body-part map. The anchor then rotates across the selected parts, so each selected part anchors its own session across the week at the 17b dose (two holds of two rounds at 30 to 45 seconds), rather than one focus forever. Each part's two anchor holds share no canonical target, so a part that anchors every session still splits its dose across two muscles and stays under the static plateau. Where the library holds for a part all share one target (the leg parts, whose holds all name the same headline muscle), a real, runnable isolating hold was added to the stretch library: `Side-lying vastus lateralis stretch`, `Seated hamstring stretch with leg rotation`, `Standing gracilis stretch`, `Soleus wall stretch`, `Couch stretch for the hip flexors`, `Corner chest stretch`. The session length varies: the roaming stretch covers the parts not anchored that day, and on a week with room a session covers a second part as well, so a single-part session runs about five minutes and a two-part session about eight. The niggle, terrain and activity votes still order which selected part anchors first, through a fine-part vote map. With no selection the engine keeps the older vote-driven focus path unchanged, so an existing plan does not change.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "Mobility anchors on the parts the runner selected, and varies in parts and length",
+              "href": "docs/decisions.md#mobility-anchors-on-the-parts-the-runner-selected-and-varies-in-parts-and-length"
+            }
+          ]
+        },
+        {
+          "id": "decision:a-catch-up-ramp-carries-a-below-par-runner-to-the-goal-when-the-runway-is-short",
+          "label": "A catch-up ramp carries a below-par runner to the goal when the runway is short",
+          "kind": "decision",
+          "note": "2026-11-29. when a race goal's runner starts well below what the goal needs and the weeks available cannot reach the goal long run at the gentle rate, the plan builds at a steeper, evidence-bounded weekly step (about twenty percent) instead of shipping a long run far under the goal and only warning about it. A runner at or above par, or one with the weeks to build gently, keeps the steady ramp and is never pushed.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "A catch-up ramp carries a below-par runner to the goal when the runway is short",
+              "href": "docs/decisions.md#a-catch-up-ramp-carries-a-below-par-runner-to-the-goal-when-the-runway-is-short"
+            }
+          ]
+        },
+        {
+          "id": "decision:the-half-marathon-long-run-now-builds-to-the-race-distance",
+          "label": "The half-marathon long run now builds to the race distance",
+          "kind": "decision",
+          "note": "2026-11-29. the half-marathon profile's long run peaks at the race distance, `peakFractionOfRace` 1.0 (21.1 km), up from 0.9 (about 19 km), and its `maxKm` cap rises from 20 to 23 so the cap does not clip the target. Nothing else in the half profile changes, and no other profile changes. The goal-derived peak, the runway sizing the bridge, the partial-week rule and the long-run share ceiling all stay as they are.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "The half-marathon long run now builds to the race distance",
+              "href": "docs/decisions.md#the-half-marathon-long-run-now-builds-to-the-race-distance"
+            }
+          ]
+        },
+        {
+          "id": "decision:the-volume-bridge-and-the-long-run-arc-share-one-anchor-the-runners-own-ease-in-week",
+          "label": "The volume bridge and the long-run arc share one anchor, the runner's own ease-in week",
+          "kind": "decision",
+          "note": "2026-11-28. the long-run arc is anchored on the runner's own weekly volume as the ease-in sets it, the same anchor the volume bridge uses, not on the pro-rated delivery week. This replaces \"The volume and long-run ramps start from the ease-in week, so a short first week steps up instead of jumping\" (2026-11-28), which anchored the long-run arc on the delivered week while the volume bridge was later returned to the runner's own volume.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "The volume bridge and the long-run arc share one anchor, the runner's own ease-in week",
+              "href": "docs/decisions.md#the-volume-bridge-and-the-long-run-arc-share-one-anchor-the-runners-own-ease-in-week"
+            }
+          ]
+        },
+        {
+          "id": "decision:the-volume-and-long-run-ramps-start-from-the-ease-in-week-so-a-short-first-week-steps-up-instead-of-jumping",
+          "label": "The volume and long-run ramps start from the ease-in week, so a short first week steps up instead of jumping",
+          "kind": "decision",
+          "note": "2026-11-28. the volume bridge and the long-run arc both start from week one as the runner sees it, the delivered ease-in week, rather than from the un-prorated ease-in volume.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "The volume and long-run ramps start from the ease-in week, so a short first week steps up instead of jumping",
+              "href": "docs/decisions.md#the-volume-and-long-run-ramps-start-from-the-ease-in-week-so-a-short-first-week-steps-up-instead-of-jumping"
+            }
+          ]
+        },
+        {
+          "id": "decision:a-hold-runs-as-distinct-sets-and-stretch-sets-take-no-rest-between-them",
+          "label": "A hold runs as distinct sets, and stretch sets take no rest between them",
+          "kind": "decision",
+          "note": "2026-11-28. a mobility hold that carries `sets` runs as that many distinct sets in the player, the way a strength move's sets do: each set is its own slot with the set counter, the hold's why shows on every set, and the session ends after the last set. The display reads the hold once at its dose (\"2 x 40s\"), so the row and the player agree. No rest is placed between stretch sets. 17b prescribes 2 to 3 sets of 30 to 45 seconds per stretch with 60 seconds as the ceiling and says nothing about rest between sets; the dose evidence counts cumulative stretch time per session (about 4 minutes acute) and per week per muscle (about 10 minutes chronic), and found frequency, intensity and technique did not moderate the gains, so there is no researched rest to follow. The sets therefore run back to back, separated only by the player's own step countdown as a brief transition, and no strength rest band or rest card is inserted between them. This is a deliberate choice: it does not invent a rest the evidence does not support. A hold's total time under stretch stays `durationSec * sets`, and the low-volume and strength paths are untouched. This annotates \"A mobility hold reads once at its dose, and the title stays the stated focus\" (2026-11-28): the dose and the display both stay, and this records the playback and the no-rest choice that entry left implicit.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "A hold runs as distinct sets, and stretch sets take no rest between them",
+              "href": "docs/decisions.md#a-hold-runs-as-distinct-sets-and-stretch-sets-take-no-rest-between-them"
+            }
+          ]
+        },
+        {
+          "id": "decision:a-low-volume-week-is-shaped-for-its-volume-the-beginner-base-follows-the-running-only-figure-and-the-volume-cap-is-a-guard",
+          "label": "A low-volume week is shaped for its volume, the beginner base follows the running-only figure, and the volume cap is a guard",
+          "kind": "decision",
+          "note": "2026-11-28. three connected changes to the volume ramp.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "A low-volume week is shaped for its volume, the beginner base follows the running-only figure, and the volume cap is a guard",
+              "href": "docs/decisions.md#a-low-volume-week-is-shaped-for-its-volume-the-beginner-base-follows-the-running-only-figure-and-the-volume-cap-is-a-guard"
+            }
+          ]
+        },
+        {
+          "id": "decision:a-beginner-opens-at-a-duration-derived-starting-volume-at-the-engines-floor",
+          "label": "A beginner opens at a duration-derived starting volume, at the engine's floor",
+          "kind": "decision",
+          "note": "2026-11-28. `suggestedWeeklyKm` gets a new beginner base, 12 km, and reordered goal factors (marathon 1.25, half-marathon 1.1, 10k 0.9, 5k 0.8, whole-fitness 0.9). A beginner 5k suggestion moves from 15 to 10 km, so with the engine's ease-in start (70 percent in week one) the first easy runs open at 3.5 km (about 20 to 25 minutes) instead of 4.5 km. The intermediate and advanced bases (35 and 55) stay. The age volume factor is untouched, because the evidence in this pass is about novices, not masters. The engine's cap (`baseWeeklyKm` uses the suggestion as the ceiling on a reported volume) and the onboarding fallback (`recommendWeeklyKm`) are unchanged, so the signature and every caller keep working.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "A beginner opens at a duration-derived starting volume, at the engine's floor",
+              "href": "docs/decisions.md#a-beginner-opens-at-a-duration-derived-starting-volume-at-the-engines-floor"
+            }
+          ]
+        },
+        {
           "id": "decision:a-mobility-hold-reads-once-at-its-dose-and-the-title-stays-the-stated-focus",
           "label": "A mobility hold reads once at its dose, and the title stays the stated focus",
           "kind": "decision",
@@ -1929,6 +2231,19 @@
               "kind": "decision",
               "label": "A mobility hold reads once at its dose, and the title stays the stated focus",
               "href": "docs/decisions.md#a-mobility-hold-reads-once-at-its-dose-and-the-title-stays-the-stated-focus"
+            }
+          ]
+        },
+        {
+          "id": "decision:plans-are-seeded-per-runner-strength-walks-a-longer-rotation-and-week-one-starts-at-the-start-date",
+          "label": "Plans are seeded per runner, strength walks a longer rotation, and week one starts at the start date",
+          "kind": "decision",
+          "note": "2026-11-28. the plan seed stops being the constant 1. The API derives it from the plan's own identity, a hash of the runner's id and the plan's start date (`planSeed` in `catalog.ts`), and passes it as `input.seed` on generate, preview, adapt and the admin rebuild, so a regeneration of the same plan rebuilds the same rotations while two runners get different ones. The strength builder replaces its per-slot hash into the tier pool with a walking cursor per pattern: each pattern has one stable, plan-seeded order (the runner's own tool first, then the rest of the tier, then bodyweight, then any move), and a slot takes the next fresh move by walking that order from the cursor, which advances past the move taken. A move therefore does not return until the pattern's order has been walked, and the three-session recency window stays as a guard. The cursor is kept for the whole plan, so it walks across weeks rather than resetting each session, and the accessory order still varies by the session seed so the week's two days differ in order. The any-move fallback widens from a thin tier only when the pattern's proper pool has no fresh move, and it respects the runner's level and the base-phase loaded gate, so a beginner never draws an advanced progression; the machine tier's knee-extension pool is two moves and the band tier has two or three for most patterns, so a slot there still returns sooner. Week one already begins at the start date; this pins it with a test that no session is dated before the start in any week, across every start weekday. An ease-in plan now holds the long run out of week one, with the first long run in week two, and the long-run day takes the easy run that replaces it, so strength never lands on that day, the same way a recovery week holds its volume.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "Plans are seeded per runner, strength walks a longer rotation, and week one starts at the start date",
+              "href": "docs/decisions.md#plans-are-seeded-per-runner-strength-walks-a-longer-rotation-and-week-one-starts-at-the-start-date"
             }
           ]
         },
@@ -2306,7 +2621,133 @@
       "edges": [
         {
           "from": "decision:log",
+          "to": "decision:post-race-recovery-windows-widen-to-the-owners-spec-and-the-window-carries-recovery-strength",
+          "kind": "decision",
+          "label": "2026-12-02"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:onboarding-builds-the-plan-and-goes-straight-in-with-no-preview-step",
+          "kind": "decision",
+          "label": "2026-12-02"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:race-recovery-after-a-race-scales-with-distance-and-the-race-week-tail-is-recovery",
+          "kind": "decision",
+          "label": "2026-12-01"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:the-why-and-week-narration-passes-were-losing-their-model-text-so-the-pass-the-prompt-and-the-gate-were-fixed",
+          "kind": "decision",
+          "label": "2026-11-30"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:every-mobility-session-is-titled-mobility-and-the-area-it-anchors-on-is-the-badge",
+          "kind": "decision",
+          "label": "2026-11-30"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:a-narration-pass-writes-only-while-the-week-it-describes-is-unchanged-and-never-reports-a-newer-plan-ready",
+          "kind": "decision",
+          "label": "2026-11-29"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:the-week-paragraph-and-the-session-why-are-written-from-the-plans-own-data-and-the-session-whys-are-written-on-demand",
+          "kind": "decision",
+          "label": "2026-11-29"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:a-mobility-sessions-length-follows-the-day-the-rest-day-carries-the-long-form",
+          "kind": "decision",
+          "label": "2026-11-29"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:an-insight-must-change-what-the-runner-does-next-or-say-nothing",
+          "kind": "decision",
+          "label": "2026-11-29"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:a-mobility-session-is-titled-mobility-and-the-parts-it-covers-are-a-badge",
+          "kind": "decision",
+          "label": "2026-11-29"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:the-calendar-week-drives-the-week-stats-the-plan-week-stays-for-the-plan",
+          "kind": "decision",
+          "label": "2026-11-29"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:mobility-ramps-its-sets-with-the-plan-phase-and-each-session-is-sized-to-what-it-covers",
+          "kind": "decision",
+          "label": "2026-11-29"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:mobility-anchors-on-the-parts-the-runner-selected-and-varies-in-parts-and-length",
+          "kind": "decision",
+          "label": "2026-11-29"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:a-catch-up-ramp-carries-a-below-par-runner-to-the-goal-when-the-runway-is-short",
+          "kind": "decision",
+          "label": "2026-11-29"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:the-half-marathon-long-run-now-builds-to-the-race-distance",
+          "kind": "decision",
+          "label": "2026-11-29"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:the-volume-bridge-and-the-long-run-arc-share-one-anchor-the-runners-own-ease-in-week",
+          "kind": "decision",
+          "label": "2026-11-28"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:the-volume-and-long-run-ramps-start-from-the-ease-in-week-so-a-short-first-week-steps-up-instead-of-jumping",
+          "kind": "decision",
+          "label": "2026-11-28"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:a-hold-runs-as-distinct-sets-and-stretch-sets-take-no-rest-between-them",
+          "kind": "decision",
+          "label": "2026-11-28"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:a-low-volume-week-is-shaped-for-its-volume-the-beginner-base-follows-the-running-only-figure-and-the-volume-cap-is-a-guard",
+          "kind": "decision",
+          "label": "2026-11-28"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:a-beginner-opens-at-a-duration-derived-starting-volume-at-the-engines-floor",
+          "kind": "decision",
+          "label": "2026-11-28"
+        },
+        {
+          "from": "decision:log",
           "to": "decision:a-mobility-hold-reads-once-at-its-dose-and-the-title-stays-the-stated-focus",
+          "kind": "decision",
+          "label": "2026-11-28"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:plans-are-seeded-per-runner-strength-walks-a-longer-rotation-and-week-one-starts-at-the-start-date",
           "kind": "decision",
           "label": "2026-11-28"
         },
@@ -3364,7 +3805,7 @@
         },
         {
           "id": "inv:weekly-progression-ceiling",
-          "label": "No build week rises more than about thirty percent over the week two before it",
+          "label": "No build week rises more than the two-week progression ceiling the ramp used: about thirty percent on the gentle ramp, or the square of the catch-up ceiling (about forty-four percent at twenty percent a week) on a catch-up",
           "kind": "boundary",
           "note": "Enforced by: keeps every build week under the two-week progression ceiling (hard).",
           "links": [
@@ -3400,9 +3841,9 @@
         },
         {
           "id": "inv:long-run-share-ceiling",
-          "label": "The long run is at most half the week it is delivered in",
+          "label": "The long run is at most half the week it is delivered in, or the higher low-volume share on a short week",
           "kind": "boundary",
-          "note": "Enforced by: keeps the long run under half the week (hard).",
+          "note": "Enforced by: keeps the long run within its share of the week, half at normal volume (hard).",
           "links": [
             {
               "kind": "doc",
@@ -3416,14 +3857,14 @@
             },
             {
               "kind": "test",
-              "label": "keeps the long run under half the week",
-              "href": "packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-under-half-the-week"
+              "label": "keeps the long run within its share of the week, half at normal volume",
+              "href": "packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-within-its-share-of-the-week-half-at-normal-volume"
             }
           ]
         },
         {
-          "id": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-under-half-the-week",
-          "label": "keeps the long run under half the week",
+          "id": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-within-its-share-of-the-week-half-at-normal-volume",
+          "label": "keeps the long run within its share of the week, half at normal volume",
           "kind": "test",
           "note": "Guards the invariant \"long-run-share-ceiling\".",
           "links": [
@@ -3580,7 +4021,7 @@
         },
         {
           "id": "inv:no-token-run",
-          "label": "No running session is under fifteen minutes",
+          "label": "No running session is under fifteen minutes, or under the week's real-run floor on a low-volume week",
           "kind": "boundary",
           "note": "Enforced by: never schedules a token run (hard).",
           "links": [
@@ -3652,7 +4093,7 @@
         },
         {
           "id": "inv:post-race-recovery-weeks",
-          "label": "Post-race recovery weeks carry easy running only and are not heavier than the build peak",
+          "label": "Post-race recovery weeks carry easy running, mobility and the window's recovery strength (easy, upper-body led), and are not heavier than the build peak",
           "kind": "boundary",
           "note": "Enforced by: keeps the post-race recovery weeks easy and under the peak (hard).",
           "links": [
@@ -3678,6 +4119,42 @@
           "label": "keeps the post-race recovery weeks easy and under the peak",
           "kind": "test",
           "note": "Guards the invariant \"post-race-recovery-weeks\".",
+          "links": [
+            {
+              "kind": "test",
+              "label": "plan-quality.test.ts",
+              "href": "packages/shared/src/plan/plan-quality.test.ts"
+            }
+          ]
+        },
+        {
+          "id": "inv:race-recovery-after-race",
+          "label": "The days after the race are recovery, not training: no quality or long run after the race, no run inside the run-free window, and the strength there is easy and upper-body led with no lower-body work inside the no-lower-body window, all scaled by race distance",
+          "kind": "boundary",
+          "note": "Enforced by: keeps the days after the race to recovery, not training (hard).",
+          "links": [
+            {
+              "kind": "doc",
+              "label": "SYSTEM.md",
+              "href": "SYSTEM.md#invariants"
+            },
+            {
+              "kind": "test",
+              "label": "plan-quality.test.ts",
+              "href": "packages/shared/src/plan/plan-quality.test.ts"
+            },
+            {
+              "kind": "test",
+              "label": "keeps the days after the race to recovery, not training",
+              "href": "packages/shared/src/plan/plan-quality.test.ts#keeps-the-days-after-the-race-to-recovery-not-training"
+            }
+          ]
+        },
+        {
+          "id": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-days-after-the-race-to-recovery-not-training",
+          "label": "keeps the days after the race to recovery, not training",
+          "kind": "test",
+          "note": "Guards the invariant \"race-recovery-after-race\".",
           "links": [
             {
               "kind": "test",
@@ -3796,7 +4273,7 @@
         },
         {
           "id": "inv:long-run-ten-percent-step",
-          "label": "The long run builds without a step over the roughly ten percent weekly ceiling",
+          "label": "The long run builds without a step over the roughly ten percent weekly ceiling on a plan that does not need to catch up",
           "kind": "boundary",
           "note": "Enforced by: still holds the roughly ten percent weekly ceiling on the long run (hard).",
           "links": [
@@ -4278,7 +4755,7 @@
         },
         {
           "from": "inv:long-run-share-ceiling",
-          "to": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-under-half-the-week",
+          "to": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-within-its-share-of-the-week-half-at-normal-volume",
           "kind": "enforced",
           "label": "enforced by"
         },
@@ -4321,6 +4798,12 @@
         {
           "from": "inv:post-race-recovery-weeks",
           "to": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-post-race-recovery-weeks-easy-and-under-the-peak",
+          "kind": "enforced",
+          "label": "enforced by"
+        },
+        {
+          "from": "inv:race-recovery-after-race",
+          "to": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-days-after-the-race-to-recovery-not-training",
           "kind": "enforced",
           "label": "enforced by"
         },
@@ -4434,7 +4917,7 @@
         },
         {
           "from": "module:engine",
-          "to": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-under-half-the-week",
+          "to": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-within-its-share-of-the-week-half-at-normal-volume",
           "kind": "guarded",
           "label": "guarded by"
         },
@@ -4477,6 +4960,12 @@
         {
           "from": "module:engine",
           "to": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-post-race-recovery-weeks-easy-and-under-the-peak",
+          "kind": "guarded",
+          "label": "guarded by"
+        },
+        {
+          "from": "module:engine",
+          "to": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-days-after-the-race-to-recovery-not-training",
           "kind": "guarded",
           "label": "guarded by"
         },

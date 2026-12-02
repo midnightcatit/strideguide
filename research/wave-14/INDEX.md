@@ -1,4 +1,4 @@
-# Wave 13: runner strength dose, injury cushioning and body composition (2026-12-02)
+# Wave 14: runner strength dose, injury cushioning and body composition (2026-12-02)
 
 Research pass answering the owner's two questions about the strength programming and
 backing the engine change that followed it. Written in the same claim schema as the

@@ -96,6 +96,29 @@ export interface GoalProfileData {
 	 * does not stop dead at the finish line. Zero for a goal with no race.
 	 */
 	recoveryWeeks: number;
+	/**
+	 * How the days right after the race are treated, scaled by race distance
+	 * (research/wave-11/race-recovery.md). Absent for a goal with no race, where
+	 * the engine plans no special tail. The windows below are the owner's spec,
+	 * and they are deliberately more conservative than the evidence, which
+	 * favours early easy movement: the owner chose the rest and the strength in
+	 * the window, and the choice is recorded in docs/decisions.md.
+	 */
+	raceRecovery?: {
+		/**
+		 * Days after the race, counting the day after as day one, that carry no run
+		 * at all: rest, mobility or upper-body strength only. For a 5k or a 10k
+		 * this is three days (the third is the strength or stretch day before
+		 * running resumes); for a half a full week; for a marathon about two weeks.
+		 */
+		noRunDays: number;
+		/**
+		 * Days after the race, counting the day after as day one, that also carry
+		 * no lower-body strength: stretching, mobility and upper-body strength
+		 * only. Never more than noRunDays.
+		 */
+		noLowerBodyStrengthDays: number;
+	};
 }
 
 /** What the user trains strength with. */

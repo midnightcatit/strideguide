@@ -33,6 +33,15 @@ const strengthOf = (input: PlanInput): PlannedSession[] =>
 	generatePlan(input)
 		.weeks.flatMap((w) => w.sessions)
 		.filter((s) => s.modality === 'strength');
+/**
+ * A program strength session: the full-body spine builder. The post-race
+ * recovery window carries a different, upper-body led strength session on the
+ * run-free days (research/wave-11/race-recovery.md), marked easy, and the spine
+ * and variety rules below are for the program sessions only.
+ */
+const isProgramStrength = (s: PlannedSession): boolean => s.prescription.intensity !== 'easy';
+const programStrengthOf = (input: PlanInput): PlannedSession[] =>
+	strengthOf(input).filter(isProgramStrength);
 const coversSpine = (s: PlannedSession) => {
 	const patterns = new Set(patternsOf(s));
 	return SPINE.every((p) => patterns.has(p));
@@ -40,13 +49,13 @@ const coversSpine = (s: PlannedSession) => {
 
 describe('strength variety: composition', () => {
 	it('keeps the lower-body spine in every strength session', () => {
-		for (const s of strengthOf(base)) {
+		for (const s of programStrengthOf(base)) {
 			expect(coversSpine(s), `session on day ${s.day} misses the spine`).toBe(true);
 		}
 	});
 
 	it('labels every session by the equipment tiers its moves are actually made of', () => {
-		for (const s of strengthOf(base)) {
+		for (const s of programStrengthOf(base)) {
 			const moves = movesOf(s).map((n) => findMove(n)!);
 			expect(s.title).toBe(compositionTitle(moves));
 			// One tier reads "<Tier> circuit" and a blend reads the mixed wording.
@@ -68,9 +77,7 @@ describe('strength variety: composition', () => {
 
 describe('strength variety: rotation', () => {
 	const plan = generatePlan(base);
-	const sessions = plan.weeks
-		.flatMap((w) => w.sessions)
-		.filter((s) => s.modality === 'strength');
+	const sessions = plan.weeks.flatMap((w) => w.sessions).filter(isProgramStrength);
 
 	it('never repeats a move inside the recent-session window where the pool allows it', () => {
 		// The machine tier gives every spine pattern at least four moves, so the
@@ -93,7 +100,7 @@ describe('strength variety: rotation', () => {
 
 	it('changes week to week by at least two moves across the same session shape', () => {
 		const byWeek = plan.weeks.map((w) =>
-			w.sessions.filter((s) => s.modality === 'strength').flatMap(movesOf),
+			w.sessions.filter(isProgramStrength).flatMap(movesOf),
 		);
 		let compared = 0;
 		for (let w = 1; w < byWeek.length; w++) {
@@ -113,8 +120,8 @@ describe('strength variety: rotation', () => {
 		const b = generatePlan({ ...base });
 		expect(JSON.stringify(a.weeks)).toBe(JSON.stringify(b.weeks));
 		const other = generatePlan({ ...base, seed: 987654 });
-		const aMoves = a.weeks.flatMap((w) => w.sessions.filter((s) => s.modality === 'strength')).flatMap(movesOf);
-		const oMoves = other.weeks.flatMap((w) => w.sessions.filter((s) => s.modality === 'strength')).flatMap(movesOf);
+		const aMoves = a.weeks.flatMap((w) => w.sessions.filter(isProgramStrength)).flatMap(movesOf);
+		const oMoves = other.weeks.flatMap((w) => w.sessions.filter(isProgramStrength)).flatMap(movesOf);
 		expect(oMoves).not.toEqual(aMoves);
 	});
 
@@ -133,7 +140,7 @@ describe('strength variety: rotation', () => {
 		// walking cursor cycles a pattern's order before a move comes back, so a
 		// whole circuit does not recur inside the window.
 		const twoDay: PlanInput = { ...base, baseline: { ...base.baseline, strengthDays: 2 } };
-		const circuits = strengthOf(twoDay).map((s) => movesOf(s).join('|'));
+		const circuits = programStrengthOf(twoDay).map((s) => movesOf(s).join('|'));
 		const window = 12;
 		expect(circuits.length).toBeGreaterThan(window);
 		for (let i = 0; i < circuits.length; i++) {
@@ -197,8 +204,8 @@ describe('strength variety: rotation', () => {
 		// Each sequence gives its long-session lower slot to the posterior-chain
 		// pattern (hip abduction and adduction), which the machine tier supplies,
 		// so a full session carries the hip abductor work the research rates highly
-		// for runners (research/wave-13/18b).
-		for (const s of strengthOf(base)) {
+		// for runners (research/wave-14/18b).
+		for (const s of programStrengthOf(base)) {
 			expect(patternsOf(s)).toContain('posterior-chain');
 		}
 	});

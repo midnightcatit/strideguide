@@ -21,20 +21,20 @@ body-composition goal is a separate goal, not a bend of the runner plan.
   10 to 12, build 8 to 10, peak 6 to 8). Running economy responds to loads at or
   above about 80 percent of one rep max and does not respond to light submaximal
   work, so the old base band sat under the range the runner evidence supports
-  (research/wave-13/18a). This revises the base band in
+  (research/wave-14/18a). This revises the base band in
   research/wave-9/within-phase-progression.md; the reps-before-load ramp shape is
   kept and only the band moved.
 - **Sets cap at two to three.** Strength gains plateau past about two to three
   sets (2026 ACSM position stand), so the old ceiling of five left nothing on the
-  table for a runner (research/wave-13/18a).
+  table for a runner (research/wave-14/18a).
 - **The posterior-chain pattern fills the long-session lower slot.** The hip
   abduction and adduction work the research rates highly for runners was in the
   catalog but unreachable by the circuit builder; it now takes the slot a second
-  squat used to fill, so a full session carries it (research/wave-13/18b).
+  squat used to fill, so a full session carries it (research/wave-14/18b).
 - **A ripped or muscular goal is separate.** Body composition is driven by energy
   balance and protein, not by lifting: added runner strength changes neither body
   mass nor VO2max, fat loss needs an energy deficit and muscle needs about 1.6
-  g/kg/day protein (research/wave-13/18b). The plan engine models neither, and
+  g/kg/day protein (research/wave-14/18b). The plan engine models neither, and
   `modalityMix` is data for the goal table, not a lever the scheduler reads, so a
   muscle profile added now would misrepresent what the plan delivers. It is
   recommended as its own goal once the engine can carry a hypertrophy strength
@@ -47,6 +47,166 @@ rather than forced into the runner plan.
 
 Rules out: folding a ripped goal into the runner plan, a runner strength dose above
 three sets, and light high-rep base blocks.
+
+---
+
+## Post-race recovery windows widen to the owner's spec, and the window carries recovery strength
+
+2026-12-02
+
+Decided: the run-free window after a race widens to the owner's spec, and the
+window now carries recovery strength and mobility rather than easy runs. This
+replaces the daily run-free windows and the "easy running only" tail of
+2026-12-01 ("Race recovery after a race scales with distance"). The profile
+`raceRecovery` now carries two windows per distance, both measured in absolute
+days from the race (day after = day one):
+
+- **No running.** 5k and 10k: 3 days. Half: 7 days. Marathon: 14 days.
+- **No lower-body strength** (within the run-free window). 5k and 10k: the first
+  2 days. Half: the first 4 days. Marathon: the first 4 days.
+
+Running resumes only after the no-run window, and the first runs back are easy.
+
+Why: the counts follow the owner's words directly. "5k and 10k: 2 days with no
+running; the 3rd day is strength or stretching before running resumes (running
+may resume from about day 4)". Day three is itself a strength or stretch day
+with no run, so the run-free window is three days and the first run is day four;
+encoding it as two would let a run land on the strength-or-stretch day. The half
+is the owner's "full week (7 days) with no running", the first four also with no
+lower-body strength (stretching and recovery tactics, upper-body strength only).
+The marathon is "no running for about 1.5 to 2 weeks, stretching throughout,
+easing back into running after week 2".
+
+- **The window's sessions are recovery, not easy runs.** The run-free days carry
+  recovery strength (upper body and core lead, easy effort, no loading, at most
+  one light hip hinge once the no-lower-body window has passed and none inside
+  it) and mobility. The strength sits on the last run-free days, so the strength
+  or stretch day comes as the window closes and the first easy runs begin, which
+  is the owner's "the third day is strength or stretching" for a 5k or a 10k. A
+  strength circuit in the window deliberately does not carry the program
+  lower-body spine: the spine is for training days, and these are not training
+  days.
+- **Stretching follows the runner's own mobility plan.** The engine keeps its
+  rule that mobility appears only when the runner asked for it (a gap, a niggle,
+  a selected part), so the window adds recovery strength for everyone but adds no
+  stretching to a runner who opted out. Where the runner has a mobility plan, the
+  existing recovery-week placement already covers the window.
+- **Nothing in the window is hard.** No quality, no long run, no hard strength,
+  checked across every week because a race on a week's last day pushes the window
+  into the first recovery week.
+- **The taper race week keeps its single sharpener.** The race week now keeps its
+  one quality session even when the taper has taken its volume under the quality
+  floor, so easing a build cannot drop the sharpener and hand the week's volume
+  to easy running instead. This keeps the load model's "never build" guarantee
+  true on the race week.
+
+The tradeoff, on the record: this is a deliberate
+product choice by the owner, and it is more conservative than the evidence.
+research/wave-11/race-recovery.md would allow earlier, easier movement, and each
+part of the owner's window is longer than what it supports:
+
+- Marathon: easy to steady running from 48 hours did no harm (Martínez-Navarro
+  2021); the owner's two weeks of no running is far longer than that.
+- Half: an easy jog "from about day three" is the reasonable return (Zhou 2026),
+  and rest recovered fastest in that study; the owner's full week is longer than
+  either.
+- 5k and 10k: the evidence is thin, and an easy jog the next day is plausible but
+  not mandated; the owner's three run-free days is a choice, not a finding.
+
+The tradeoff is accepted: a slightly slower return at the five-to-ten kilometre
+end and a much slower one at the marathon end, in exchange for a safer, more
+cautious ramp that the owner wants. The window is a window, not a rigid rule.
+
+Rules out: a run inside the no-run window at any distance; lower-body strength
+inside the no-lower-body window; a quality session, long run or hard strength
+anywhere in the window; forcing stretching on a runner who did not ask for it;
+and the earlier windows (marathon 1 day, half 2 days, 10k and 5k none) from the
+2026-12-01 entry. See `packages/shared/src/goal-profiles.ts` (`raceRecovery` per
+goal), `packages/shared/src/plan/engine.ts` (the window and `recoveryStrengthSession`),
+`packages/shared/src/plan/plan-quality.test.ts` (the `raceRecovery` invariant)
+and research/wave-11/race-recovery.md.
+
+---
+
+## Onboarding builds the plan and goes straight in, with no preview step
+
+2026-12-02
+
+Decided: onboarding no longer shows the generated first week for editing. After
+`POST /plans/generate` stores the plan and the client loads it, the runner lands
+on the completion screen, or on the Google Health connect screen when a connector
+is configured. The Preview screen, its week-one edit flow, the add sheet and the
+category popover, and the client `rebuildFromPreview` call are removed
+(`apps/web/src/routes/onboarding/+page.svelte`, `apps/web/src/lib/api.ts`).
+
+Why: the owner found the edit-then-rebuild step rigid, a forced detour between
+the plan building and using it. The generated plan is already a complete starting
+point, and the runner can change any week later from the app, so the preview
+added a step without adding control. This supersedes the onboarding half of "Plan
+warnings reach the runner": the engine's own warnings still show on the plan
+overview, but the preview rebuild's warnings no longer reach the runner because
+no rebuild runs in onboarding.
+
+Rules out: a week-one edit step in onboarding, and preview rebuild warnings
+surfacing there. The `POST /plans/preview` route and its rebuild stay in the API
+as a server capability; only the onboarding call path is gone. Week one is still
+whatever the engine generated for the start date picked in onboarding.
+
+---
+
+## Race recovery after a race scales with distance, and the race-week tail is recovery
+
+2026-12-01
+
+Decided: the days after a race are planned as recovery, not training, and the
+run-free window scales with race distance. The race week drops any quality
+session and long run from its tail, and the profile carries a `raceRecovery`
+window: one rest day for the marathon, two for the half, and none forced for the
+10k and the 5k, where an easy jog the next day is left open rather than required.
+
+- **The race week's tail is recovery.** The race is the fixed event of its week,
+  so the days after race day in that week carry no quality, no long run and no
+  hard strength. The quality and long-run days that land there become easy runs,
+  the same way a recovery week drops to easy running, and the race week is never
+  planned heavier than the week before it, so the taper still comes down into the
+  race.
+- **The first days after the race carry no run at all, by distance.** One day for
+  the marathon (easy running is supported from about day two, Martínez-Navarro
+  2021, whose trial started at 48 hours, not 24), two for the half (the one
+  imaging study says moderate or high intensity within three days slows repair,
+  with an easy jog "from about day three" reasonable, Zhou 2026), and none for
+  the 10k and 5k, where the evidence is thin and an easy jog the next day is
+  plausible but not mandated. The run-free window is measured in absolute days
+  from the race, so a race on a week's last day reaches into the first recovery
+  week.
+- **The whole easy weeks keep their per-distance counts** (marathon 3, half 2,
+  10k and 5k 1) and stay easy running only, with mobility and stretching where
+  the runner asked for them, and are never heavier than the build peak, which the
+  engine already enforced.
+
+Why: the owner's half-marathon plan put a tempo two days after the race and a
+long run at the weekend, with an ordinary easy run the day after.
+research/wave-11/race-recovery.md reads the evidence and states the flag is
+correct: no source supports a tempo two days after a race at any distance, and
+running at all on the day after a half or marathon is at best unsupported and at
+worst contradicted. Muscle damage and soreness peak over the first one to three
+days (Cheung 2003); marathon blood markers of muscle and inflammation damage are
+still raised at 96 to 192 hours (Bernat-Adell 2021); a marathon trial found easy
+to steady running from 48 hours did no harm but was not quality (Martínez-Navarro
+2021); and a half is close to normal in about a week (Wang 2025). The engine
+already added whole easy weeks after the race and cleared the session on race day
+itself, but left the rest of the race week built as normal training, which is
+where the tempo and the long run came from. The note also records that the
+recovery-week counts and the exact day boundaries are chosen encodings, not trial
+results, so the counts are kept as they were.
+
+Rules out: a quality session, long run or hard strength after a race at any
+distance; a run on the day after a half or marathon; forcing a rest day after a
+10k or 5k that the thin evidence does not support; and changing the per-profile
+recovery-week counts. See `packages/shared/src/goal-profiles.ts` (`raceRecovery`
+per goal), `packages/shared/src/plan/engine.ts` (the race-week tail),
+`packages/shared/src/plan/plan-quality.test.ts` (the `raceRecovery` invariant)
+and research/wave-11/race-recovery.md.
 
 ---
 
