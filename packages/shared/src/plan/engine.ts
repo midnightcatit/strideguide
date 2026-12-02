@@ -1641,8 +1641,25 @@ export function generatePlan(input: PlanInput): PlanDraft {
 	// section 7: no source schedules a zero-rest week).
 	const minRestDays = (input.baseline.experience ?? 'beginner') === 'beginner' ? 2 : 1;
 	const days = withRestGap(rawDays, crossDays.length, minRestDays);
+	// The week is built on the canonical anchor: the runner's last available day.
 	const longDay = days[days.length - 1]!;
 	const rest = days.slice(0, -1);
+	// The long run is the week's anchor and sits at the weekend, Saturday or
+	// Sunday (research/wave-6, section 3; research/wave-12, section 1). When the
+	// runner offers both weekend days, the anchor rotates between them week to
+	// week, seeded so the same plan replays, so the long run does not land on the
+	// same weekday every week. The rotation moves it by a single day, keeping
+	// consecutive long runs six or eight days apart, where a jump to another
+	// weekday would break the roughly weekly cadence. With one weekend day the
+	// anchor stays on it, and with no weekend day offered it stays on the runner's
+	// last available day: the research places the long run at the weekend, so the
+	// engine does not invent a weekday long run.
+	const weekendDays = days.filter((d) => d === 5 || d === 6);
+	const longRunPhase = hashSeed(planSeed, 'long-run-day') % Math.max(1, weekendDays.length);
+	const altLongDayFor = (week: number): number | undefined =>
+		weekendDays.length >= 2
+			? weekendDays[(week + longRunPhase) % weekendDays.length]
+			: undefined;
 
 	const requestedStrength = input.baseline.strengthDays;
 	const strengthCount =
@@ -2592,6 +2609,28 @@ export function generatePlan(input: PlanInput): PlanDraft {
 				} else {
 					longKm = cappedLong;
 				}
+			}
+		}
+
+		// Rotate the long run between the runner's weekend days. The week is built
+		// on the canonical anchor, so its shape and its volume do not move: when the
+		// rotation picks the other weekend day and that day carries an easy run or a
+		// strength session, the long run and that session trade places. The long run
+		// then lands on a different weekday without adding or dropping a run and
+		// without moving a quality session, so the plan's ramp and spacing are
+		// untouched (research/wave-6, section 3; research/wave-12, section 1: the
+		// long run stays on the weekend). A day that carries a hard running session
+		// is left alone, so the rotation never stacks the long run on hard work.
+		const altLongDay = altLongDayFor(w);
+		if (hasLongRun && !skipLongRun && altLongDay !== undefined && altLongDay !== longDay) {
+			const longIdx = sessions.findIndex((s) => s.type === 'long');
+			const altIdx = sessions.findIndex(
+				(s) => s.day === altLongDay && (s.type === 'easy' || s.modality === 'strength'),
+			);
+			if (longIdx >= 0 && altIdx >= 0) {
+				const moved = sessions[longIdx]!;
+				sessions[longIdx] = { ...moved, day: altLongDay };
+				sessions[altIdx] = { ...sessions[altIdx]!, day: moved.day };
 			}
 		}
 

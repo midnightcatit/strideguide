@@ -25,7 +25,11 @@ A plan flows through these stages:
    `POST /api/plans/generate` stores a goal, a plan, its weeks and sessions.
 2. **Generation** (`packages/shared/src/plan/engine.ts`) is deterministic. It picks the phase arc
    (base, build, peak, taper, post-race recovery), builds the weekly volume and long-run curve,
-   derives training paces from VDOT, and lays out running, strength and mobility sessions. It
+   derives training paces from VDOT, and lays out running, strength and mobility sessions. The long
+   run is the week's anchor and sits on the weekend (Saturday or Sunday). When the runner offers both
+   weekend days it rotates between them week to week, seeded so the plan replays, so the anchor does
+   not land on the same weekday every week; the rotation swaps the long run with the easy or strength
+   session already on the other weekend day, so the week's shape and volume do not move. It
    computes every distance, pace, duration and count. A strength session is full-body with a lean
    over a fixed lower-body spine (a squat pattern, a hip hinge, knee flexion, calf work), and each
    set takes its rest from a band by phase and level, written into the sequence as an explicit rest
@@ -107,6 +111,7 @@ this table and fails if a listed test is gone, skipped, or turned into an expect
 | weekly-progression-ceiling | No build week rises more than the two-week progression ceiling the ramp used: about thirty percent on the gentle ramp, or the square of the catch-up ceiling (about forty-four percent at twenty percent a week) on a catch-up | keeps every build week under the two-week progression ceiling | packages/shared/src/plan/plan-quality.test.ts | hard |
 | long-run-share-ceiling | The long run is at most half the week it is delivered in, or the higher low-volume share on a short week | keeps the long run within its share of the week, half at normal volume | packages/shared/src/plan/plan-quality.test.ts | hard |
 | long-run-absolute-ceiling | The long run never passes the goal's own maximum | keeps the long run under the goal ceiling | packages/shared/src/plan/plan-quality.test.ts | hard |
+| long-run-weekend-rotation | The long run sits on a day the runner offered and stays on the weekend, rotating between the runner's weekend days when both are offered | keeps the long run on an offered day and rotates it across the weekend | packages/shared/src/plan/plan-quality.test.ts | hard |
 | quality-count-cap | A week carries at most two hard sessions, one for a beginner, none in recovery | keeps the hard-session count within the cap | packages/shared/src/plan/plan-quality.test.ts | hard |
 | hard-session-spacing | Two hard sessions keep at least two easy days between them | leaves at least two easy days between hard sessions | packages/shared/src/plan/plan-quality.test.ts | hard |
 | rest-days | Every week keeps at least one true rest day, two for a beginner | never schedules a zero-rest week | packages/shared/src/plan/plan-quality.test.ts | hard |

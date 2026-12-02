@@ -142,6 +142,7 @@ type Invariant =
 	| 'progression'
 	| 'longShare'
 	| 'longCeiling'
+	| 'longDay'
 	| 'qualityCount'
 	| 'spacing'
 	| 'rest'
@@ -159,6 +160,7 @@ function checkPlan(c: Case, plan: PlanDraft): Record<Invariant, string[]> {
 		progression: [],
 		longShare: [],
 		longCeiling: [],
+		longDay: [],
 		qualityCount: [],
 		spacing: [],
 		rest: [],
@@ -245,6 +247,14 @@ function checkPlan(c: Case, plan: PlanDraft): Record<Invariant, string[]> {
 		// The long run: under the goal's own ceiling and under its share of the week.
 		if (long) {
 			const km = long.prescription.targetDistanceKm ?? 0;
+			// The long run stays on a day the runner offered, and on the weekend when
+			// the runner offers one (research/wave-6, section 3; research/wave-12,
+			// section 1). A Monday start makes a session's day offset its weekday.
+			if (!c.days.includes(long.day)) {
+				out.longDay.push(
+					`week ${week.weekNumber} long run on day ${long.day}, which the runner did not offer`,
+				);
+			}
 			if (km > profile.longRun.maxKm + 0.05) {
 				out.longCeiling.push(
 					`week ${week.weekNumber} long run is ${km} km, over the goal ceiling of ${profile.longRun.maxKm} km`,
@@ -272,6 +282,20 @@ function checkPlan(c: Case, plan: PlanDraft): Record<Invariant, string[]> {
 					`week ${week.weekNumber} (recovery) is ${week.targetVolumeKm} km, over the peak of ${peak} km`,
 				);
 			}
+		}
+	}
+
+	// The long run rotates between the runner's weekend days when both are offered,
+	// so it is not pinned to one weekday for the whole plan. With a single weekend
+	// day there is nothing to rotate to, so no check applies.
+	const offeredWeekend = [5, 6].filter((d) => c.days.includes(d));
+	if (offeredWeekend.length === 2) {
+		const longDays = weeks
+			.filter((w) => w.phase !== 'recovery')
+			.map((w) => w.sessions.find((s) => s.type === 'long')?.day)
+			.filter((d): d is number => d !== undefined);
+		if (longDays.length >= 4 && new Set(longDays).size < 2) {
+			out.longDay.push('the long run stays on one weekend day across the whole plan');
 		}
 	}
 
@@ -405,6 +429,10 @@ describe('plan-quality backtest (research/wave-6 rubric)', () => {
 
 	it('keeps the long run under the goal ceiling', () => {
 		assertHolds('longCeiling', 'long-run absolute ceiling');
+	});
+
+	it('keeps the long run on an offered day and rotates it across the weekend', () => {
+		assertHolds('longDay', 'long-run day placement');
 	});
 
 	it('keeps the hard-session count within the cap', () => {

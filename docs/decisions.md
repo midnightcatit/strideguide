@@ -10,6 +10,54 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## The long run rotates between the runner's weekend days
+
+2026-12-02
+
+Decided: the long run is no longer pinned to the runner's last available day for
+the whole plan. When the runner offers both weekend days, the anchor rotates
+between Saturday and Sunday week to week, seeded off the plan seed so the same
+plan replays.
+
+- **The rotation stays on the weekend.** The corpus places the long run at the
+  weekend, Saturday or Sunday, as the week's anchor (research/wave-6, section 3;
+  research/wave-12, section 1). Rotating it onto a weekday would contradict every
+  source, so the engine does not invent one. With a single weekend day offered the
+  anchor stays on it, and with no weekend day it stays on the runner's last
+  available day.
+- **The rotation moves the anchor by one day.** Consecutive long runs land six or
+  eight days apart, so the roughly weekly cadence holds. A jump to another weekday
+  would give a two or three day gap or a wide one, which the weekly long run does
+  not support.
+- **The rotation is a swap, so the week does not move.** The week is still built
+  on the canonical anchor, then the long run trades places with the easy run or
+  the strength session already on the other weekend day. The week's running days,
+  its volume and its quality placement are unchanged, so the plan's ramp and the
+  spacing rule are untouched. A day that carries a hard running session is left
+  alone, so the long run never stacks on quality.
+- **Quality days do not rotate on their own.** No source supports moving the
+  quality days for their own sake; they follow the long run through the spacing
+  rule. The rotation leaves them where they are.
+- **Seeding.** The seed chooses which weekend day the plan opens on, so two seeds
+  give two different rotations and one seed reproduces one plan.
+
+Why: the owner reported that the long run landing on the same weekday every week
+read as rigid. The corpus is clear that the long run belongs at the weekend, so
+the honest variety is between the two weekend days, not across the week.
+
+Rules out: a weekday long run; a rotation that adds or drops a run, or moves a
+quality session, or changes the week's volume; a per-week choice the research does
+not support. On the weeks a strength session is the session on the other weekend
+day, it trades from the day before the long run to the day after, which the engine
+already allows: the day after a long run is kept off hard running, and strength is
+not a hard running session.
+
+See `packages/shared/src/plan/engine.ts` (`altLongDayFor`, the long-run swap),
+`packages/shared/src/plan/plan-quality.test.ts` (the long-run day placement
+invariant) and `packages/shared/src/plan/engine.test.ts` (the rotation tests).
+
+---
+
 ## The why and week narration passes were losing their model text, so the pass, the prompt and the gate were fixed
 
 2026-11-30
