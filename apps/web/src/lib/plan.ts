@@ -53,6 +53,8 @@ export interface ClientPrescription {
 	/** A local start time ("HH:MM") set from the runner's blocked-out windows. */
 	timeStart?: string;
 	blocks?: { machine: string; sets: { reps: number; weightKg: number }[] }[];
+	/** The strength phase's rep band, [low, high], read by the 2-for-2 load bump. */
+	repBand?: [number, number];
 	/** The day's lean as body parts, or "full body". Shown as a pill. */
 	focus?: string;
 	notes?: string;

@@ -8,6 +8,7 @@ import { z } from 'zod';
  */
 const pacePair = z.tuple([z.number().min(0).max(100000), z.number().min(0).max(100000)]);
 const rpePair = z.tuple([z.number().min(0).max(10), z.number().min(0).max(10)]);
+const repPair = z.tuple([z.number().int().min(0).max(1000), z.number().int().min(0).max(1000)]);
 
 const strengthSetSchema = z.object({
 	exerciseId: z.string().max(60).optional(),
@@ -69,6 +70,8 @@ export const prescriptionSchema = z.object({
 	targetDistanceKm: z.number().min(0).max(1000).optional(),
 	timeStart: clockSchema.optional(),
 	blocks: z.array(strengthSetSchema).max(100).optional(),
+	/** The strength phase's rep band, [low, high], read by the 2-for-2 load bump. */
+	repBand: repPair.optional(),
 	/** The strength day's lean as body parts, or "full body". Shown as a pill. */
 	focus: z.string().max(120).optional(),
 	notes: z.string().max(2000).optional(),

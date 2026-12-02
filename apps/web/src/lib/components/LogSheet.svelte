@@ -5,6 +5,8 @@
 	import { milesToKm } from '@strideguide/shared/units';
 	import { modal } from '$lib/actions';
 	import InfoButton from '$lib/components/InfoButton.svelte';
+	import MoveSwapSheet from '$lib/components/MoveSwapSheet.svelte';
+	import { displayWeight, loadAdviceFor, loadAdviceNote, rememberStrengthLoads } from '$lib/strengthLoad';
 	let {
 		session,
 		eyebrow,
@@ -47,15 +49,31 @@
 
 	// --- strength state ---
 	function initialRows() {
-		return (session.prescription?.blocks ?? []).map((m) => ({
-			machine: m.machine,
-			sets: (m.sets?.length ? m.sets : [{ reps: 10, weightKg: 0 }]).map((s) => ({
-				reps: s.reps,
-				weightKg: s.weightKg,
-			})),
-		}));
+		return (session.prescription?.blocks ?? []).map((m) => {
+			const advice = loadAdviceFor(m.machine);
+			const seed = advice.weightKg != null ? displayWeight(advice.weightKg) : 0;
+			return {
+				machine: m.machine,
+				sets: (m.sets?.length ? m.sets : [{ reps: 10, weightKg: 0 }]).map((s) => ({
+					reps: s.reps,
+					weightKg: s.weightKg || seed,
+				})),
+			};
+		});
 	}
 	let rows = $state(initialRows());
+	let swapFor = $state<number | null>(null);
+	const swapCurrent = $derived(swapFor != null ? (rows[swapFor]?.machine ?? '') : '');
+
+	/** Replace a row's move and reseed its weight for the new move. */
+	function replaceMove(name: string) {
+		const row = swapFor != null ? rows[swapFor] : null;
+		if (!row) return;
+		const advice = loadAdviceFor(name);
+		const seed = advice.weightKg != null ? displayWeight(advice.weightKg) : 0;
+		row.machine = name;
+		row.sets = row.sets.map((s) => ({ ...s, weightKg: seed }));
+	}
 
 	let saving = $state(false);
 	let error = $state<string | null>(null);
@@ -151,6 +169,14 @@
 								notes: notes || undefined,
 							};
 			const res = await api.log(body);
+			if (isStrength) {
+				await rememberStrengthLoads(strengthSets, {
+					rpe,
+					bandTop: session.prescription?.repBand?.[1] ?? null,
+					targetRpe: session.prescription?.targetRpe ?? null,
+					countHits: session.prescription?.intensity !== 'easy',
+				});
+			}
 			onSaved(res.log as ClientLog);
 		} catch (e) {
 			error = e instanceof Error ? e.message : 'Could not save.';
@@ -240,9 +266,13 @@
 		</label>
 	{:else}
 		<div class="space-y-3">
-			{#each rows as row (row.machine)}
+			{#each rows as row, ri (ri)}
+				{@const note = loadAdviceNote(row.machine)}
 				<div class="rounded-lg border border-hairline p-3">
-					<p class="text-sm font-medium">{row.machine}</p>
+					<div class="flex items-center justify-between gap-2">
+						<p class="text-sm font-medium">{row.machine}</p>
+						<button type="button" onclick={() => (swapFor = ri)} class="flex h-11 shrink-0 items-center px-2 text-xs text-signal-ink hover:underline">Change</button>
+					</div>
 					<div class="mt-2 space-y-1">
 						{#each row.sets as set, i (i)}
 							<div class="flex min-w-0 items-center gap-2">
@@ -266,6 +296,9 @@
 							</div>
 						{/each}
 					</div>
+					{#if note}
+						<p class="mt-2 text-xs leading-relaxed text-steel">{note}</p>
+					{/if}
 					<div class="mt-1 flex gap-1 text-xs">
 						<button type="button" onclick={() => repeatLast(row)} class="flex h-11 items-center px-2 text-signal-ink hover:underline">↻ same</button>
 						<button type="button" onclick={() => addSet(row)} class="flex h-11 items-center px-2 text-steel hover:text-ink">+ set</button>
@@ -361,4 +394,13 @@
 		</button>
 	</div>
 	</div>
+
+	<MoveSwapSheet
+		open={swapFor != null}
+		current={swapCurrent}
+		items={prefs.equipmentItems}
+		machines={prefs.machineItems}
+		onPick={replaceMove}
+		onClose={() => (swapFor = null)}
+	/>
 </div>

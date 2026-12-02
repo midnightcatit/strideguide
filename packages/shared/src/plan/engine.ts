@@ -3034,6 +3034,7 @@ function strengthSession(
 			summary: `${sets.length} ${noun} · ${setCount} × ${reps}, control the lowering phase.`,
 			blocks: sets,
 			targetRpe: rpe,
+			repBand: band,
 			...(focusLabel ? { focus: focusLabel } : {}),
 			notes: copy.load,
 			why,
@@ -3123,6 +3124,7 @@ function recoveryStrengthSession(
 				sets: Array.from({ length: setCount }, () => ({ reps, weightKg: 0 })),
 			})),
 			targetRpe: rpe,
+			repBand: [reps, reps],
 			// The parts the circuit leans on, in the same vocabulary the program
 			// strength pill uses, so the card reads honestly for the window.
 			focus: leanFocusLabel(focus.id, circuit),

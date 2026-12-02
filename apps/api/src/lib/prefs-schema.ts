@@ -66,3 +66,25 @@ export const loadModelSchema = z.object({
 	fatigueDays: z.number().int().min(2).max(60).optional(),
 	formFloor: z.number().min(-80).max(0).optional(),
 });
+
+/** One move's remembered work: the last weight and reps, and its 2-for-2 streak. */
+export const strengthLoadEntrySchema = z.object({
+	weightKg: z.number().min(0).max(1000),
+	reps: z.number().int().min(0).max(1000),
+	rpe: z.number().min(1).max(10).optional(),
+	hits: z.number().int().min(0).max(1000),
+	at: z.string().max(40).optional(),
+});
+
+/**
+ * The remembered load per move, keyed by move name. Bounded by move count and
+ * key length, so an unbounded map cannot reach settings.prefs.
+ */
+export const strengthLoadsSchema = z
+	.record(z.string(), strengthLoadEntrySchema)
+	.refine((loads) => Object.keys(loads).length <= 200, {
+		message: 'Too many remembered moves',
+	})
+	.refine((loads) => Object.keys(loads).every((name) => name.length <= 60), {
+		message: 'A remembered move name is too long',
+	});

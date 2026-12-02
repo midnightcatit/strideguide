@@ -10,6 +10,61 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## Strength logging recommends a starting load, remembers it, nudges it up, and lets the move change
+
+2026-12-02
+
+Decided: the strength log now seeds a starting weight, remembers what the runner
+lifted, nudges the load up on a 2-for-2 read, and lets the runner swap a move.
+
+- **A starting load, in the UI, not the engine.** The engine keeps writing
+  `weightKg: 0` because it holds no bodyweight and stays unit-free and
+  deterministic. A pure helper, `recommendStartWeightKg` in
+  `packages/shared/src/plan/strength-load.ts`, turns a movement pattern and the
+  runner's bodyweight into a low-end start (a squat or hip hinge seeds heavier
+  than a lateral raise, and a pattern like a bodyweight or cardio move seeds
+  nothing), eased down with age and rounded to a whole step. The log row and the
+  session detail prefill from it and word it as a starting point the runner
+  edits: a weight they can do ten clean reps of, the last two feeling hard.
+- **The remembered load lives in the prefs JSON.** The last weight, reps, effort
+  and 2-for-2 streak per move sit in `settings.prefs.strengthLoads`, keyed by
+  the move's name, the same user-scoped store the other small settings use. This
+  mirrors how a log or a preference follows the runner across devices without a
+  new table or migration; the settings PUT validates it in `prefs-schema.ts`.
+- **The 2-for-2 rule is pure.** `metRepTarget` and `twoForTwo` read the last two
+  sessions for a move: when each cleared the top of the rep band at the target
+  effort, the next load rises about five percent, rounded to a whole kg. The
+  band comes from a new `repBand` field the engine writes on a strength
+  prescription, so the rule reads the real top rather than a guess. An easy
+  recovery session never counts a hit.
+- **The move can change.** Tapping a move in the log opens a swap sheet with the
+  two or three closest same-pattern alternatives the runner's kit supports
+  (`alternateMoves`, which reuses the catalog's pattern field and
+  `moveAvailable`), and a full list to pick any other move. The prescription is a
+  starting point, not a cage.
+
+Why: every strength set was seeded at zero, so no weight was ever recommended and
+nothing carried over between sessions. A starting number, a memory, a gentle
+progression and a way to deviate together make the strength log usable for a
+runner who does not want to do the arithmetic or be locked to one machine.
+
+Rules out: the engine writing a recommended weight (it holds no bodyweight and
+must stay unit-free); a new table or migration for a small per-move memory; a
+load bump that fires after one session or from an easy recovery session; a swap
+list longer than three alternatives by default; and ageing the start with a
+formula that is not bounded below.
+
+See `packages/shared/src/plan/strength-load.ts` and its test,
+`packages/shared/src/plan/engine.ts` (the strength sessions write `repBand`),
+`packages/shared/src/units.ts` (`StrengthLoadEntry`, `Prefs.strengthLoads`),
+`apps/api/src/lib/prefs-schema.ts` and `apps/api/src/routes/settings.ts` (the
+validated store), and `apps/web/src/lib/strengthLoad.ts`,
+`apps/web/src/lib/components/LogSheet.svelte`,
+`apps/web/src/lib/components/MoveSwapSheet.svelte` and
+`apps/web/src/lib/components/SessionDetail.svelte` (the UI).
+
+---
+
 ## The long run and the week's sessions rotate across the runner's available days
 
 2026-12-02
