@@ -1664,6 +1664,28 @@ export function generatePlan(input: PlanInput): PlanDraft {
 	const goalPace = goalPaceFor(input.profile.slug, paces ?? DEFAULT_PACES);
 	const raceDay = input.targetDate ? weekdayIndex(input.targetDate) : undefined;
 
+	// The days right after a race are race recovery, not training, scaled by race
+	// distance (research/wave-11/race-recovery.md). The race is a fixed calendar
+	// event, so the run-free window is measured in absolute days from the race
+	// rather than within one week: a race on a week's last day pushes the window
+	// into the first recovery week, and a race on its first day leaves the whole
+	// week as tail.
+	const raceRestDays = input.profile.raceRecovery?.restDays ?? 0;
+	const raceAbsoluteDay =
+		raceCovered &&
+		raceWeekIndex !== undefined &&
+		raceDay !== undefined &&
+		input.profile.sessionTypes.includes('race') &&
+		RACE_DISTANCE_KM[input.profile.slug] !== undefined
+			? raceWeekIndex * 7 + toOffset(raceDay)
+			: undefined;
+	// True for the run-free days after the race: rest, walking or mobility only.
+	const inRaceRestWindow = (week: number, day: number): boolean => {
+		if (raceAbsoluteDay === undefined || raceRestDays <= 0) return false;
+		const daysAfter = week * 7 + toOffset(day) - raceAbsoluteDay;
+		return daysAfter > 0 && daysAfter <= raceRestDays;
+	};
+
 	const weeks: PlannedWeek[] = [];
 	// The same window problem repeats every week, so placement notes are gathered
 	// here and deduped into one warning each before they reach meta.warnings.
@@ -1691,6 +1713,18 @@ export function generatePlan(input: PlanInput): PlanDraft {
 	for (let w = 0; w < totalWeeks; w++) {
 		const phase = phases[w]!;
 		const isRecovery = phase === 'recovery';
+		// The week that holds the race. Its days after the race are race recovery,
+		// not training: no quality and no long run, and a run-free window whose
+		// length is set by race distance (research/wave-11/race-recovery.md).
+		const isRaceWeek =
+			raceWeekIndex === w &&
+			raceDay !== undefined &&
+			input.profile.sessionTypes.includes('race') &&
+			RACE_DISTANCE_KM[input.profile.slug] !== undefined;
+		// The race's offset inside its own week, so a day after the race is any
+		// day whose offset in that week is past it.
+		const raceOffset = isRaceWeek ? toOffset(raceDay!) : -1;
+		const afterRace = (day: number): boolean => isRaceWeek && toOffset(day) > raceOffset;
 		// A run's warm-up and cool-down drills rotate from the plan seed, the week
 		// and the session's day, so two runs in a week and the same run across weeks
 		// carry different drills while the blocks keep their count and their total
@@ -1770,6 +1804,19 @@ export function generatePlan(input: PlanInput): PlanDraft {
 					.map((wk) => wk.targetVolumeKm),
 			);
 			volume = round1(builtPeak * taperFraction(taperStep, taperIdx));
+			// The race week is half race recovery. Hold it at the first recovery
+			// week's scale, so the tail is a real recovery block and not the taper
+			// volume relabelled (research/wave-11/race-recovery.md).
+			if (isRaceWeek) volume = Math.min(volume, round1(builtPeak * 0.3));
+		}
+		// The race week is half race recovery: with the long run gone from its
+		// tail, its easy runs alone must not deliver more than the week before it.
+		// Cap the volume at the previous taper week's delivered distance, a margin
+		// under it so per-run rounding cannot round the race week back over it, so
+		// the taper still comes down into the race.
+		if (isRaceWeek) {
+			const prevWeek = weeks[weeks.length - 1]?.targetVolumeKm;
+			if (prevWeek !== undefined) volume = Math.min(volume, prevWeek - 0.5);
 		}
 		volume = clamp(round1(volume), weekFloor, 160);
 		deliveredVolume[w] = volume;
@@ -1825,7 +1872,7 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		// opens with easy running and the first long run lands in week two. Every
 		// other week keeps the long run, and a recovery week never has one.
 		const easeInWeekOne = w === 0 && (input.baseline.buildPreference ?? 'steady') === 'ease-in';
-		const hasLongRun = !isRecovery && !easeInWeekOne;
+		const hasLongRun = !isRecovery && !easeInWeekOne && !(isRaceWeek && afterRace(longDay));
 		// The day after the long run is the recovery day. When the long run sits on
 		// the week's last day and the first run day follows it directly, that first
 		// day is kept off the hard work (research/wave-6, sections 2 and 3: the day
@@ -1833,7 +1880,7 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		const recoveryDay = hasLongRun && longDay === 6 && days.includes(0) ? 0 : undefined;
 		// Hard sessions are chosen from the non-long-run days, keeping two easy days
 		// between them and staying off the recovery day.
-		const hardPool = rest.filter((d) => d !== recoveryDay);
+		const hardPool = rest.filter((d) => d !== recoveryDay && !afterRace(d));
 		const qualitySlots = Math.min(qualityCap, hardCapacity(hardPool.length));
 		const hardCount =
 			isRecovery || w === 0 || easyOnlyWeek
@@ -1941,7 +1988,21 @@ export function generatePlan(input: PlanInput): PlanDraft {
 				];
 			}
 		}
+		// No hard strength on the days after the race either; they are recovery
+		// days even in the rare short plan whose race lands outside a taper week.
+		if (isRaceWeek) strengthDays = strengthDays.filter((d) => !afterRace(d));
 		strengthLeft -= strengthDays.length;
+
+		// In the race week the runner's tail days become easy runs, so the first
+		// week back is easy running rather than idle, and the run-free days are
+		// left out. This is added before the light-week cap below, so the cap can
+		// still drop a day rather than shrink one into a token jog.
+		if (isRaceWeek) {
+			for (const d of days) {
+				if (!afterRace(d) || inRaceRestWindow(w, d)) continue;
+				if (!easyDays.includes(d)) easyDays.push(d);
+			}
+		}
 
 		// A week too light to give every planned run a real length drops an easy day
 		// rather than shrinking a run into a token jog, which the hard plan
@@ -1972,6 +2033,16 @@ export function generatePlan(input: PlanInput): PlanDraft {
 			}
 		}
 
+		// The days after the race are race recovery, scaled by race distance. The
+		// first days carry no run at all (rest, walking or mobility), and the
+		// quality and long-run days in the race week's tail become easy runs, the
+		// same way a recovery week drops to easy running. The run-free window is
+		// applied in every week, because a race on a week's last day reaches into
+		// the first recovery week (research/wave-11/race-recovery.md).
+		if (raceAbsoluteDay !== undefined) {
+			easyDays = easyDays.filter((d) => !inRaceRestWindow(w, d));
+		}
+
 		const load = sportLoad(input);
 		const qualityShare = SESSION_SHAPE[input.profile.slug]?.quality ?? SESSION_SHAPE.default!.quality;
 		// One quality day's whole distance, held under the long run so the long run
@@ -1979,7 +2050,12 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		// Never below the shortest real run either, so a light week does not turn
 		// its one hard session into a token jog (the plan invariant forbids those).
 		const qualityRaw = clamp(volume * qualityShare, minRealRunKm(volume), 16);
-		const qualityDayKm = round1(Math.min(qualityRaw, longKm * 0.85));
+		// A week with a long run holds its quality day under it. A race week whose
+		// long run falls after the race has none, so there the quality day is held
+		// to its own size instead of collapsing against a missing long run.
+		const qualityDayKm = round1(
+			longKm > 0 ? Math.min(qualityRaw, longKm * 0.85) : qualityRaw,
+		);
 		// A very heavy sport week takes a slice off the quality work. The long run
 		// is left whole, since endurance is the point.
 		const qualityKm = round1(load.veryHeavy ? qualityDayKm * 0.85 : qualityDayKm);
@@ -1993,7 +2069,7 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		// threshold is MEDIUM_LONG_MIN_VOLUME_KM); below that the week stays one long
 		// run plus easy days, and the day after the long run is kept light.
 		const mediumLongCandidates = easyDays.filter(
-			(d) => d !== recoveryDay && d !== longDay - 1 && d !== longDay,
+			(d) => d !== recoveryDay && d !== longDay - 1 && d !== longDay && !afterRace(d),
 		);
 		const mediumLongDay =
 			hasLongRun && volume >= MEDIUM_LONG_MIN_VOLUME_KM && mediumLongCandidates.length

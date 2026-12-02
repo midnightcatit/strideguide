@@ -390,7 +390,12 @@ describe('generatePlan (preferences)', () => {
 			w.sessions.filter((s) => s.modality === 'strength').length;
 		const first = runDays(p.weeks[0]!);
 		expect(strengthCount(p.weeks[0]!)).toBe(1);
-		for (const w of p.weeks.filter((x) => x.phase !== 'recovery')) {
+		// The race week is left out: its days after the race are race recovery,
+		// so its running days may differ from a training week by design
+		// (research/wave-11/race-recovery.md).
+		for (const w of p.weeks.filter(
+			(x) => x.phase !== 'recovery' && !x.sessions.some((s) => s.type === 'race'),
+		)) {
 			expect(runDays(w)).toBe(first);
 		}
 		const taperWeeks = p.weeks.filter((x) => x.phase === 'taper');
@@ -1764,6 +1769,70 @@ describe('race-relative long run and post-race recovery', () => {
 	});
 });
 
+describe('post-race recovery scales with race distance', () => {
+	const HARD = ['tempo', 'interval', 'hills', 'race-pace', 'threshold'];
+	const racePlan = (slug: string, targetDate: string, availableDays: number[] = [0, 1, 2, 3, 4, 5]) =>
+		generatePlan({
+			profile: GOAL_PROFILES.find((p) => p.slug === slug)!,
+			baseline: { experience: 'intermediate' },
+			availableDays,
+			startDate: '2026-11-30',
+			targetDate,
+		});
+	const raceWeekOf = (plan: ReturnType<typeof generatePlan>) => {
+		const week = plan.weeks.find((w) => w.sessions.some((s) => s.type === 'race'))!;
+		const race = week.sessions.find((s) => s.type === 'race')!;
+		return { week, race };
+	};
+
+	it.each(['marathon', 'half-marathon', '10k', '5k'])(
+		'clears quality, the long run and strength from the days after a %s race',
+		(slug) => {
+			// A Monday race, so every other day in the race week falls after it.
+			const { week, race } = raceWeekOf(racePlan(slug, '2027-04-12'));
+			const after = week.sessions.filter((s) => s.day > race.day);
+			expect(after.some((s) => HARD.includes(s.type))).toBe(false);
+			expect(after.some((s) => s.type === 'long')).toBe(false);
+			expect(after.some((s) => s.modality === 'strength')).toBe(false);
+		},
+	);
+
+	it.each(['marathon', 'half-marathon'])(
+		'keeps the day after a %s race off the feet',
+		(slug) => {
+			// The day after a Monday race is Tuesday, which this runner has open.
+			const { week, race } = raceWeekOf(racePlan(slug, '2027-04-12', [0, 1, 2, 3, 4, 5, 6]));
+			expect(week.sessions.some((s) => s.day - race.day === 1 && s.modality === 'running')).toBe(
+				false,
+			);
+		},
+	);
+
+	it.each(['10k', '5k'])('runs easy, never quality, the day after a %s race', (slug) => {
+		const { week, race } = raceWeekOf(racePlan(slug, '2027-04-12', [0, 1, 2, 3, 4, 5, 6]));
+		const dayAfter = week.sessions.filter((s) => s.day - race.day === 1);
+		expect(dayAfter.some((s) => s.modality === 'running' && s.type === 'easy')).toBe(true);
+		expect(dayAfter.some((s) => HARD.includes(s.type))).toBe(false);
+	});
+
+	it('carries the run-free window into the week after a race on the last day', () => {
+		// A Sunday race leaves no tail in its own week, so the run-free days after
+		// it open the next week instead. The marathon clears one day, the half two.
+		for (const [slug, restDays] of [
+			['marathon', 1],
+			['half-marathon', 2],
+		] as const) {
+			const plan = racePlan(slug, '2027-04-11', [0, 1, 2, 3, 4, 5, 6]);
+			const { week, race } = raceWeekOf(plan);
+			const raceDate = addDays(week.startDate, race.day);
+			const run = plan.weeks
+				.flatMap((w) => w.sessions.map((s) => ({ s, date: addDays(w.startDate, s.day) })))
+				.find((x) => x.date === addDays(raceDate, restDays) && x.s.modality === 'running');
+			expect(run, `${slug}: a run ${restDays} day(s) after the race`).toBeUndefined();
+		}
+	});
+});
+
 describe("plan engine uses the runner's schedule", () => {
 	const windows = [
 		{ day: 2, start: '06:00', end: '07:30' },
@@ -2117,7 +2186,11 @@ describe('the week floor follows the goal and the runner (minimums)', () => {
 			targetDate: '2027-05-01',
 		});
 		// The experienced marathon floor, well above a beginner's short-goal week.
+		// The race week is exempt: its days after the race are race recovery and
+		// the race itself is the week's load, not counted here
+		// (research/wave-11/race-recovery.md).
 		for (const w of p.weeks) {
+			if (w.sessions.some((s) => s.type === 'race')) continue;
 			expect(w.targetVolumeKm).toBeGreaterThanOrEqual(9);
 		}
 	});

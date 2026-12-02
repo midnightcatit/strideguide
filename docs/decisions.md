@@ -36,6 +36,62 @@ whatever the engine generated for the start date picked in onboarding.
 
 ---
 
+## Race recovery after a race scales with distance, and the race-week tail is recovery
+
+2026-12-01
+
+Decided: the days after a race are planned as recovery, not training, and the
+run-free window scales with race distance. The race week drops any quality
+session and long run from its tail, and the profile carries a `raceRecovery`
+window: one rest day for the marathon, two for the half, and none forced for the
+10k and the 5k, where an easy jog the next day is left open rather than required.
+
+- **The race week's tail is recovery.** The race is the fixed event of its week,
+  so the days after race day in that week carry no quality, no long run and no
+  hard strength. The quality and long-run days that land there become easy runs,
+  the same way a recovery week drops to easy running, and the race week is never
+  planned heavier than the week before it, so the taper still comes down into the
+  race.
+- **The first days after the race carry no run at all, by distance.** One day for
+  the marathon (easy running is supported from about day two, Martínez-Navarro
+  2021, whose trial started at 48 hours, not 24), two for the half (the one
+  imaging study says moderate or high intensity within three days slows repair,
+  with an easy jog "from about day three" reasonable, Zhou 2026), and none for
+  the 10k and 5k, where the evidence is thin and an easy jog the next day is
+  plausible but not mandated. The run-free window is measured in absolute days
+  from the race, so a race on a week's last day reaches into the first recovery
+  week.
+- **The whole easy weeks keep their per-distance counts** (marathon 3, half 2,
+  10k and 5k 1) and stay easy running only, with mobility and stretching where
+  the runner asked for them, and are never heavier than the build peak, which the
+  engine already enforced.
+
+Why: the owner's half-marathon plan put a tempo two days after the race and a
+long run at the weekend, with an ordinary easy run the day after.
+research/wave-11/race-recovery.md reads the evidence and states the flag is
+correct: no source supports a tempo two days after a race at any distance, and
+running at all on the day after a half or marathon is at best unsupported and at
+worst contradicted. Muscle damage and soreness peak over the first one to three
+days (Cheung 2003); marathon blood markers of muscle and inflammation damage are
+still raised at 96 to 192 hours (Bernat-Adell 2021); a marathon trial found easy
+to steady running from 48 hours did no harm but was not quality (Martínez-Navarro
+2021); and a half is close to normal in about a week (Wang 2025). The engine
+already added whole easy weeks after the race and cleared the session on race day
+itself, but left the rest of the race week built as normal training, which is
+where the tempo and the long run came from. The note also records that the
+recovery-week counts and the exact day boundaries are chosen encodings, not trial
+results, so the counts are kept as they were.
+
+Rules out: a quality session, long run or hard strength after a race at any
+distance; a run on the day after a half or marathon; forcing a rest day after a
+10k or 5k that the thin evidence does not support; and changing the per-profile
+recovery-week counts. See `packages/shared/src/goal-profiles.ts` (`raceRecovery`
+per goal), `packages/shared/src/plan/engine.ts` (the race-week tail),
+`packages/shared/src/plan/plan-quality.test.ts` (the `raceRecovery` invariant)
+and research/wave-11/race-recovery.md.
+
+---
+
 ## The why and week narration passes were losing their model text, so the pass, the prompt and the gate were fixed
 
 2026-11-30
