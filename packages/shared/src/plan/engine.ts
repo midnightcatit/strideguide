@@ -1641,8 +1641,28 @@ export function generatePlan(input: PlanInput): PlanDraft {
 	// section 7: no source schedules a zero-rest week).
 	const minRestDays = (input.baseline.experience ?? 'beginner') === 'beginner' ? 2 : 1;
 	const days = withRestGap(rawDays, crossDays.length, minRestDays);
-	const longDay = days[days.length - 1]!;
-	const rest = days.slice(0, -1);
+	// The canonical anchor is the runner's last available day. The long run is the
+	// week's anchor; the owner asked for it to move across the runner's available
+	// days rather than sit on one weekday for the whole plan, which deliberately
+	// goes beyond the corpus (which places the long run at the weekend; see
+	// docs/decisions.md). The anchor walks one calendar day at a time over the
+	// offered days, seeded so the same plan replays, so consecutive long runs stay
+	// six to eight days apart and the roughly weekly cadence holds. Where the
+	// runner offers no adjacent day it holds, since a jump would open a five or a
+	// nine day gap.
+	const canonicalLongDay = days[days.length - 1]!;
+	let longWalkDay = canonicalLongDay;
+	let longWalkDir = hashSeed(planSeed, 'long-walk-dir') % 2 === 0 ? 1 : -1;
+	const advanceLongWalk = (): void => {
+		const forward = longWalkDay + longWalkDir;
+		if (days.includes(forward)) {
+			longWalkDay = forward;
+		} else {
+			longWalkDir = -longWalkDir;
+			const back = longWalkDay + longWalkDir;
+			if (days.includes(back)) longWalkDay = back;
+		}
+	};
 
 	const requestedStrength = input.baseline.strengthDays;
 	const strengthCount =
@@ -1907,15 +1927,25 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		// opens with easy running and the first long run lands in week two. Every
 		// other week keeps the long run, and a recovery week never has one.
 		const easeInWeekOne = w === 0 && (input.baseline.buildPreference ?? 'steady') === 'ease-in';
+		// The week's long-run day: the anchor walks across the runner's offered days
+		// (see advanceLongWalk above). Week one opens on the canonical anchor, and
+		// each later week steps from it.
+		const longDay = longWalkDay;
+		advanceLongWalk();
+		const rest = days.filter((d) => d !== longDay);
 		const hasLongRun = !isRecovery && !easeInWeekOne && !(isRaceWeek && afterRace(longDay));
-		// The day after the long run is the recovery day. When the long run sits on
-		// the week's last day and the first run day follows it directly, that first
-		// day is kept off the hard work (research/wave-6, sections 2 and 3: the day
-		// after a long run is rest, easy or cross-training, not a hard session).
+		// The day after the long run is kept off the hard work (research/wave-6,
+		// sections 2 and 3: the day after a long run is rest, easy or cross-training,
+		// not a hard session). The recovery run itself stays on the canonical Monday
+		// the anchor always used, so the week's shape and its strength arc hold while
+		// the long run walks.
+		const afterLongDay = (longDay + 1) % 7;
 		const recoveryDay = hasLongRun && longDay === 6 && days.includes(0) ? 0 : undefined;
 		// Hard sessions are chosen from the non-long-run days, keeping two easy days
-		// between them and staying off the recovery day.
-		const hardPool = rest.filter((d) => d !== recoveryDay && !afterRace(d));
+		// between them and staying off the recovery day and the day after the long run.
+		const hardPool = rest.filter(
+			(d) => d !== recoveryDay && d !== afterLongDay && !afterRace(d),
+		);
 		const qualitySlots = Math.min(qualityCap, hardCapacity(hardPool.length));
 		const hardCount =
 			isRecovery || w === 0 || easyOnlyWeek
@@ -2104,7 +2134,12 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		// threshold is MEDIUM_LONG_MIN_VOLUME_KM); below that the week stays one long
 		// run plus easy days, and the day after the long run is kept light.
 		const mediumLongCandidates = easyDays.filter(
-			(d) => d !== recoveryDay && d !== longDay - 1 && d !== longDay && !afterRace(d),
+			(d) =>
+				d !== recoveryDay &&
+				d !== afterLongDay &&
+				d !== longDay - 1 &&
+				d !== longDay &&
+				!afterRace(d),
 		);
 		const mediumLongDay =
 			hasLongRun && volume >= MEDIUM_LONG_MIN_VOLUME_KM && mediumLongCandidates.length

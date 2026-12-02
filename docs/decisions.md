@@ -10,6 +10,56 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## The long run and the week's sessions rotate across the runner's available days
+
+2026-12-02
+
+Decided: the long run no longer sits on the runner's last available day for the
+whole plan, and the quality, easy and strength days move with it. The anchor walks
+one calendar day at a time across the runner's offered days, seeded off the plan
+seed so the same plan replays, and the rest of the week is rebuilt around it each
+week. This is a deliberate exception to the corpus, which anchors the long run to
+the weekend (research/wave-6, section 3; research/wave-12, section 1;
+research/wave-13, section 1). The owner chose it: a long run on one weekday for
+the whole plan read as rigid, and they wanted the days to move.
+
+- **The walk stays on the offered days and about a week apart.** The anchor steps
+  one calendar day at a time over the runner's offered days, so consecutive long
+  runs land six, seven or eight days apart, never a two day or a nine day gap, and
+  it never lands on a day the runner did not offer.
+- **Where no adjacent offered day exists, it holds.** Mon/Wed/Fri/Sun has no two
+  calendar-adjacent days, so any move would open a five or nine day gap. The
+  anchor stays on the canonical day there, and the whole week stays put. This is
+  the honest limit of the rotation, not a silent break of the cadence.
+- **The rest of the week follows.** The quality, easy and strength days are chosen
+  from the days around the moving anchor, so no session type is pinned to one
+  weekday for the whole plan. The number of quality and easy days is unchanged, so
+  the week's volume holds.
+- **The invariants hold.** Two easy days between quality sessions, the long run
+  off a quality day, the day after the long run off the hard work, and one or two
+  true rest days (more for beginners) are all checked by the plan-quality
+  backtest, which passes.
+- **Seeding.** The seed picks the starting walk direction, so two seeds give two
+  rotations and one seed reproduces one plan.
+- **An example.** On Mon/Wed/Fri/Sat/Sun the long run walks Sun, Sat, Fri, Sat,
+  Sun and the quality days move with it; on Mon/Wed/Fri/Sun it holds on Sunday,
+  since there is no adjacent offered day to step to.
+
+Why: the owner reported that the long run landing on the same weekday every week
+read as rigid and asked for the days to move. This goes beyond the corpus on
+purpose, so it is recorded here as an exception rather than folded into the
+weekend anchor.
+
+Rules out: a jump to a day that opens a two or nine day gap between long runs; a
+run on a day the runner did not offer; a rotation that changes the number of
+quality or easy days, and so the week's volume.
+
+See `packages/shared/src/plan/engine.ts` (`advanceLongWalk`, the per-week anchor),
+`packages/shared/src/plan/plan-quality.test.ts` (the long-run day placement
+invariant) and `packages/shared/src/plan/engine.test.ts` (the rotation tests).
+
+---
+
 ## Runner strength moved heavy and brief, and the ripped goal is its own goal
 
 2026-12-02
