@@ -7,25 +7,17 @@
 	import TimeInput from '$lib/components/TimeInput.svelte';
 	import ScheduleGrid from '$lib/components/ScheduleGrid.svelte';
 	import FavoritePicker from '$lib/components/FavoritePicker.svelte';
-	import WorkoutComposer from '$lib/components/WorkoutComposer.svelte';
-	import WorkoutFilter from '$lib/components/WorkoutFilter.svelte';
 	import ScrollArea from '$lib/components/ScrollArea.svelte';
-	import { recommendSessionMinutes, recommendStrengthDays, recommendWeeklyKm, recommendBuildPreference, GYM_PRESETS, NAMED_WORKOUTS, bodyPartsForWorkout, bodyPartsIn, matchesBodyPart, workoutLengthLabel, type BodyPart, type StretchPart, type LibraryWorkout } from '@strideguide/shared/plan';
-	import { FAVORITE_CATEGORIES, categoryForLibraryWorkout, type FavoriteCategory } from '$lib/favorite-picker';
+	import { recommendSessionMinutes, recommendStrengthDays, recommendWeeklyKm, recommendBuildPreference, GYM_PRESETS, type StretchPart } from '@strideguide/shared/plan';
 	import { STRETCH_PART_OPTIONS, stretchPartsField } from '$lib/stretch-parts';
-	import { previewCategory, PREVIEW_CATEGORY_BLURB, PREVIEW_CATEGORY_LABEL } from '@strideguide/shared/plan';
-	import { customWorkoutArchetype, customWorkoutNotes, customWorkoutToStructured, type ComposerContext, type CustomWorkout } from '@strideguide/shared';
 	import { milesToKm, type ScheduleBlock } from '@strideguide/shared/units';
-	import { api, type GeneratePlanInput, type PreviewSessionInput } from '$lib/api';
+	import { api, type GeneratePlanInput } from '$lib/api';
 	import { reportClientError } from '$lib/clientErrors';
-	import { anchor, focusTrap, modal } from '$lib/actions';
-	import { dragToDay } from '$lib/actions';
-	import { overlayHistory } from '$lib/overlayHistory.svelte';
+	import { modal } from '$lib/actions';
 	import { prefs, distanceUnit, fmtPace, fmtPaceBand, setEquipment, setEquipmentItems, setFavoriteMachines, setFavoriteWorkouts, setGymPreset, setPersonal, setSchedule, setUnits, setVitals } from '$lib/prefs.svelte';
 	import { auth } from '$lib/auth.svelte';
 	import { reloadPlan } from '$lib/planStore.svelte';
-	import { DAY_INITIALS, DAY_NAMES, addDaysIso, dayIndexInWeek, formatIsoDay, localIso, type ClientSession, type CurrentPlan } from '$lib/plan';
-	import { projectionSentence } from '$lib/projection';
+	import { DAY_INITIALS, DAY_NAMES, addDaysIso, formatIsoDay, localIso, type CurrentPlan } from '$lib/plan';
 
 	let { data } = $props();
 
@@ -105,8 +97,6 @@
 	let terrain = $state<'flat' | 'hilly' | 'mixed'>('mixed');
 	let niggles = $state('');
 
-	// Preview: after generation, the first week shown for editing. Edits are saved
-	// for real when the runner confirms and we rebuild the weeks ahead.
 	const todayIso = localIso();
 
 	function weekdayIndex(iso: string): number {
@@ -128,76 +118,11 @@
 		return formatIsoDay(iso, { day: 'numeric', month: 'short' });
 	}
 
-	function weekdayNameFor(iso: string): string {
-		return DAY_NAMES[weekdayIndex(iso)];
-	}
-
 	let draft = $state<CurrentPlan | null>(untrack(() => data.returnPlan ?? null));
-	// The day the add action is adding to, and which step it is on: the choice
-	// between a curated recipe and the composer, or the composer itself.
-	let addDay = $state<string | null>(null);
-	let addMode = $state<'choose' | 'compose' | null>(null);
-	// The library list's own filter, so a recipe is easy to find by category,
-	// body part or name. The body-part row shows only for strength and mobility.
-	let libCategory = $state<FavoriteCategory | 'all'>('all');
-	let libPart = $state<BodyPart | 'all'>('all');
-	let libQ = $state('');
-	const libCategoryOptions: { key: FavoriteCategory | 'all'; label: string }[] = [
-		{ key: 'all', label: 'All' },
-		...FAVORITE_CATEGORIES.map((c) => ({ key: c.key, label: c.label })),
-	];
-	const libTokens = $derived(
-		libQ
-			.trim()
-			.toLowerCase()
-			.split(/\s+/)
-			.filter((t) => t.length > 0),
-	);
-	const showLibParts = $derived(libCategory === 'strength' || libCategory === 'mobility');
-	const activeLibPart = $derived(showLibParts ? libPart : 'all');
-	/** The recipes the category chip and the search let through, before the body part. */
-	const libCategoryMatched = $derived(
-		NAMED_WORKOUTS.filter(
-			(w) =>
-				(libCategory === 'all' || categoryForLibraryWorkout(w) === libCategory) &&
-				libTokens.every((t) => `${w.title} ${w.summary}`.toLowerCase().includes(t)),
-		),
-	);
-	const libParts = $derived(bodyPartsIn(libCategoryMatched));
-	const shownLibrary = $derived(
-		libCategoryMatched.filter((w) => matchesBodyPart(bodyPartsForWorkout(w), activeLibPart)),
-	);
-	// The runner's own context, so the composer's preset fits their answers.
-	const composerContext = $derived<ComposerContext>({
-		sessionMinutes,
-		equipment,
-		equipmentItems,
-		level: experience,
-		favoriteMachines,
-	});
-	// The tile whose category blurb is open, with the tile element to anchor to.
-	// The preview never opens the full session detail from here; a tap explains
-	// the category and the session page keeps the drill-in.
-	let previewInfo = $state<{ id: string; anchor: HTMLElement } | null>(null);
-
-	// The preview keeps the add sheet and the category popover as overlays here,
-	// so the in-progress onboarding answers stay put. Back closes the top one
-	// instead of leaving the flow.
-	function closeAdd() {
-		addMode = null;
-		addDay = null;
-	}
-	overlayHistory(
-		() => !!(addMode || previewInfo),
-		() => {
-			if (previewInfo) previewInfo = null;
-			else closeAdd();
-		},
-	);
-	// True once the weeks ahead have been rebuilt from the edited week one. When
-	// there is a connector to offer, this shows the connect screen; otherwise the
-	// flow goes straight to the completion state.
-	let rebuilt = $state(false);
+	// Set once the plan is stored, when there is a health connector to offer, so
+	// the flow shows the connect screen before the completion state. Without a
+	// connector the flow goes straight to the completion state.
+	let showConnect = $state(false);
 	// True once the plan is done and the runner is on the completion state. The
 	// tab stays here, whether they connect, skip or return from Google.
 	let done = $state(untrack(() => Boolean(data.returnPlan?.weeks?.length)));
@@ -211,11 +136,6 @@
 	);
 	// Set while the completion screen plays its exit before the app opens.
 	let leaving = $state(false);
-	let rebuilding = $state(false);
-	// What the preview rebuild said about the edited week one, if anything. The
-	// rebuild only runs once the week is confirmed, so the note shows on the
-	// screens the runner lands on after it.
-	let rebuildWarnings = $state<string[]>([]);
 
 	let stepIndex = $state(0);
 	let dir = $state<1 | -1>(1);
@@ -224,16 +144,14 @@
 	let stepHeading = $state<HTMLElement | null>(null);
 	let submitting = $state(false);
 	let generating = $state(false);
-	// A stable id, so the build overlay can be labelled for assistive tech. The
-	// same overlay covers both long waits: the first build and the preview rebuild.
+	// A stable id, so the build overlay can be labelled for assistive tech.
 	const buildTitleId = `build-title-${crypto.randomUUID()}`;
 
-	// While the plan builds or the preview rebuilds, the page behind the overlay is
-	// not just covered: it cannot be scrolled, and the modal action holds focus
-	// inside the overlay, so nothing behind it can be reached with a keyboard or a
-	// screen reader.
+	// While the plan builds, the page behind the overlay is not just covered: it
+	// cannot be scrolled, and the modal action holds focus inside the overlay, so
+	// nothing behind it can be reached with a keyboard or a screen reader.
 	$effect(() => {
-		if (!generating && !rebuilding) return;
+		if (!generating) return;
 		const root = document.documentElement;
 		const previous = root.style.overflow;
 		root.style.overflow = 'hidden';
@@ -265,11 +183,6 @@
 
 	const selected = $derived(profiles.find((p) => p.slug === slug));
 	const needsRaceDate = $derived(slug !== 'whole-fitness');
-	// The plan review the API stored on the plan, shown in the review step.
-	const planReview = $derived.by(() => {
-		const params = draft?.plan?.params as { review?: unknown } | null | undefined;
-		return typeof params?.review === 'string' ? params.review : '';
-	});
 
 	const vdot = $derived.by(() => {
 		const dist = RACE_DISTANCES.find((d) => d.key === raceKey);
@@ -542,10 +455,6 @@
 	const recMinutes = $derived(recommendSessionMinutes());
 	const recBuild = $derived(recommendBuildPreference(experience));
 
-	// The trajectory the plan builds toward, as the preview reports it. Null when
-	// the response carries no projection, so the preview leaves it out.
-	const planProjection = $derived(projectionSentence(draft?.projection, prefs.units));
-
 	// Default the strength answers to the recommendation until the user changes them.
 	$effect(() => {
 		if (!tunedStrength) strengthDays = recStrength.value;
@@ -738,177 +647,6 @@
 			: [...stretchParts, v];
 	}
 
-	// Preview helpers: edits to the first week, saved on confirm.
-	function sessionsForDay(d: number): ClientSession[] {
-		return (draft?.weeks[0]?.sessions ?? []).filter((s) => s.day === d);
-	}
-	function moveSession(s: ClientSession, day: number) {
-		const d = Math.min(6, Math.max(0, day));
-		if (s.day !== d) {
-			// A moved tile keeps its id but its row is re-rendered, so the open
-			// popover would point at a detached tile. Close it on the drop.
-			if (previewInfo?.id === s.id) previewInfo = null;
-			s.day = d;
-		}
-	}
-	function removeSession(s: ClientSession) {
-		if (previewInfo?.id === s.id) previewInfo = null;
-		const week = draft?.weeks[0];
-		if (!week) return;
-		week.sessions = week.sessions.filter((x) => x.id !== s.id);
-	}
-	// The tile's popover: a tap explains the category, never the workout itself.
-	// A second tap on the same tile closes it, the way the info buttons toggle, so
-	// the card is never left open with focus parked on the tile outside it. The
-	// tile takes focus before the first open, so the focus trap hands focus back
-	// here when the card closes.
-	function openPreviewInfo(s: ClientSession, el: HTMLElement) {
-		if (previewInfo?.id === s.id) {
-			previewInfo = null;
-			return;
-		}
-		el.focus();
-		previewInfo = { id: s.id, anchor: el };
-	}
-	// The session the open popover points at, so a move or a removal keeps the
-	// card honest. It is null when the session is gone.
-	const previewInfoSession = $derived(
-		previewInfo ? (draft?.weeks[0]?.sessions ?? []).find((s) => s.id === previewInfo!.id) ?? null : null,
-	);
-	// One popover at a time. A tap outside or Escape closes it, and Back does too
-	// through the overlay history. The card is anchored, not full screen, so the
-	// page around it stays live; only the keyboard is held inside it.
-	$effect(() => {
-		if (!previewInfo) return;
-		const onPointerDown = (e: PointerEvent) => {
-			const target = e.target;
-			if (previewInfo && previewInfo.anchor.contains(target as Node)) return;
-			if (target instanceof Element && target.closest('[data-preview-info-card]')) return;
-			previewInfo = null;
-		};
-		const onKeydown = (e: KeyboardEvent) => {
-			if (e.key === 'Escape') previewInfo = null;
-		};
-		document.addEventListener('pointerdown', onPointerDown);
-		document.addEventListener('keydown', onKeydown);
-		return () => {
-			document.removeEventListener('pointerdown', onPointerDown);
-			document.removeEventListener('keydown', onKeydown);
-		};
-	});
-	// The plan stores a session's day as an offset from the week's first day, not
-	// a weekday. Derive it from week one's own start date, so an added workout
-	// lands on the day you picked whatever weekday that week begins on. Reading
-	// the date's weekday instead put it a day late whenever week one did not start
-	// on a Monday.
-	function dayOf(date: string): number {
-		const start = draft?.weeks[0]?.startDate ?? todayIso;
-		return Math.min(6, Math.max(0, dayIndexInWeek(start, date)));
-	}
-	function addFromLibrary(w: LibraryWorkout) {
-		const week = draft?.weeks[0];
-		const date = addDay;
-		closeAdd();
-		if (!week || !date) return;
-		week.sessions = [
-			...week.sessions,
-			{
-				id: `preview-${w.id}-${Date.now()}`,
-				day: dayOf(date),
-				slot: 'AM',
-				modality: w.modality,
-				type: w.type,
-				title: w.title,
-				purpose: w.purpose,
-				prescription: {
-					summary: w.summary,
-					intensity: w.intensity,
-					targetRpe: w.targetRpe,
-					workout: w.workout,
-					added: true,
-					libraryId: w.id,
-				},
-				durationMin: w.durationMin,
-			},
-		];
-	}
-
-	// The composer saved a workout to the profile; put a preview session on the
-	// day the runner opened it from, built the same way the API builds one.
-	function addFromComposer(workout: CustomWorkout) {
-		const week = draft?.weeks[0];
-		const date = addDay;
-		closeAdd();
-		if (!week || !date) return;
-		const structured = customWorkoutToStructured(workout);
-		const notes = customWorkoutNotes(workout);
-		week.sessions = [
-			...week.sessions,
-			{
-				id: `preview-custom-${workout.id}-${Date.now()}`,
-				day: dayOf(date),
-				slot: 'AM',
-				modality: workout.category,
-				type: customWorkoutArchetype(workout),
-				title: workout.name,
-				purpose: 'You added this one yourself.',
-				prescription: {
-					summary: 'A workout you built yourself.',
-					intensity: workout.category === 'strength' ? 'steady' : 'easy',
-					workout: structured,
-					added: true,
-					custom: true,
-					...(notes ? { notes } : {}),
-				},
-				durationMin: structured.estimatedDurationMin ?? 45,
-			},
-		];
-	}
-
-	/** The edited week one in the exact shape the rebuild endpoint expects. */
-	function previewSessions(): PreviewSessionInput[] {
-		const week = draft?.weeks[0];
-		if (!week) return [];
-		return [...week.sessions]
-			.sort((a, b) => a.day - b.day)
-			.map((s): PreviewSessionInput => {
-				const libraryId = s.prescription?.libraryId;
-				return {
-					day: s.day,
-					slot: s.slot === 'PM' ? 'PM' : 'AM',
-					modality: s.modality,
-					type: s.type,
-					...(s.title ? { title: s.title } : {}),
-					...(s.purpose ? { purpose: s.purpose } : {}),
-					...(s.prescription ? { prescription: s.prescription } : {}),
-					...(s.durationMin != null ? { durationMin: s.durationMin } : {}),
-					...(libraryId ? { libraryId } : {}),
-				};
-			});
-	}
-
-	/** Save the edited week one and rebuild the weeks ahead around it. */
-	async function confirmPreview() {
-		if (!draft || rebuilding) return;
-		rebuilding = true;
-		error = null;
-		rebuildWarnings = [];
-		try {
-			const response = await api.rebuildFromPreview(previewSessions());
-			draft = response;
-			rebuildWarnings = response.warnings ?? [];
-			// With a connector to offer, the last screen is the connect prompt.
-			// Without one, the plan is done, so go straight to the completion state.
-			if (showConnectStep) rebuilt = true;
-			else done = true;
-		} catch (e) {
-			error = 'We could not rebuild the plan just now. Your changes are still here, so give it another go.';
-			reportClientError('preview-rebuild-failed', String(e), e);
-		} finally {
-			rebuilding = false;
-		}
-	}
-
 	async function enterApp() {
 		// Refresh the shared plan store, so the app shows the plan onboarding just
 		// built. The store loads once and then bails, and a brand-new runner loads
@@ -1085,8 +823,11 @@
 				api.generatePlan(body),
 				new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 25000)),
 			]);
-			// Show a preview of the first week instead of jumping straight in.
+			// The plan is stored. Load it, then land on the finish screen, or the
+			// connect screen when there is a health connector to offer.
 			draft = await api.currentPlan(auth.user?.id ?? null);
+			if (showConnectStep) showConnect = true;
+			else done = true;
 			generating = false;
 			submitting = false;
 		} catch (e) {
@@ -1112,16 +853,6 @@
 		<p class="tabular text-sm text-steel">Loading your plan…</p>
 	</div>
 {:else if draft}
-	{#snippet rebuildNotice()}
-		{#if rebuildWarnings.length}
-			<div class="mt-4 rounded-xl border border-hairline bg-sunken p-4 text-left">
-				<p class="tabular text-xs uppercase tracking-widest text-steel">About this plan</p>
-				{#each rebuildWarnings as w (w)}
-					<p class="mt-2 text-sm leading-relaxed text-ink">{w}</p>
-				{/each}
-			</div>
-		{/if}
-	{/snippet}
 	{#if done}
 		<section class="sg-done-screen mx-auto max-w-xl text-center" class:sg-leaving={leaving}>
 			<div class="sg-done-mark mx-auto" aria-hidden="true">
@@ -1153,7 +884,6 @@
 			<p class="sg-done-item mt-3 text-sm leading-relaxed text-steel" style="--i: 2">
 				Saved and ready. It keeps adapting as you train, meeting the runner you are becoming.
 			</p>
-			{@render rebuildNotice()}
 			<button
 				type="button"
 				onclick={enterApp}
@@ -1164,14 +894,13 @@
 				Enter Stride Guide
 			</button>
 		</section>
-	{:else if rebuilt}
+	{:else if showConnect}
 		<section class="mx-auto max-w-xl">
 			<p class="tabular text-xs uppercase tracking-widest text-steel">One last thing</p>
 			<h1 class="font-display mt-1 text-2xl font-bold">Your plan is ready</h1>
 			<p class="mt-2 text-sm leading-relaxed text-steel">
 				Link Google Health to pull in the runs and rides you do outside the plan, so your real work counts and the plan stays honest. It opens Google in a new tab, so this page stays put.
 			</p>
-			{@render rebuildNotice()}
 			<button type="button" onclick={connectFromFinish} class="mt-6 w-full rounded-md bg-ink px-5 py-3 text-sm font-medium text-paper hover:opacity-90">
 				Connect Google Health
 			</button>
@@ -1179,199 +908,6 @@
 				Skip for now
 			</button>
 			<p class="mt-2 text-xs text-steel">You can connect any time from Settings.</p>
-		</section>
-	{:else}
-		{@const week0 = draft.weeks[0]}
-		<section class="mx-auto max-w-xl">
-			<p class="tabular text-xs uppercase tracking-widest text-steel">Preview</p>
-			<h1 class="font-display mt-1 text-2xl font-bold">Your first week</h1>
-			<p class="mt-2 text-sm text-steel">A model of your first week, built around your answers. The training science comes first, then the engine's choices and variety, then your preferences. Move a workout or add and remove sessions, and the weeks ahead rebuild around your changes.</p>
-			<p class="mt-2 text-sm text-steel">Your plan starts {weekdayNameFor(resolvedStartDate)}, {fmtShortDate(resolvedStartDate)}.</p>
-
-			{#if planProjection}
-				<div class="mt-4 rounded-xl border border-hairline bg-sunken p-4">
-					<p class="tabular text-xs uppercase tracking-widest text-steel">Where this plan goes</p>
-					<p class="mt-2 text-sm leading-relaxed text-ink">{planProjection}</p>
-				</div>
-			{/if}
-
-			{#if planReview}
-				<div class="mt-4 rounded-xl border border-hairline bg-sunken p-4">
-					<p class="tabular text-xs uppercase tracking-widest text-steel">Your coach's read</p>
-					<p class="mt-2 text-sm leading-relaxed text-ink">{planReview}</p>
-				</div>
-			{/if}
-
-			<div class="mt-5">
-				{#each [0, 1, 2, 3, 4, 5, 6] as d (d)}
-					{@const name = weekdayNameFor(addDaysIso(week0?.startDate ?? todayIso, d))}
-					{@const daySess = sessionsForDay(d)}
-					<div
-						class="flex items-start gap-3 rounded-lg border-b border-hairline py-3"
-						role="listitem"
-						data-drop-day={d}
-					>
-						<span class="tabular w-9 shrink-0 pt-1 text-xs uppercase tracking-widest text-steel">{name.slice(0, 3)}</span>
-						<div class="flex min-w-0 flex-1 flex-wrap gap-2">
-							{#each daySess as s (s.id)}
-								<div
-									class="flex touch-manipulation select-none items-center gap-1 rounded-lg border border-hairline bg-paper px-2 py-1 text-sm"
-									use:dragToDay={{ onDropDay: (day) => moveSession(s, day) }}
-								>
-									<button
-										type="button"
-										onclick={(e) => openPreviewInfo(s, e.currentTarget)}
-										aria-expanded={previewInfo?.id === s.id}
-										aria-controls={previewInfo?.id === s.id ? 'preview-info-card' : undefined}
-										class="max-w-[10rem] cursor-grab truncate hover:text-signal-ink"
-										title="Tap for what it is, drag to move"
-									>
-										{PREVIEW_CATEGORY_LABEL[previewCategory(s)]}
-									</button>
-									<button type="button" aria-label="Remove" onclick={() => removeSession(s)} class="px-1 text-steel hover:text-danger">✕</button>
-								</div>
-							{/each}
-							<button type="button" onclick={() => { addDay = addDaysIso(week0?.startDate ?? todayIso, d); addMode = 'choose'; }} class="rounded-lg border border-dashed border-hairline px-2 py-1 text-xs text-signal-ink hover:border-signal">
-								＋ Add workout
-							</button>
-						</div>
-					</div>
-				{/each}
-			</div>
-
-			<p class="mt-4 text-xs text-steel">On a computer, click and drag a workout to another day. On a phone, press and hold it, then drag. Tap a workout to see what it is for, or add and remove them.</p>
-
-			<button
-				type="button"
-				onclick={confirmPreview}
-				disabled={rebuilding}
-				class="mt-6 flex w-full items-center justify-center gap-2 rounded-md bg-ink px-5 py-3 text-sm font-medium text-paper hover:opacity-90 disabled:opacity-60"
-			>
-				{#if rebuilding}
-					<svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-						<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity="0.25"></circle>
-						<path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path>
-					</svg>
-					Building the rest
-				{:else}
-					Looks good, build the rest
-				{/if}
-			</button>
-			<p class="mt-2 text-center text-xs text-steel">This saves your week one and rebuilds the weeks ahead.</p>
-
-			{#if error}
-				<p class="mt-3 text-sm text-signal-ink">{error}</p>
-			{/if}
-
-			{#if addMode === 'choose' && addDay}
-				<div
-					class="sg-sheet fixed inset-0 flex items-end justify-center sm:items-center sm:p-4"
-					role="dialog"
-					aria-modal="true"
-					aria-labelledby="add-workout-title"
-					use:modal={{ onClose: closeAdd }}
-				>
-					<button type="button" aria-label="Close" data-modal-backdrop onclick={closeAdd} class="absolute inset-0 bg-ink/40"></button>
-					<div
-						data-modal-panel
-						tabindex="-1"
-						class="relative flex max-h-[92vh] w-full max-w-2xl flex-col rounded-t-2xl border-t border-hairline bg-paper outline-none sm:rounded-2xl"
-						style="padding-bottom: env(safe-area-inset-bottom)"
-					>
-						<div class="flex items-center justify-between gap-3 border-b border-hairline p-4">
-							<div class="min-w-0">
-								<p class="tabular text-xs uppercase tracking-widest text-steel">Add to {weekdayNameFor(addDay)}</p>
-								<h2 id="add-workout-title" class="font-display text-lg font-bold">Add a workout</h2>
-							</div>
-							<button type="button" onclick={closeAdd} aria-label="Close" class="flex h-11 w-11 shrink-0 items-center justify-center text-steel hover:text-ink">✕</button>
-						</div>
-						<ScrollArea frameClass="flex min-h-0 flex-1 flex-col" class="min-h-0 flex-1 p-4" label="Library workouts">
-							<button
-								type="button"
-								onclick={() => (addMode = 'compose')}
-								class="mb-4 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-hairline-strong py-3 text-sm text-signal-ink hover:border-signal"
-							>
-								＋ Build a custom workout
-							</button>
-							<p class="mb-2 text-xs uppercase tracking-widest text-steel">From the library</p>
-							<input
-								type="search"
-								bind:value={libQ}
-								enterkeyhint="search"
-								aria-label="Search workouts"
-								placeholder="Search workouts"
-								class="w-full rounded-xl border border-hairline bg-paper px-3 py-2 text-base text-ink placeholder:text-steel focus:border-signal-ink focus:outline-none sm:text-sm"
-							/>
-							<div class="mt-3">
-								<WorkoutFilter
-									categories={libCategoryOptions}
-									bind:category={libCategory}
-									bodyParts={libParts}
-									bind:bodyPart={libPart}
-									showBodyParts={showLibParts}
-								/>
-							</div>
-							{#if shownLibrary.length === 0}
-								<p class="mt-3 px-1 py-6 text-center text-sm text-steel">
-									No workouts match. Try another word or filter, or build your own.
-								</p>
-							{:else}
-								<ul class="mt-3 grid gap-2 sm:grid-cols-2">
-									{#each shownLibrary as w (w.id)}
-										<li>
-											<button
-												type="button"
-												onclick={() => addFromLibrary(w)}
-												class="flex h-full w-full flex-col rounded-xl border border-hairline p-3 text-left transition-colors hover:border-signal-ink"
-											>
-												<span class="flex flex-wrap items-baseline gap-x-2">
-													<span class="font-display font-medium">{w.title}</span>
-													{#if workoutLengthLabel(w.durationMin)}
-														<span class="tabular text-xs text-steel">· {workoutLengthLabel(w.durationMin)}</span>
-													{/if}
-												</span>
-												<span class="mt-1 text-xs leading-relaxed text-steel">{w.summary}</span>
-											</button>
-										</li>
-									{/each}
-								</ul>
-							{/if}
-						</ScrollArea>
-					</div>
-				</div>
-			{/if}
-			<WorkoutComposer
-				open={addMode === 'compose'}
-				category="strength"
-				context={composerContext}
-				onSaved={addFromComposer}
-				onClose={closeAdd}
-			/>
-			{#if previewInfo && previewInfoSession}
-				{@const category = previewCategory(previewInfoSession)}
-				<div
-					data-preview-info-card
-					use:focusTrap
-					use:anchor={{ anchor: previewInfo.anchor, width: 260 }}
-					class="popover-card fixed z-[60] w-[260px] text-left outline-none"
-				>
-					<span class="popover-pointer" data-popover-pointer aria-hidden="true"></span>
-					<div
-						id="preview-info-card"
-						role="dialog"
-						aria-labelledby="preview-info-title"
-						tabindex="-1"
-						data-modal-panel
-						class="popover-panel max-h-[60vh] overflow-y-auto rounded-lg border border-hairline bg-paper p-3 shadow-lg outline-none"
-					>
-						<div class="flex items-start justify-between gap-2">
-							<strong id="preview-info-title" class="text-sm font-semibold">{PREVIEW_CATEGORY_LABEL[category]}</strong>
-							<button type="button" aria-label="Close" onclick={() => (previewInfo = null)} class="tap-target -mr-1 -mt-1 shrink-0 text-steel hover:text-danger">✕</button>
-						</div>
-						<p class="mt-1 text-xs leading-relaxed text-steel">{PREVIEW_CATEGORY_BLURB[category]}</p>
-					</div>
-				</div>
-			{/if}
 		</section>
 	{/if}
 {:else}
@@ -1922,7 +1458,7 @@
 	</section>
 {/if}
 
-{#if generating || rebuilding}
+{#if generating}
 	<div
 		class="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-paper/95 px-6 text-center backdrop-blur"
 		role="dialog"
@@ -1933,9 +1469,7 @@
 		<div data-modal-panel tabindex="-1" class="flex flex-col items-center gap-4 outline-none">
 			<span class="breathe h-3 w-3 rounded-full bg-signal-ink" aria-hidden="true"></span>
 			<div role="status" aria-live="polite">
-				<p id={buildTitleId} class="font-display text-lg font-medium">
-					{generating ? `${STAGES[stage]}…` : 'Building the rest of your plan…'}
-				</p>
+				<p id={buildTitleId} class="font-display text-lg font-medium">{STAGES[stage]}…</p>
 				<p class="mt-1 text-sm text-steel">This usually takes a few seconds.</p>
 			</div>
 		</div>

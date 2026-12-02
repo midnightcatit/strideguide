@@ -380,7 +380,6 @@ export interface GeneratePlanInput {
 	availableDays?: number[];
 }
 
-/** One session of the edited week one, as the preview rebuild expects it. */
 /** One move of a custom strength workout: sets of reps at a weight (kg). */
 export interface CustomMoveBlock {
 	machine: string;
@@ -397,18 +396,6 @@ export interface CustomWorkoutInput {
 	blocks?: CustomMoveBlock[];
 	distanceKm?: number;
 	notes?: string;
-}
-
-export interface PreviewSessionInput {
-	day: number;
-	slot: 'AM' | 'PM';
-	modality: string;
-	type: string;
-	title?: string;
-	purpose?: string;
-	prescription?: unknown;
-	durationMin?: number;
-	libraryId?: string;
 }
 
 export const api = {
@@ -458,18 +445,6 @@ export const api = {
 		req<{ planId: string; goalId: string; weeks: number; usedAi: boolean }>('/plans/generate', {
 			method: 'POST',
 			body: JSON.stringify(body),
-		}),
-
-	/** Save the edited week one and rebuild the weeks ahead around it. The
-	 * sessions are the week exactly as it should be saved; removals are absent.
-	 * Returns the rebuilt plan, the same shape as currentPlan (its projection
-	 * field carries the plan's trajectory when the response includes it), plus
-	 * the rebuild's warnings when it left any, so the flow can say what the
-	 * rebuild did. */
-	rebuildFromPreview: (sessions: PreviewSessionInput[]) =>
-		req<CurrentPlan & { warnings?: string[] }>('/plans/preview', {
-			method: 'POST',
-			body: JSON.stringify({ sessions }),
 		}),
 
 	/** Rebuild the weeks ahead from the runner's own logs and feedback. Optionally
