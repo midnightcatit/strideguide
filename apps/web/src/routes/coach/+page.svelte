@@ -41,8 +41,8 @@
 </script>
 
 <header class="mb-7">
-	<p class="tabular text-xs uppercase tracking-widest text-steel">Coach</p>
-	<h1 class="font-display mt-1 text-2xl font-bold">Ask about your training</h1>
+	<p class="eyebrow">Coach</p>
+	<h1 class="page-title mt-1">Ask about your training</h1>
 	<p class="mt-0.5 text-sm text-steel">Answers use your plan and logged runs, and cite the same studies as each session. Not medical advice.</p>
 </header>
 
@@ -71,7 +71,7 @@
 					</Card>
 				{:else}
 					<div class="flex gap-3">
-						<span class="tabular mt-0.5 shrink-0 text-xs uppercase tracking-widest text-steel">Coach</span>
+						<span class="shrink-0 eyebrow">Coach</span>
 						<p class="min-w-0 flex-1 whitespace-pre-line break-words text-sm">{m.text}</p>
 					</div>
 				{/if}
@@ -80,7 +80,7 @@
 		{#if sending}
 			<li>
 				<div class="flex gap-3">
-					<span class="tabular mt-0.5 shrink-0 text-xs uppercase tracking-widest text-steel">Coach</span>
+					<span class="shrink-0 eyebrow">Coach</span>
 					<p class="flex-1 text-sm text-steel">Thinking…</p>
 				</div>
 			</li>

@@ -55,7 +55,7 @@
 
 	<div class="pointer-events-none relative z-10 flex flex-col">
 		<div class="flex items-baseline justify-between gap-3">
-			<span class="tabular truncate text-xs uppercase tracking-widest text-steel">{eyebrow}</span>
+			<span class="truncate eyebrow">{eyebrow}</span>
 			<span class="flex shrink-0 items-center gap-2">
 				<span class="rounded-full border border-badge bg-badge-wash px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-badge">{category}</span>
 				<span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ok text-paper" aria-label="Completed">

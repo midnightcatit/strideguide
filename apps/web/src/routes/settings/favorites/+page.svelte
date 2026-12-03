@@ -1,5 +1,5 @@
 <script lang="ts">
-	import SettingsHeader from '$lib/components/SettingsHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SettingsSaveBar from '$lib/components/SettingsSaveBar.svelte';
 	import SettingsDraftGuard from '$lib/components/SettingsDraftGuard.svelte';
 	import FavoritePicker from '$lib/components/FavoritePicker.svelte';
@@ -28,7 +28,7 @@
 	}
 </script>
 
-<SettingsHeader title="Favorites" />
+<PageHeader title="Favorites" />
 
 <p class="mb-5 text-sm leading-relaxed text-steel">
 	Pick the machines and workouts you like most. The plan leans toward them when they fit the day,

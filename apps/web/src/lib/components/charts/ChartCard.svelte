@@ -56,7 +56,7 @@
 			{#if color}
 				<span class="h-2 w-2 shrink-0 rounded-full" style="background: {color}" aria-hidden="true"></span>
 			{/if}
-			<p class="tabular text-xs uppercase tracking-widest text-steel">{title}</p>
+			<p class="eyebrow">{title}</p>
 			{#if info}<InfoButton term={info.term} definition={info.definition} />{/if}
 		</span>
 		<span class="flex items-baseline gap-1">

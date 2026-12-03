@@ -553,6 +553,62 @@ summary,
 }
 
 /*
+ * Type scale, one definition per role, so a heading renders the same on every
+ * page. Plain classes, like .tabular above: each is a like-for-like stand-in
+ * for the utilities it replaces (font-display plus the named text size, with
+ * that size's own line-height), so swapping one in changes nothing but where
+ * the definition lives. The roles:
+ *   .page-title     the page's h1 (legal pages fold in here too)
+ *   .section-title  a section's heading; semibold is the one agreed weight
+ *   .card-title     a card's or sub-block's heading
+ *   .eyebrow        the small uppercase label above a title or group
+ * Colour stays out of these except .eyebrow, which owns the steel label look;
+ * an eyebrow in another colour (a status, an accent) is a different role and
+ * keeps its own classes.
+ */
+.page-title {
+	font-family: var(--font-display);
+	font-size: 1.5rem;
+	line-height: calc(2 / 1.5);
+	font-weight: 700;
+}
+.section-title {
+	font-family: var(--font-display);
+	font-size: 1.125rem;
+	line-height: calc(1.75 / 1.125);
+	font-weight: 600;
+}
+.card-title {
+	font-family: var(--font-display);
+	font-size: 1rem;
+	line-height: calc(1.5 / 1);
+	font-weight: 600;
+}
+.eyebrow {
+	font-family: var(--font-data);
+	font-variant-numeric: tabular-nums slashed-zero;
+	font-size: 0.75rem;
+	line-height: calc(1 / 0.75);
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: var(--steel);
+}
+
+/*
+ * Section rule: a hairline with space-6 (docs/design-spacing.md) on both sides,
+ * used as a standalone <hr> between a page's blocks. Lists divide differently:
+ * rows use divide-y divide-hairline, so the rule sits between rows instead of
+ * around a block. A rule that is the top edge of a block the parent already
+ * spaces (a card's internals, a form group under a grid gap) keeps border-t on
+ * that block: .divider owns both of its own margins, so there it would double
+ * the gap.
+ */
+.divider {
+	border-top: 1px solid var(--hairline);
+	margin-block: 1.5rem;
+}
+
+/*
  * Subtle motion. The reduced-motion rule above zeroes it out, so everything here
  * degrades to an instant state change.
  */
