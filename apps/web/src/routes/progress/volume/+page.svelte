@@ -7,7 +7,7 @@
 	import { today } from '$lib/today.svelte';
 	import { volumeComparisons } from '@strideguide/shared/comparisons';
 	import Card from '$lib/components/Card.svelte';
-	import MetricHeader from '$lib/components/MetricHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SectionHeader from '$lib/components/SectionHeader.svelte';
 	import BarsCard from '$lib/components/charts/BarsCard.svelte';
 	import PlanError from '$lib/components/PlanError.svelte';
@@ -32,7 +32,7 @@
 	]);
 </script>
 
-<MetricHeader title="Distance" {from} />
+<PageHeader title="Distance" {from} />
 
 {#if store.error}
 	<PlanError message={store.error} />
@@ -44,7 +44,7 @@
 	</Card>
 {:else}
 	<Card>
-		<p class="tabular text-xs uppercase tracking-widest text-steel">Distance logged</p>
+		<p class="eyebrow">Distance logged</p>
 		<div class="mt-3 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-5">
 			{#each tiles as tile (tile.key)}
 				<div>

@@ -1,7 +1,7 @@
 # Design system pass: type, headers and dividers
 
-Status: **planned, not started.** Pick this up as one PR. Written 2026-12-03 after a
-read-only pass over `apps/web`.
+Status: **implemented, in this PR.** Written 2026-12-03 after a read-only pass
+over `apps/web`; the counts below are what landed.
 
 ## Why this exists
 
@@ -90,11 +90,49 @@ Add a small, named set so a role has one definition. Suggested:
   `/progress`, `/progress/plan`, a session detail, and `/settings` plus one admin page.
 - No layout regressions from the divider changes (watch card and list spacing).
 
-## Open questions to settle in the PR
+## Open questions, answered in the PR
 
-- Confirm the breadcrumb/title relationship (title primary vs breadcrumb primary).
-- Whether `.divider` also covers the inside-card cases or cards keep their own borders.
-- Any heading that should stay visually larger than `.page-title` (none expected).
+- **Breadcrumb/title:** the page title is the page's primary name. The breadcrumb
+  got quieter, not smaller: the current crumb keeps `font-medium` but drops from
+  `text-ink` to `text-steel`, so the whole trail sits on one quiet tone and the
+  title below carries the full contrast. `aria-current="page"` still marks the
+  position for assistive tech.
+- **Inside-card dividers:** cards keep their own tighter gap. `.divider`
+  defaults to space-6 above and below; inside a card the call site writes
+  `divider my-3`, and a block whose parent grid gap already sits above it writes
+  `divider m-0 pt-6`. The rule sits in the components layer so those margin
+  utilities can compose with it instead of restating the border.
+- **Headings larger than `.page-title`:** three, all deliberate. `SignIn`'s hero
+  (`text-3xl sm:text-4xl`), the plan-complete and race celebration cards
+  (`text-2xl leading-tight`), and `SessionPlayer`'s compact `text-xl` chrome
+  title. The onboarding titles stay as they are while PR #378 edits that file.
+
+## What landed
+
+- **Migration counts:** 68 eyebrows, 40 section titles, 10 page-title sites
+  (PageHeader's own heading serves 20 pages), 2 card titles, 16 dividers (the 8
+  `<hr>` elements and the 8 one-off `border-t` block rules: settings training,
+  account, profile, and the log form).
+- **Headers:** one `PageHeader` replaced `SettingsHeader` and `MetricHeader`
+  (18 call sites), and two hand-rolled copies of the same heading (`/progress`,
+  `/settings`) now use it. `SectionHeader` stays the section header and draws
+  its eyebrow from the shared class. `docs/design-spacing.md` now names
+  `PageHeader` where it used to name the two deleted components.
+- **Left alone, deliberately:**
+  - `routes/onboarding/+page.svelte` entirely (14 eyebrows, 3 titles, 1 border
+    rule): PR #378 edits that file and every one of those lines sits inside its
+    diff. They migrate when it lands.
+  - Sheet and dialog titles: seven sheets use `text-lg font-medium` and three
+    dialogs `text-lg font-bold`. That drift is real, but the plan never decided
+    a role for overlay titles, so it is flagged instead of guessed at.
+  - `FavoritePicker`'s two `text-base font-bold` headings (PR #378 edits it),
+    the `text-[10px]` labels on the small preview cards (a smaller size on
+    purpose), and two `LogSheet` legends that are form labels rather than
+    eyebrows.
+  - List rows that pair `space-y` with a per-row `border-b` (TopListCard,
+    MoveList, DrillList): converting them to `divide-y` would drop the gap
+    between rows, so they are not the `divide-y` idiom yet. Structural borders
+    (sheet frames, sticky bars, table rules) keep their own treatment.
 
 ## Out of scope
 

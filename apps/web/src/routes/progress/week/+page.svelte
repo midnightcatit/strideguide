@@ -9,7 +9,7 @@
 	import { today } from '$lib/today.svelte';
 	import { metricOrigin } from '$lib/metrics';
 	import Card from '$lib/components/Card.svelte';
-	import MetricHeader from '$lib/components/MetricHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SegmentedBar from '$lib/components/SegmentedBar.svelte';
 	import ModalityMark from '$lib/components/ModalityMark.svelte';
 	import PlanError from '$lib/components/PlanError.svelte';
@@ -44,7 +44,7 @@
 	);
 </script>
 
-<MetricHeader eyebrow={rangeLabel} title="This week" {from} />
+<PageHeader eyebrow={rangeLabel} title="This week" {from} />
 
 {#if store.error}
 	<PlanError message={store.error} />
@@ -57,7 +57,7 @@
 {:else}
 	<Card>
 		<div class="flex items-baseline justify-between gap-3">
-			<p class="tabular text-xs uppercase tracking-widest text-steel">Sessions done</p>
+			<p class="eyebrow">Sessions done</p>
 			<p class="tabular text-sm font-semibold">{doneCount}<span class="text-steel">/{rows.length}</span>{#if skippedCount}<span class="text-steel"> · {skippedCount} skipped</span>{/if}</p>
 		</div>
 		<div class="mt-3">

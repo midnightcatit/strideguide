@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
-	import SettingsHeader from '$lib/components/SettingsHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SettingsSaveBar from '$lib/components/SettingsSaveBar.svelte';
 	import SettingsDraftGuard from '$lib/components/SettingsDraftGuard.svelte';
 	import { prefs, setPersonal, setVitals } from '$lib/prefs.svelte';
@@ -177,7 +177,7 @@
 	}
 </script>
 
-<SettingsHeader title="You" />
+<PageHeader title="You" />
 
 <section class="grid gap-4">
 	<label class="block">
@@ -230,9 +230,9 @@
 		<span class="mt-1 block text-xs text-steel">Names your race day when your plan does not already name it.</span>
 	</label>
 
-	<div class="mt-4 border-t border-hairline pt-4">
+	<div class="divider mt-4 pt-4 mb-0">
 		<div class="flex items-baseline justify-between gap-3">
-			<h2 class="tabular text-xs uppercase tracking-widest text-steel">Vitals, optional</h2>
+			<h2 class="eyebrow">Vitals, optional</h2>
 			<span class="text-xs text-steel">{vitalsSummary}</span>
 		</div>
 		<p class="mt-1 text-xs text-steel">Stored for later, for training zones and load. Never shown to anyone else.</p>

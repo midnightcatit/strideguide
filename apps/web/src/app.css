@@ -477,6 +477,50 @@ summary,
 }
 
 /*
+ * Type scale. One definition per heading role, so a role renders the same on
+ * every page instead of drifting per call site. These are plain classes like
+ * .tabular above: the role owns its font, size, weight and colour outright.
+ * A call site adds spacing or alignment around a role, never a competing type
+ * utility. Sizes and line heights match the Tailwind steps they replace
+ * (text-2xl, text-lg, text-base, text-xs), so adopting a role does not move
+ * anything.
+ *
+ *   .page-title    the page's own name (an h1)
+ *   .section-title a titled section inside a page (an h2); smaller pages that
+ *                  label sections with an uppercase eyebrow instead route
+ *                  through SectionHeader
+ *   .card-title    a title inside a card or sheet body
+ *   .eyebrow       the small uppercase label above a title or beside a value
+ */
+.page-title {
+	font-family: var(--font-display);
+	font-size: 1.5rem;
+	line-height: 2rem;
+	font-weight: 700;
+}
+.section-title {
+	font-family: var(--font-display);
+	font-size: 1.125rem;
+	line-height: 1.75rem;
+	font-weight: 600;
+}
+.card-title {
+	font-family: var(--font-display);
+	font-size: 1rem;
+	line-height: 1.5rem;
+	font-weight: 600;
+}
+.eyebrow {
+	font-family: var(--font-data);
+	font-variant-numeric: tabular-nums slashed-zero;
+	font-size: 0.75rem;
+	line-height: 1rem;
+	text-transform: uppercase;
+	letter-spacing: 0.1em;
+	color: var(--steel);
+}
+
+/*
  * Expanded row body. A title row opens to this panel, so the detail reads as its
  * own surface instead of more lines under the title. The title row keeps its
  * own styling; only the opened body carries the frame. Uses the sunken surface
@@ -488,6 +532,23 @@ summary,
 	border: 1px solid var(--hairline);
 	border-radius: 0.5rem;
 	background: var(--sunken);
+}
+
+/*
+ * The section rule: one hairline with space-6 (1.5rem) above and below, the
+ * large gap docs/design-spacing.md gives a break between blocks that is not a
+ * section boundary (SectionHeader owns those). Lists are not this; their rows
+ * keep divide-y divide-hairline, and structural borders (a sheet frame, a
+ * sticky bar, a table rule) keep their own. The rule lives in the components
+ * layer on purpose, so a call site whose context already spaces one side can
+ * adjust the gap with ordinary margin utilities (my-3 inside a card, m-0 pt-6
+ * under a grid gap) instead of restating the border.
+ */
+@layer components {
+	.divider {
+		border-top: 1px solid var(--hairline);
+		margin-block: 1.5rem;
+	}
 }
 
 :focus-visible {
