@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_MOVES, circuitFor, findMove, focusFor, moveCategory, strengthShape } from './catalog';
+import { ALL_MOVES, circuitFor, findMove, focusFor, moveAvailable, moveCategory, strengthShape } from './catalog';
 import { PF_MACHINES, type MovePattern } from './machines';
 import { GYM_PRESETS } from './gyms';
 import { COOLDOWN_STRETCHES, EXTRA_STRETCHES, WARMUP_DRILLS } from './mobility';
@@ -316,6 +316,22 @@ describe('circuitFor filters and phasing', () => {
 		for (const m of circuitFor('machines', 60, undefined, false, 'intermediate', ['Leg press'])) {
 			if (moveCategory(m) === 'machines') expect(m.name).toBe('Leg press');
 		}
+	});
+
+	it('gates the added Planet Fitness machines by the runner kit', () => {
+		// These two entries fill a gap against the real Planet Fitness floor. The
+		// failure this guards: an entry that is not in the catalog, or one that a
+		// runner whose kit has no machines is still offered.
+		const seated = findMove('Seated back extension');
+		const crossover = findMove('Cable crossover station');
+		expect(seated, 'Seated back extension is in the catalog').toBeTruthy();
+		expect(crossover, 'Cable crossover station is in the catalog').toBeTruthy();
+		expect(seated!.pattern).toBe('hinge');
+		expect(crossover!.pattern).toBe('push');
+		expect(moveAvailable(seated!, ['bands'])).toBe(false);
+		expect(moveAvailable(crossover!, ['bands'])).toBe(false);
+		expect(moveAvailable(seated!, ['machines'], ['Seated back extension'])).toBe(true);
+		expect(moveAvailable(crossover!, ['machines'], ['Cable crossover station'])).toBe(true);
 	});
 
 	it('adds heavy free weights to a full gym only after the base phase', () => {

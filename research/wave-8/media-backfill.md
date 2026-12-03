@@ -112,3 +112,23 @@ picture adds nothing and a wrong one misleads:
 for the eight backfilled moves, so the external-source mapping covers them. The
 row format is unchanged (`id`, `name`, `alt_name`, `have`), and the `have` value
 is the catalog slug the row now resolves.
+
+## Later addition (Planet Fitness machine gap-fill)
+
+One more still was added later, for the change that fills the gap between the
+catalog and a real Planet Fitness floor:
+
+| our slug | our move | still file | group | free-exercise-db exercise |
+| --- | --- | --- | --- | --- |
+| `cable-crossover-station` | Cable crossover station | `/exercises/chest/cable-crossover-station.webp` | chest | Cable Crossover |
+
+Its source and licence are the same as the eight above: yuhonas/free-exercise-db,
+Unlicense (public domain). A matching `ext-cable-crossover-station` row was added
+to `matched-names.tsv`.
+
+The "Seated back extension" machine from the same change is left without media on
+purpose. The only free-exercise-db back-extension photos are the 45-degree
+hyperextension bench, already used for our "Back extension", which is a different
+movement from the seated selectorized machine. A wrong demo is worse than none, so
+the ExerciseThumb placeholder covers it.
+
