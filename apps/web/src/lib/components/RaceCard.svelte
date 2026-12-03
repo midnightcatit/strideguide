@@ -32,7 +32,7 @@
 			<p class="tabular text-xs uppercase tracking-widest text-signal-ink">Race day</p>
 		</div>
 
-		<h2 class="font-display mt-3 text-2xl font-bold leading-tight">{name}</h2>
+		<h2 class="page-title mt-3 leading-tight">{name}</h2>
 		<p class="tabular mt-1 text-sm text-signal-ink">{dateLabel}</p>
 		<p class="mt-3 text-sm leading-relaxed text-signal-ink">{line}</p>
 	</div>

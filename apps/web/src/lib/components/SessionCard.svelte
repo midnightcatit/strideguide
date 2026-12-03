@@ -204,7 +204,7 @@
 	<div class="pointer-events-none relative z-10 flex min-h-0 flex-1 flex-col">
 		<div class="flex items-baseline justify-between gap-3">
 			<span class="flex min-w-0 items-center gap-2">
-				<span class="tabular truncate text-xs uppercase tracking-widest text-steel">{eyebrow}</span>
+				<span class="truncate eyebrow">{eyebrow}</span>
 				<IntensityLadder intensity={p.intensity} label={false} />
 			</span>
 			<span class="flex shrink-0 items-center gap-2">

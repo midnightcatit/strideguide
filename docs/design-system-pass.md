@@ -1,7 +1,8 @@
 # Design system pass: type, headers and dividers
 
-Status: **planned, not started.** Pick this up as one PR. Written 2026-12-03 after a
-read-only pass over `apps/web`.
+Status: **implemented.** Written 2026-12-03 after a read-only pass over `apps/web`;
+shipped in the PR that carries this document, which supersedes PR #376 (the
+plan-only PR).
 
 ## Why this exists
 
@@ -90,11 +91,19 @@ Add a small, named set so a role has one definition. Suggested:
   `/progress`, `/progress/plan`, a session detail, and `/settings` plus one admin page.
 - No layout regressions from the divider changes (watch card and list spacing).
 
-## Open questions to settle in the PR
+## Open questions, settled in the PR
 
-- Confirm the breadcrumb/title relationship (title primary vs breadcrumb primary).
-- Whether `.divider` also covers the inside-card cases or cards keep their own borders.
-- Any heading that should stay visually larger than `.page-title` (none expected).
+- **Breadcrumb/title relationship**: the page title is the primary name. The app
+  breadcrumb's current item drops from `text-ink` to `text-steel`, so the whole
+  trail reads as one quiet line and weight alone marks where you are.
+- **`.divider` and cards**: `.divider` covers page-level rules (the `my-6` `<hr>`
+  sites). A card keeps its own `my-3` border, because the card owns its internal
+  rhythm the way `SectionHeader` does with `topGap={false}`. Container rules
+  (`border-t ... pt-6`) also stay: their grid parent owns the gap, so a margin
+  would double it.
+- **Headings larger than `.page-title`**: none in the app shell. The sign-in
+  hero keeps its responsive `text-3xl sm:text-4xl`, because it is a landing
+  surface, not a page inside the shell.
 
 ## Out of scope
 
