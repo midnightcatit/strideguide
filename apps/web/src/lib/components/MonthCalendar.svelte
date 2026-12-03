@@ -449,7 +449,7 @@
 	{/if}
 </div>
 
-<h2 class="font-display mt-4 text-lg font-semibold text-ink">{mode === 'month' ? monthTitle : 'Upcoming'}</h2>
+<h2 class="section-title mt-4 text-ink">{mode === 'month' ? monthTitle : 'Upcoming'}</h2>
 
 {#key mode}
 <div class="calendar-view">
@@ -571,7 +571,7 @@
 					{#each section.days as day (day.date)}
 						<section class="rounded-2xl border border-hairline bg-sunken/50 p-3 shadow-[0_1px_4px_rgba(25,28,34,0.07)]">
 							<div class="flex items-center justify-between gap-2">
-								<p class="tabular text-xs uppercase tracking-widest text-steel">{dateHeading(day.date)}</p>
+								<p class="eyebrow">{dateHeading(day.date)}</p>
 								<button
 									type="button"
 									onclick={() => goto(`/calendar/add/${day.date}?back=${encodeURIComponent('/calendar')}`)}

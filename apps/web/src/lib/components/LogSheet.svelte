@@ -207,8 +207,8 @@
 	>
 	<div class="sticky {asPage ? 'top-16' : 'top-0'} z-10 -mx-4 -mt-4 flex items-center justify-between border-b border-hairline bg-paper px-4 pb-3 pt-4">
 		<div class="min-w-0">
-			<p class="text-xs uppercase tracking-widest text-steel">{eyebrow}</p>
-			<h2 id={titleId} class="font-display truncate text-lg font-medium">{session.title ?? 'Log session'}</h2>
+			<p class="eyebrow">{eyebrow}</p>
+			<h2 id={titleId} class="section-title truncate">{session.title ?? 'Log session'}</h2>
 		</div>
 		<button type="button" onclick={onClose} class="flex h-11 w-11 shrink-0 items-center justify-center text-steel hover:text-ink" aria-label="Close">
 			✕
@@ -256,7 +256,7 @@
 			<span class="text-xs text-steel">Pace (auto)</span>
 			<span class="tabular text-base">{paceSecPerKm ? fmtPace(paceSecPerKm) : ''}</span>
 		</div>
-		<label class="mt-4 block border-t border-hairline pt-3 text-xs text-steel">
+		<label class="mt-4 block divider pt-3 text-xs text-steel">
 			Avg HR (optional)
 			<input
 				bind:value={runHr}
@@ -310,7 +310,7 @@
 	{/if}
 
 	<fieldset class="mt-4">
-		<legend class="flex items-center gap-1 text-xs uppercase tracking-widest text-steel">
+		<legend class="flex items-center gap-1 eyebrow">
 			Effort, optional (RPE)
 			<InfoButton
 				term="RPE"
@@ -333,8 +333,8 @@
 		</div>
 	</fieldset>
 
-	<fieldset class="mt-4 border-t border-hairline pt-3">
-		<legend class="text-xs uppercase tracking-widest text-steel">Did this suit you?</legend>
+	<fieldset class="mt-4 divider pt-3">
+		<legend class="eyebrow">Did this suit you?</legend>
 		<div class="mt-2 grid grid-cols-2 gap-2">
 			<button
 				type="button"
@@ -360,7 +360,7 @@
 		<p class="mt-1 text-xs text-steel">Optional. It tells your coach which sessions work for you, so the plan leans toward them.</p>
 	</fieldset>
 
-	<label class="mt-4 block border-t border-hairline pt-3 text-xs text-steel">
+	<label class="mt-4 block divider pt-3 text-xs text-steel">
 		Notes (optional)
 		<textarea
 			bind:value={notes}

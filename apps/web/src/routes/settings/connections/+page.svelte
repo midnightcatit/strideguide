@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import SettingsHeader from '$lib/components/SettingsHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import ConfirmSheet from '$lib/components/ConfirmSheet.svelte';
 	import { api, type ConnectionStatus } from '$lib/api';
 
@@ -96,7 +96,7 @@
 	}
 </script>
 
-<SettingsHeader title="Connections" />
+<PageHeader title="Connections" />
 
 <p class="mb-5 text-sm leading-relaxed text-steel">
 	Link the apps that already record your training, so the work you do outside the plan counts here.

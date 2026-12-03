@@ -490,6 +490,63 @@ summary,
 	background: var(--sunken);
 }
 
+/*
+ * Type roles. One definition per role, so a heading reads the same on every
+ * page instead of drifting per call site. Plain classes, like .tabular and
+ * .expand-body above: they sit outside the Tailwind layers, so a role always
+ * wins over a stray utility of the same name, and a call site keeps only the
+ * spacing and layout utilities beside the role. Each line height matches the
+ * Tailwind size it replaces (text-2xl, text-lg, text-base, text-xs), so
+ * swapping the classes in changes the name, not the rendering.
+ *
+ * Roles, by size: .page-title names the page (or a surface that plays the page,
+ * such as the plan-complete card), .section-title a section or a sheet's
+ * title, .card-title a title at body size inside a card or panel, .eyebrow the
+ * small uppercase label above a title or beside a section.
+ */
+.page-title {
+	font-family: var(--font-display);
+	font-size: 1.5rem;
+	line-height: 2rem;
+	font-weight: 700;
+}
+
+.section-title {
+	font-family: var(--font-display);
+	font-size: 1.125rem;
+	line-height: 1.75rem;
+	font-weight: 600;
+}
+
+.card-title {
+	font-family: var(--font-display);
+	font-size: 1rem;
+	line-height: 1.5rem;
+	font-weight: 600;
+}
+
+.eyebrow {
+	font-family: var(--font-data);
+	font-variant-numeric: tabular-nums slashed-zero;
+	font-size: 0.75rem;
+	line-height: 1rem;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: var(--steel);
+}
+
+/*
+ * The rule between blocks. Shared: the 1px hairline itself, in one place.
+ * Not shared: the gap around it. The rule sits in three contexts that the
+ * spacing doc gives different gaps (docs/design-spacing.md), so the margin
+ * stays on the call site from the scale: my-6 between page blocks, my-3 in a
+ * card, pt-6 on a block that owns its own top padding. Lists keep
+ * divide-y divide-hairline; that is the idiom for rows, not for this.
+ */
+.divider {
+	border-top: 1px solid var(--hairline);
+}
+
 :focus-visible {
 	outline: 2px solid var(--signal-ink);
 	outline-offset: 2px;

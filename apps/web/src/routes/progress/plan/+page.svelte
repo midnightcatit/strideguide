@@ -1,9 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { page } from '$app/state';
 	import { store, ensurePlan, refreshPlan } from '$lib/planStore.svelte';
 	import { fmtDistance, prefs } from '$lib/prefs.svelte';
-	import { metricOrigin } from '$lib/metrics';
 	import { formatIsoDay, planWeekOpenIso, type ClientWeek } from '$lib/plan';
 	import { composeWeekWhy } from '@strideguide/shared/plan';
 	import { weekBlurb, isFinalising } from '$lib/weekNarration';
@@ -11,7 +9,7 @@
 	import { today } from '$lib/today.svelte';
 	import { TRAINING_LOAD } from '$lib/chartPalette';
 	import Card from '$lib/components/Card.svelte';
-	import MetricHeader from '$lib/components/MetricHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SectionHeader from '$lib/components/SectionHeader.svelte';
 	import ProgressRing from '$lib/components/ProgressRing.svelte';
 	import ProportionBar from '$lib/components/charts/ProportionBar.svelte';
@@ -27,7 +25,6 @@
 	 */
 	onMount(() => void ensurePlan());
 
-	const from = $derived(metricOrigin(page.url.searchParams.get('from')));
 	const todayIso = $derived(today.iso);
 	const plan = $derived(store.plan);
 	const weeks = $derived(plan?.weeks ?? []);
@@ -162,7 +159,7 @@
 	const showFinalising = $derived(pending && !finaliseTimedOut);
 </script>
 
-<MetricHeader title="Plan overview" {from} />
+<PageHeader title="Plan overview" />
 
 {#if store.error}
 	<PlanError message={store.error} />

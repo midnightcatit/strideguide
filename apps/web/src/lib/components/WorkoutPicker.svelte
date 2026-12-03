@@ -321,8 +321,8 @@
 	>
 		<div class="flex items-center justify-between gap-3 border-b border-hairline p-4">
 			<div class="min-w-0">
-				<p class="tabular text-xs uppercase tracking-widest text-steel">Add to {dateLabel}</p>
-				<h2 id={titleId} class="font-display text-lg font-bold">{heading}</h2>
+				<p class="eyebrow">Add to {dateLabel}</p>
+				<h2 id={titleId} class="section-title">{heading}</h2>
 			</div>
 			{#if mode === 'custom'}
 				<button

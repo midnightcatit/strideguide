@@ -3,7 +3,7 @@
 	import { replaceState } from '$app/navigation';
 	import { modal } from '$lib/actions';
 	import { overlayHistory } from '$lib/overlayHistory.svelte';
-	import SettingsHeader from '$lib/components/SettingsHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { api } from '$lib/api';
 	import type { EdgeKind, GraphView } from '@strideguide/shared/system-graph';
 	import type { GraphNodeKind } from '$lib/components/system/types';
@@ -214,7 +214,7 @@
 	<div class="flex items-start justify-between gap-3">
 		<div class="min-w-0">
 			<p class="text-xs uppercase tracking-wider text-steel">{humanize(node.kind)}</p>
-			<h4 class="font-display mt-1 text-base font-semibold">{node.label}</h4>
+			<h4 class="card-title mt-1">{node.label}</h4>
 		</div>
 		<button
 			type="button"
@@ -234,7 +234,7 @@
 	{/if}
 {/snippet}
 
-<SettingsHeader title="System map" />
+<PageHeader title="System map" />
 
 {#if loading}
 	<p class="text-sm text-steel">Loading.</p>
@@ -252,7 +252,7 @@
 			<a href="/settings/admin" class="text-signal-ink hover:underline">Back to admin</a>
 		</p>
 
-		<h2 class="font-display mb-1 text-lg font-semibold">System map</h2>
+		<h2 class="section-title mb-1">System map</h2>
 		<p class="mb-2 text-sm leading-relaxed text-steel">
 			Six views of how the pieces fit together: the pipeline a request runs through, the paths a
 			decision can take, the rules it must hold, where a reason comes from, the data it stores, and
@@ -287,7 +287,7 @@
 		</div>
 
 		<div role="tabpanel" aria-labelledby={`tab-${viewId}`} tabindex="-1">
-			<h3 class="font-display text-base font-semibold">{currentView.title}</h3>
+			<h3 class="card-title">{currentView.title}</h3>
 			<p class="mb-4 text-sm leading-relaxed text-steel">{currentView.lede}</p>
 
 			<div class="mb-4 grid gap-4 rounded-xl border border-hairline bg-paper p-4 sm:grid-cols-2">
