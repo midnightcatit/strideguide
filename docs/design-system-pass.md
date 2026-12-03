@@ -90,11 +90,21 @@ Add a small, named set so a role has one definition. Suggested:
   `/progress`, `/progress/plan`, a session detail, and `/settings` plus one admin page.
 - No layout regressions from the divider changes (watch card and list spacing).
 
-## Open questions to settle in the PR
+## Open questions, settled in the PR
 
-- Confirm the breadcrumb/title relationship (title primary vs breadcrumb primary).
-- Whether `.divider` also covers the inside-card cases or cards keep their own borders.
-- Any heading that should stay visually larger than `.page-title` (none expected).
+- Breadcrumb/title: the page title is the primary name of the page. The app
+  breadcrumb's current-page crumb drops from text-ink to text-steel, so the
+  whole trail reads as navigation and the h1 stays the loudest name.
+- `.divider` covers the inside-card cases too, as the rule only: the class
+  carries the 1px hairline, and the gap beside it stays on the spacing scale at
+  the call site (my-6 between page blocks, my-3 in a card, pt-6 on a block that
+  owns its top padding). One fixed margin in the class would move content in at
+  least one of those contexts, and docs/design-spacing.md already owns the gaps.
+  Lists keep `divide-y divide-hairline`.
+- Headings larger than `.page-title`: two stay larger. The signed-out hero
+  (text-3xl, sm:text-4xl) and the onboarding completion headline (text-3xl,
+  part of that screen's staggered entrance). Both are marketing or celebration
+  moments, not page names.
 
 ## Out of scope
 
