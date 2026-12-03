@@ -27,12 +27,12 @@
 <Card tone="sunken">
 	<div class="flex items-center gap-2">
 		<span class="h-2 w-2 shrink-0 rounded-full" style="background: {color}" aria-hidden="true"></span>
-		<p class="tabular text-xs uppercase tracking-widest text-steel">{title}</p>
+		<p class="eyebrow">{title}</p>
 		{#if info}<InfoButton term={info.term} definition={info.definition} />{/if}
 	</div>
-	<ol class="mt-2 space-y-1">
+	<ol class="mt-2 space-y-1 divide-y divide-hairline">
 		{#each rows as row, i (row.label)}
-			<li class="flex items-baseline justify-between gap-3 border-b border-hairline py-1.5 last:border-b-0">
+			<li class="flex items-baseline justify-between gap-3 py-1.5">
 				<span class="flex items-baseline gap-2 text-sm">
 					<span class="tabular w-4 text-xs text-steel">{i + 1}</span>
 					<span>{row.label}</span>

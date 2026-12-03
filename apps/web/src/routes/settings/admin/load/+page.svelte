@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import SettingsHeader from '$lib/components/SettingsHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { api, type AdminLoadShadow } from '$lib/api';
 
 	/**
@@ -48,7 +48,7 @@
 	});
 </script>
 
-<SettingsHeader title="Load model" />
+<PageHeader title="Load model" />
 
 {#if loading}
 	<p class="text-sm text-steel">Loading.</p>
@@ -63,7 +63,7 @@
 		<p class="mb-2 text-sm">
 			<a href="/settings/admin" class="text-signal-ink hover:underline">Back to admin</a>
 		</p>
-		<h2 class="font-display mb-1 text-lg font-semibold">Load model decisions</h2>
+		<h2 class="section-title mb-1">Load model decisions</h2>
 		<p class="mb-4 text-sm leading-relaxed text-steel">
 			Each row is a week the load model eased or held, or would have eased or held, depending on
 			the mode that produced the record. Shadow and advisory change no plan; apply does. A row

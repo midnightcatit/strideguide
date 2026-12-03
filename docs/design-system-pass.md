@@ -1,7 +1,8 @@
 # Design system pass: type, headers and dividers
 
-Status: **planned, not started.** Pick this up as one PR. Written 2026-12-03 after a
-read-only pass over `apps/web`.
+Status: **done.** Implemented in one PR, 2026-12-03, alongside this document.
+Written after a read-only pass over `apps/web`; the open questions below record
+what the implementation settled.
 
 ## Why this exists
 
@@ -90,11 +91,18 @@ Add a small, named set so a role has one definition. Suggested:
   `/progress`, `/progress/plan`, a session detail, and `/settings` plus one admin page.
 - No layout regressions from the divider changes (watch card and list spacing).
 
-## Open questions to settle in the PR
+## Open questions, as settled in the PR
 
-- Confirm the breadcrumb/title relationship (title primary vs breadcrumb primary).
-- Whether `.divider` also covers the inside-card cases or cards keep their own borders.
-- Any heading that should stay visually larger than `.page-title` (none expected).
+- **Breadcrumb/title relationship:** the page title stays primary. The app
+  breadcrumb is quiet (its final crumb dropped from ink/medium to steel), so a
+  page carries one prominent name, in the body.
+- **`.divider` and cards:** cards keep the shared divider with their own tighter
+  gap (`my-3`), because `.divider` lives in the components layer and a margin
+  utility can retime it per container. Inside a `gap-6` grid it runs with `m-0`,
+  so the grid gap stays the only spacing.
+- **Headings above `.page-title`:** only the signed-out sign-in hero and the
+  onboarding flow stay larger, both outside the in-app page scale. Card display
+  titles at `text-xl` also stay: that size is not part of the agreed scale.
 
 ## Out of scope
 

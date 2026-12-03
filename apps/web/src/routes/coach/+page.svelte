@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api } from '$lib/api';
 	import Card from '$lib/components/Card.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 
 	interface Msg {
 		role: 'user' | 'coach';
@@ -40,11 +41,9 @@
 	}
 </script>
 
-<header class="mb-7">
-	<p class="tabular text-xs uppercase tracking-widest text-steel">Coach</p>
-	<h1 class="font-display mt-1 text-2xl font-bold">Ask about your training</h1>
+<PageHeader eyebrow="Coach" title="Ask about your training">
 	<p class="mt-0.5 text-sm text-steel">Answers use your plan and logged runs, and cite the same studies as each session. Not medical advice.</p>
-</header>
+</PageHeader>
 
 {#if messages.length === 0}
 	<Card>
@@ -71,7 +70,7 @@
 					</Card>
 				{:else}
 					<div class="flex gap-3">
-						<span class="tabular mt-0.5 shrink-0 text-xs uppercase tracking-widest text-steel">Coach</span>
+						<span class="eyebrow mt-0.5 shrink-0">Coach</span>
 						<p class="min-w-0 flex-1 whitespace-pre-line break-words text-sm">{m.text}</p>
 					</div>
 				{/if}
@@ -80,7 +79,7 @@
 		{#if sending}
 			<li>
 				<div class="flex gap-3">
-					<span class="tabular mt-0.5 shrink-0 text-xs uppercase tracking-widest text-steel">Coach</span>
+					<span class="eyebrow mt-0.5 shrink-0">Coach</span>
 					<p class="flex-1 text-sm text-steel">Thinking…</p>
 				</div>
 			</li>

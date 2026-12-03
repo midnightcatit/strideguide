@@ -48,5 +48,5 @@ the owner in one place is the point: a page should not have to know the value.
   up with the sections around it.
 - A `SectionHeader` used inside a card, where the card already owns the space,
   sets `topGap={false}` and lets the card's own layout set the rhythm.
-- The page title follows the same `space-7` rhythm: `MetricHeader` and
-  `SettingsHeader` both leave `space-7` under the title.
+- The page title follows the same `space-7` rhythm: `PageHeader` leaves
+  `space-7` under the title.

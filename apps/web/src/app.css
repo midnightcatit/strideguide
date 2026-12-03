@@ -477,6 +477,60 @@ summary,
 }
 
 /*
+ * Type roles. One definition per role, so a heading renders the same on every
+ * page instead of drifting per call site. Plain classes, like .tabular: no
+ * call site overrides these, so nothing needs a layer to win.
+ *   .page-title     the page's own name (h1)
+ *   .section-title  a section's name (h2, and a sheet's title at that size)
+ *   .card-title     a card or panel's name (h3/h4 inside a surface)
+ *   .eyebrow        the small tracked label above a title or a section
+ * Sizes and line heights match the Tailwind steps they replace (text-2xl,
+ * text-lg, text-base, text-xs), so migrating a heading does not move it.
+ */
+.page-title {
+	font-family: var(--font-display);
+	font-size: 1.5rem;
+	line-height: 2rem;
+	font-weight: 700;
+}
+.section-title {
+	font-family: var(--font-display);
+	font-size: 1.125rem;
+	line-height: 1.75rem;
+	font-weight: 600;
+}
+.card-title {
+	font-family: var(--font-display);
+	font-size: 1rem;
+	line-height: 1.5rem;
+	font-weight: 600;
+}
+.eyebrow {
+	font-family: var(--font-data);
+	font-variant-numeric: tabular-nums slashed-zero;
+	font-size: 0.75rem;
+	line-height: 1rem;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: var(--steel);
+}
+
+/*
+ * Section divider: a hairline rule with the space-6 gap (docs/design-spacing.md)
+ * on both sides, the separator between prose sections. Lists do not use it;
+ * they keep `divide-y divide-hairline` on the rows themselves. It sits in the
+ * components layer, under the utilities, so a call site whose container already
+ * spaces things can retune the gap with a margin utility: `my-3` inside a card,
+ * `m-0` inside a gap-6 grid. Those overrides are why this is not a plain class.
+ */
+@layer components {
+	.divider {
+		border-top: 1px solid var(--hairline);
+		margin-block: 1.5rem;
+	}
+}
+
+/*
  * Expanded row body. A title row opens to this panel, so the detail reads as its
  * own surface instead of more lines under the title. The title row keeps its
  * own styling; only the opened body carries the frame. Uses the sunken surface
