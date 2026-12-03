@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import SettingsHeader from '$lib/components/SettingsHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { api, type AdminListItem } from '$lib/api';
 
 	let loading = $state(true);
@@ -75,7 +75,7 @@
 	});
 </script>
 
-<SettingsHeader title="Admins" />
+<PageHeader title="Admins" />
 
 {#if loading}
 	<p class="text-sm text-steel">Loading.</p>
@@ -83,7 +83,7 @@
 	<p class="text-sm text-steel">This page is only for admins.</p>
 {:else}
 	<section class="mb-8">
-		<h2 class="font-display mb-1 text-lg font-semibold">Admins</h2>
+		<h2 class="section-title mb-1">Admins</h2>
 		<p class="mb-4 text-sm leading-relaxed text-steel">
 			Admins can open this area and act on accounts. Root admins come from the server's admin
 			configuration and cannot be removed here. Someone has to have signed in once before they can
@@ -92,7 +92,7 @@
 
 		<form class="mb-5 flex items-end gap-3" onsubmit={invite}>
 			<label class="block flex-1">
-				<span class="mb-1 block text-xs uppercase tracking-wider text-steel">Add by email</span>
+				<span class="mb-1 block eyebrow">Add by email</span>
 				<input
 					type="email"
 					bind:value={email}

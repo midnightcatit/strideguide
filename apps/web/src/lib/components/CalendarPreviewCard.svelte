@@ -96,7 +96,7 @@
 	<Card class="flex h-full flex-col">
 		<div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 			<div class="min-w-0">
-				<p class="tabular text-[10px] uppercase tracking-widest text-steel">Calendar</p>
+				<p class="eyebrow">Calendar</p>
 				<p class="font-display mt-1 text-lg font-semibold">{month.label}</p>
 				<p class="mt-0.5 text-sm text-steel">
 					{month.monthCount === 0

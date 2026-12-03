@@ -54,7 +54,7 @@
 >
 	<Card tone="sunken" class="flex h-full flex-col">
 		<div class="flex items-baseline justify-between gap-2">
-			<p class="tabular text-[10px] uppercase tracking-widest text-steel">Volume</p>
+			<p class="eyebrow">Volume</p>
 			{#if current?.phase}
 				<span class="tabular rounded-full bg-paper px-2 py-0.5 text-[10px] uppercase tracking-wide text-steel">{current.phase}</span>
 			{/if}

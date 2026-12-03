@@ -65,7 +65,7 @@
 	<div class="grid grid-cols-3 gap-2">
 		{#each tiles as tile (tile.key)}
 			<div class="rounded-lg border border-hairline bg-sunken px-3 py-2.5">
-				<p class="tabular text-[10px] uppercase tracking-widest text-steel">{tile.label}</p>
+				<p class="eyebrow">{tile.label}</p>
 				<p class="tabular mt-0.5 text-base font-semibold">{tile.value}</p>
 				<div class="mt-1.5">
 					<MiniSparkline values={tile.values} color={metricColor(tile.key)} height={20} />

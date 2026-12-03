@@ -28,7 +28,7 @@
 
 <a {href} class="lift block h-full rounded-xl" aria-labelledby={openId}>
 	<Card tone="sunken" class="flex h-full flex-col">
-		<p class="tabular text-[10px] uppercase tracking-widest text-steel">Streak</p>
+		<p class="eyebrow">Streak</p>
 		<p class="tabular mt-1 text-lg {streak > 0 ? 'text-ok-ink' : 'text-steel'}">{streak}<span class="text-sm">&nbsp;{streak === 1 ? 'day' : 'days'}</span></p>
 		<div class="mt-2.5 w-full">
 			<ActivityHeatmap {trainedDays} {skippedDays} {weeks} {todayIso} gap={2} showMonthLabels={false} fluid />

@@ -477,6 +477,54 @@ summary,
 }
 
 /*
+ * Type scale. One definition per heading role, so a role renders the same on
+ * every page instead of drifting inline (see docs/design-system-pass.md). Each
+ * class mirrors the utilities it replaces, including the line-height reading
+ * --tw-leading, so a leading-* utility still wins if a page pairs one with it.
+ *
+ *   .page-title    the page's own name (an h1), and the legal pages' titles.
+ *   .section-title a section heading (h2/h3), one weight: semibold.
+ *   .card-title    a card or panel heading (h3/h4) at base size.
+ *   .eyebrow       the small mono label above a title or a group of content.
+ *   .divider       a hairline rule between prose sections, with the section
+ *                  gap around it. Lists use divide-y instead; a rule that is
+ *                  part of a frame (a sheet edge, a sticky bar) keeps its own
+ *                  border. A separator inside a card, where the card owns the
+ *                  rhythm, sets --divider-y to the card's own step.
+ */
+.page-title {
+	font-family: var(--font-display);
+	font-size: var(--text-2xl);
+	line-height: var(--tw-leading, var(--text-2xl--line-height));
+	font-weight: var(--font-weight-bold);
+}
+.section-title {
+	font-family: var(--font-display);
+	font-size: var(--text-lg);
+	line-height: var(--tw-leading, var(--text-lg--line-height));
+	font-weight: var(--font-weight-semibold);
+}
+.card-title {
+	font-family: var(--font-display);
+	font-size: var(--text-base);
+	line-height: var(--tw-leading, var(--text-base--line-height));
+	font-weight: var(--font-weight-semibold);
+}
+.eyebrow {
+	font-family: var(--font-data);
+	font-variant-numeric: tabular-nums slashed-zero;
+	font-size: var(--text-xs);
+	line-height: var(--tw-leading, var(--text-xs--line-height));
+	text-transform: uppercase;
+	letter-spacing: var(--tracking-widest);
+	color: var(--steel);
+}
+.divider {
+	border-top: 1px solid var(--hairline);
+	margin-block: var(--divider-y, calc(var(--spacing) * 6));
+}
+
+/*
  * Expanded row body. A title row opens to this panel, so the detail reads as its
  * own surface instead of more lines under the title. The title row keeps its
  * own styling; only the opened body carries the frame. Uses the sunken surface

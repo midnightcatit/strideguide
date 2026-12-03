@@ -54,7 +54,7 @@
 		{#each tiles as tile (tile.key)}
 			<div class="rounded-lg border border-hairline bg-sunken px-3 py-2.5">
 				<div class="flex items-center gap-1.5">
-					<p class="tabular text-[10px] uppercase tracking-widest text-steel">{tile.label}</p>
+					<p class="eyebrow">{tile.label}</p>
 					{#if tile.info}
 						<InfoButton term={tile.info.term} definition={tile.info.definition} />
 					{/if}

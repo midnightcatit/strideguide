@@ -1,7 +1,9 @@
 # Design system pass: type, headers and dividers
 
-Status: **planned, not started.** Pick this up as one PR. Written 2026-12-03 after a
-read-only pass over `apps/web`.
+Status: **implemented** as one PR on 2026-12-03. The findings below are as
+written after the read-only pass. One exception: `routes/onboarding/+page.svelte`
+was left as it is, because PR #378 (onboarding layout pass) is editing that file;
+its inline headings join the scale after #378 lands.
 
 ## Why this exists
 
@@ -90,11 +92,23 @@ Add a small, named set so a role has one definition. Suggested:
   `/progress`, `/progress/plan`, a session detail, and `/settings` plus one admin page.
 - No layout regressions from the divider changes (watch card and list spacing).
 
-## Open questions to settle in the PR
+## Open questions, settled in the PR
 
-- Confirm the breadcrumb/title relationship (title primary vs breadcrumb primary).
-- Whether `.divider` also covers the inside-card cases or cards keep their own borders.
-- Any heading that should stay visually larger than `.page-title` (none expected).
+- **Breadcrumb vs page title:** the page title stays primary. The header trail
+  already truncated to steel; its current-page crumb was ink at medium weight and
+  competed with the title, so it now sits at the same steel as the rest of the
+  trail. The trail is the way back, the title is the page's name.
+- **Does `.divider` cover inside-card rules?** Yes, via `--divider-y`. The default
+  margin is the section gap (`space-6`); a separator inside a card, where the card
+  owns the rhythm, sets `--divider-y: 0.75rem` to keep the card's `space-3` step.
+  Frame borders (sheet edges, sticky bars, table header rows) and rules attached
+  to their own block (`border-t` with `pt-6` inside a gap grid) are not
+  `.divider`: a frame or the parent's gap already owns their spacing, so they
+  keep their borders. List rows keep `divide-y divide-hairline`.
+- **Any heading larger than `.page-title`?** Two, both deliberate: the sign-in
+  hero (`text-3xl sm:text-4xl`) and the two celebration card headlines
+  (`text-2xl leading-tight` inside RaceCard and PlanCompleteCard). The two
+  product wordmarks keep their bold `text-lg` too; they are marks, not headings.
 
 ## Out of scope
 

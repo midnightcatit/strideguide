@@ -59,6 +59,8 @@
 		{ href: '/coach', key: 'coach', label: 'Coach', active: page.url.pathname.startsWith('/coach') },
 	]);
 	// Empty on a top-level page (the header shows the mark); the trail otherwise.
+	// The whole trail stays quiet: the current page is steel like the rest of it,
+	// so the page title below is the page's name and the trail is just the way back.
 	const crumbs = $derived(
 		breadcrumbFor(page.url.pathname, page.url.searchParams.get('from')),
 	);
@@ -229,8 +231,8 @@
 						<ol class="flex items-center gap-1.5 text-sm">
 							{#each crumbs as crumb, i (crumb.href)}
 								{#if i > 0}<span class="text-steel" aria-hidden="true">›</span>{/if}
-								{#if i === crumbs.length - 1}
-									<span class="truncate font-medium text-ink" aria-current="page">{crumb.label}</span>
+							{#if i === crumbs.length - 1}
+								<span class="truncate text-steel" aria-current="page">{crumb.label}</span>
 								{:else}
 									<a href={crumb.href} class="truncate text-steel hover:text-signal-ink">{crumb.label}</a>
 								{/if}
