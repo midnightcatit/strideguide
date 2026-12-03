@@ -13,6 +13,7 @@ describe('muscleGroupFor', () => {
 	const placements: [string, MuscleGroup][] = [
 		['Back extension', 'Back'],
 		['Back extension / reverse hyper', 'Back'],
+		['Seated back extension', 'Back'],
 		['Rear delt / lateral raise machine', 'Shoulders'],
 		['Rowing machine', 'Cardio'],
 		['Hip abduction machine', 'Glutes'],
@@ -37,6 +38,7 @@ describe('muscleGroupFor', () => {
 		['Farmer / trap-bar carry', 'Core'],
 		["Captain's chair leg raise", 'Core'],
 		['Chest press / pec deck (cable fly)', 'Chest'],
+		['Cable crossover station', 'Chest'],
 		['Lat pulldown', 'Back'],
 		['Seated row', 'Back'],
 		['Seated cable row', 'Back'],
