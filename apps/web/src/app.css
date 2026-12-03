@@ -477,6 +477,69 @@ summary,
 }
 
 /*
+ * Type scale. One class per role, so the same role renders the same on every
+ * page instead of being retyped per site. Plain classes, like .tabular above:
+ * they set type only, never spacing, so margins stay with the rhythm owners in
+ * docs/design-spacing.md (PageHeader for the title block, SectionHeader for
+ * sections).
+ *   .page-title    the page's h1: display face, 2xl, bold.
+ *   .section-title a section's heading: display face, lg, semibold. One weight
+ *                  for the role; semibold is the agreed pick.
+ *   .card-title    a heading inside a card or picker: display face, base,
+ *                  semibold.
+ *   .eyebrow       the micro-label above a title or section: mono, xs,
+ *                  uppercase, wide tracking, steel. Colour is part of the role,
+ *                  so a status-coloured label does not use it.
+ */
+.page-title {
+	font-family: var(--font-display);
+	font-size: 1.5rem;
+	line-height: 2rem;
+	font-weight: 700;
+}
+.section-title {
+	font-family: var(--font-display);
+	font-size: 1.125rem;
+	line-height: 1.75rem;
+	font-weight: 600;
+}
+.card-title {
+	font-family: var(--font-display);
+	font-size: 1rem;
+	line-height: 1.5rem;
+	font-weight: 600;
+}
+.eyebrow {
+	font-family: var(--font-data);
+	font-variant-numeric: tabular-nums slashed-zero;
+	font-size: 0.75rem;
+	line-height: 1rem;
+	text-transform: uppercase;
+	letter-spacing: 0.1em;
+	color: var(--steel);
+}
+
+/*
+ * The section rule. One place decides what a divider between prose sections
+ * looks like: a 1px hairline top border, in both themes. The class deliberately
+ * carries no margin, because the space around a rule comes from its context and
+ * one fixed margin cannot serve both: content in normal flow needs the gap on
+ * the rule itself (`divider my-6`), while a block inside a `grid gap-6` stack
+ * already has the parent gap above it and only needs the space below
+ * (`divider pt-6`). Either way the gap lands on space-6 (1.5rem), so the rhythm
+ * is still one value, just sourced from where it actually lives. An in-card rule
+ * keeps the card's tighter space-3 (`divider my-3`).
+ *
+ * Lists are the other idiom and do not use this: rows divide each other with
+ * `divide-y divide-hairline` on their container, with no margins involved. The
+ * choice is per surface, not per page: a stack of sections gets a rule, a run
+ * of sibling rows gets divide-y.
+ */
+.divider {
+	border-top: 1px solid var(--hairline);
+}
+
+/*
  * Expanded row body. A title row opens to this panel, so the detail reads as its
  * own surface instead of more lines under the title. The title row keeps its
  * own styling; only the opened body carries the frame. Uses the sunken surface

@@ -71,7 +71,7 @@
 		<div class="mx-auto mb-2 h-1 w-10 rounded-full bg-hairline" aria-hidden="true"></div>
 		<div class="flex items-start justify-between gap-3">
 			<div>
-				<p class="tabular text-xs uppercase tracking-widest text-steel">Preview</p>
+				<p class="eyebrow">Preview</p>
 				<h2 id={titleId} class="mt-0.5 font-display text-lg font-medium">{sessionLabel(session)}</h2>
 			</div>
 			<button type="button" onclick={onClose} aria-label="Close" class="tap-target -mr-1 rounded-full text-steel hover:text-ink">
@@ -80,7 +80,7 @@
 		</div>
 
 		{#if hasMoves}
-			<h3 class="mt-4 tabular text-xs uppercase tracking-widest text-steel">{moveHeading}</h3>
+			<h3 class="mt-4 eyebrow">{moveHeading}</h3>
 			<p class="mt-1 text-sm text-steel">Tap a move to see how it looks and the cues that matter.</p>
 			<div class="mt-2"><MoveList {machines} /></div>
 		{:else}
@@ -88,11 +88,11 @@
 				<p class="mt-3 text-[15px] leading-relaxed">{p.summary}</p>
 			{/if}
 			{#if lead}
-				<h3 class="mt-4 tabular text-xs uppercase tracking-widest text-steel">What it is for</h3>
+				<h3 class="mt-4 eyebrow">What it is for</h3>
 				<p class="mt-1 text-[15px] leading-relaxed text-signal-ink">{lead}</p>
 			{/if}
 
-			<h3 class="mt-4 tabular text-xs uppercase tracking-widest text-steel">What to expect</h3>
+			<h3 class="mt-4 eyebrow">What to expect</h3>
 			<dl class="mt-2 divide-y divide-hairline">
 				{#if dist}
 					<div class="flex items-baseline justify-between gap-3 py-2 text-sm">
@@ -124,13 +124,13 @@
 		{/if}
 
 		{#if drills.warmups.length}
-			<h3 class="mt-5 tabular text-xs uppercase tracking-widest text-steel">Warm-ups</h3>
+			<h3 class="mt-5 eyebrow">Warm-ups</h3>
 			<p class="mt-1 text-sm text-steel">Tap a drill to see how it looks and the cues that matter.</p>
 			<div class="mt-2"><DrillList drills={drills.warmups} /></div>
 		{/if}
 
 		{#if drills.stretches.length}
-			<h3 class="mt-5 tabular text-xs uppercase tracking-widest text-steel">Stretches</h3>
+			<h3 class="mt-5 eyebrow">Stretches</h3>
 			<p class="mt-1 text-sm text-steel">Tap a stretch to see how it looks and the cues that matter.</p>
 			<div class="mt-2"><DrillList drills={drills.stretches} /></div>
 		{/if}

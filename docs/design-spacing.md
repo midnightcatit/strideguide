@@ -10,16 +10,16 @@ Every vertical gap comes from the Tailwind spacing scale, which is `rem`-based
 (`1` is `0.25rem`, and a step grows with the root font size). Use a step from
 this scale; do not use `px`, and do not invent a value between the steps.
 
-| Step | Value | What it separates |
-| --- | --- | --- |
-| `0.5` | 0.125rem | A label and the line under it: a tile's label and its value, a heading and its subline. |
-| `1` | 0.25rem | A form label and the control under it. |
-| `2` | 0.5rem | A section header and its content; the rows of a list. |
-| `3` | 0.75rem | A sub-group inside a card, such as a control group under its intro line. |
-| `4` | 1rem | A card's internal padding on a phone; a standard block gap. |
-| `5` | 1.25rem | A card's internal padding from the small breakpoint up. |
-| `6` | 1.5rem | A large gap that is not a section boundary: a banner above the content, a control below it. |
-| `7` | 1.75rem | Between a page's major sections, and between a page title and the first section. |
+| Step  | Value    | What it separates                                                                           |
+| ----- | -------- | ------------------------------------------------------------------------------------------- |
+| `0.5` | 0.125rem | A label and the line under it: a tile's label and its value, a heading and its subline.     |
+| `1`   | 0.25rem  | A form label and the control under it.                                                      |
+| `2`   | 0.5rem   | A section header and its content; the rows of a list.                                       |
+| `3`   | 0.75rem  | A sub-group inside a card, such as a control group under its intro line.                    |
+| `4`   | 1rem     | A card's internal padding on a phone; a standard block gap.                                 |
+| `5`   | 1.25rem  | A card's internal padding from the small breakpoint up.                                     |
+| `6`   | 1.5rem   | A large gap that is not a section boundary: a banner above the content, a control below it. |
+| `7`   | 1.75rem  | Between a page's major sections, and between a page title and the first section.            |
 
 ## The relationships that repeat
 
@@ -48,5 +48,6 @@ the owner in one place is the point: a page should not have to know the value.
   up with the sections around it.
 - A `SectionHeader` used inside a card, where the card already owns the space,
   sets `topGap={false}` and lets the card's own layout set the rhythm.
-- The page title follows the same `space-7` rhythm: `MetricHeader` and
-  `SettingsHeader` both leave `space-7` under the title.
+- The page title follows the same `space-7` rhythm: `PageHeader` (the one page
+  header, which replaced `MetricHeader` and `SettingsHeader`) leaves `space-7`
+  under the title.

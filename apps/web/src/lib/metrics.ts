@@ -38,11 +38,6 @@ function shiftIso(iso: string, n: number): string {
 	return d.toISOString().slice(0, 10);
 }
 
-/** The origin a metric page was opened from, kept to the two entry points. */
-export function metricOrigin(from: string | null): '/' | '/progress' {
-	return from === '/' ? '/' : '/progress';
-}
-
 export interface WeekKm {
 	startIso: string;
 	km: number;

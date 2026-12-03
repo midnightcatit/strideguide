@@ -1,22 +1,19 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { page } from '$app/state';
 	import { store, ensurePlan } from '$lib/planStore.svelte';
 	import { isSkipped } from '$lib/skipped.svelte';
 	import { fmtDistance, sessionLabel, prefs } from '$lib/prefs.svelte';
 	import { DAY_NAMES, formatIsoDay, sessionsByDate, weekdayIndexFromIso } from '$lib/plan';
 	import { calendarWeek, weekDates } from '$lib/calendarWeek';
 	import { today } from '$lib/today.svelte';
-	import { metricOrigin } from '$lib/metrics';
 	import Card from '$lib/components/Card.svelte';
-	import MetricHeader from '$lib/components/MetricHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SegmentedBar from '$lib/components/SegmentedBar.svelte';
 	import ModalityMark from '$lib/components/ModalityMark.svelte';
 	import PlanError from '$lib/components/PlanError.svelte';
 
 	onMount(() => void ensurePlan());
 
-	const from = $derived(metricOrigin(page.url.searchParams.get('from')));
 	const todayIso = $derived(today.iso);
 	const weeks = $derived(store.plan?.weeks ?? []);
 	// The week this page reads is the runner's calendar week, the same seven days
@@ -44,7 +41,7 @@
 	);
 </script>
 
-<MetricHeader eyebrow={rangeLabel} title="This week" {from} />
+<PageHeader eyebrow={rangeLabel} title="This week" />
 
 {#if store.error}
 	<PlanError message={store.error} />
@@ -57,7 +54,7 @@
 {:else}
 	<Card>
 		<div class="flex items-baseline justify-between gap-3">
-			<p class="tabular text-xs uppercase tracking-widest text-steel">Sessions done</p>
+			<p class="eyebrow">Sessions done</p>
 			<p class="tabular text-sm font-semibold">{doneCount}<span class="text-steel">/{rows.length}</span>{#if skippedCount}<span class="text-steel"> · {skippedCount} skipped</span>{/if}</p>
 		</div>
 		<div class="mt-3">

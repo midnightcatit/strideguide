@@ -1,13 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { page } from '$app/state';
 	import { store, ensurePlan } from '$lib/planStore.svelte';
-	import { trainedDays, currentStreak, metricOrigin } from '$lib/metrics';
-	import { addDaysIso } from '$lib/plan';
+	import { trainedDays, currentStreak } from '$lib/metrics';	import { addDaysIso } from '$lib/plan';
 	import { today } from '$lib/today.svelte';
 	import { isSkipped } from '$lib/skipped.svelte';
 	import Card from '$lib/components/Card.svelte';
-	import MetricHeader from '$lib/components/MetricHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import ActivityHeatmap from '$lib/components/ActivityHeatmap.svelte';
 	import DayActivitySheet from '$lib/components/DayActivitySheet.svelte';
 	import PlanError from '$lib/components/PlanError.svelte';
@@ -16,7 +14,6 @@
 
 	onMount(() => void ensurePlan());
 
-	const from = $derived(metricOrigin(page.url.searchParams.get('from')));
 	const todayIso = $derived(today.iso);
 	const days = $derived(trainedDays(store.logs));
 	const streak = $derived(currentStreak(days, todayIso));
@@ -77,7 +74,7 @@
 	let selectedDay = $state<string | null>(null);
 </script>
 
-<MetricHeader title="Activity" {from} />
+<PageHeader title="Activity" />
 
 {#if store.error}
 	<PlanError message={store.error} />
@@ -87,14 +84,14 @@
 <Card>
 	<div class="flex flex-wrap items-end justify-between gap-4">
 		<div>
-			<p class="tabular text-xs uppercase tracking-widest text-steel">Current streak</p>
+			<p class="eyebrow">Current streak</p>
 			<p class="tabular mt-0.5 text-2xl font-semibold {streak > 0 ? 'text-ok-ink' : 'text-steel'}">
 				{streak}<span class="text-sm text-steel">&nbsp;{streak === 1 ? 'day' : 'days'}</span>
 			</p>
 		</div>
 		{#if best > 0}
 			<div class="text-right">
-				<p class="tabular text-xs uppercase tracking-widest text-steel">Longest</p>
+				<p class="eyebrow">Longest</p>
 				<p class="tabular mt-0.5 text-lg text-steel">{best} {best === 1 ? 'day' : 'days'}</p>
 			</div>
 		{/if}

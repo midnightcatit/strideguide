@@ -19,7 +19,7 @@
 
 <header class="mb-8">
 	<a href="/" class="text-sm text-steel hover:text-ink">‹ Back to Stride Guide</a>
-	<h1 class="font-display mt-3 text-3xl font-bold">Privacy Policy</h1>
+	<h1 class="page-title mt-3">Privacy Policy</h1>
 	<p class="mt-1 text-sm text-steel">Last updated {updated}</p>
 </header>
 
@@ -29,7 +29,7 @@
 </p>
 
 <nav class="mt-6 rounded-lg border border-hairline bg-sunken p-4 text-sm" aria-label="Contents">
-	<p class="tabular mb-2 text-xs uppercase tracking-widest text-steel">Contents</p>
+	<p class="mb-2 eyebrow">Contents</p>
 	<ul class="grid gap-1.5 sm:grid-cols-2">
 		{#each sections as s (s.id)}
 			<li><a href="#{s.id}" class="text-steel hover:text-ink">{s.label}</a></li>
@@ -39,7 +39,7 @@
 
 <div class="mt-8 space-y-8 text-sm leading-relaxed">
 	<section id="who" class="scroll-mt-24">
-		<h2 class="font-display text-lg font-bold">Who we are</h2>
+		<h2 class="section-title">Who we are</h2>
 		<p class="mt-2">
 			Stride Guide ("we", "us") is the operator of the Stride Guide app at run.midnightcatit.com.
 			For anything in this policy, contact us at <span class="font-medium">[contact email]</span>.
@@ -47,7 +47,7 @@
 	</section>
 
 	<section id="collect" class="scroll-mt-24">
-		<h2 class="font-display text-lg font-bold">What we collect</h2>
+		<h2 class="section-title">What we collect</h2>
 		<ul class="mt-2 list-disc space-y-1.5 pl-5">
 			<li>
 				<strong>Account.</strong> When you sign in with Google we receive your name, email address
@@ -70,7 +70,7 @@
 	</section>
 
 	<section id="use" class="scroll-mt-24">
-		<h2 class="font-display text-lg font-bold">How we use it</h2>
+		<h2 class="section-title">How we use it</h2>
 		<ul class="mt-2 list-disc space-y-1.5 pl-5">
 			<li>Build your plan and adapt it as you train and as you tell us how sessions went.</li>
 			<li>Show your progress, weekly volume, pace and completion.</li>
@@ -86,7 +86,7 @@
 	</section>
 
 	<section id="health" class="scroll-mt-24">
-		<h2 class="font-display text-lg font-bold">Health data you connect</h2>
+		<h2 class="section-title">Health data you connect</h2>
 		<p class="mt-2">
 			Connecting Google Health is optional and you consent to specific scopes during Google's own
 			consent screen. We read only what you authorize, for example your workouts, sleep and heart
@@ -103,7 +103,7 @@
 	</section>
 
 	<section id="share" class="scroll-mt-24">
-		<h2 class="font-display text-lg font-bold">Sharing and processors</h2>
+		<h2 class="section-title">Sharing and processors</h2>
 		<p class="mt-2">We share data only with the providers that run the service:</p>
 		<ul class="mt-2 list-disc space-y-1.5 pl-5">
 			<li><strong>Google</strong> for sign-in and, if you connect it, Google Health.</li>
@@ -114,7 +114,7 @@
 	</section>
 
 	<section id="keep" class="scroll-mt-24">
-		<h2 class="font-display text-lg font-bold">Retention and deletion</h2>
+		<h2 class="section-title">Retention and deletion</h2>
 		<p class="mt-2">
 			We keep your data while your account is active. You can delete everything from Settings
 			("Delete my data"), which removes your plan, your logs and your connected tokens. That action
@@ -123,7 +123,7 @@
 	</section>
 
 	<section id="security" class="scroll-mt-24">
-		<h2 class="font-display text-lg font-bold">Security</h2>
+		<h2 class="section-title">Security</h2>
 		<p class="mt-2">
 			We use industry-standard measures: connections are encrypted in transit, connected-account
 			tokens are encrypted at rest, and access is limited to what each part of the service needs.
@@ -132,7 +132,7 @@
 	</section>
 
 	<section id="rights" class="scroll-mt-24">
-		<h2 class="font-display text-lg font-bold">Your choices and rights</h2>
+		<h2 class="section-title">Your choices and rights</h2>
 		<ul class="mt-2 list-disc space-y-1.5 pl-5">
 			<li>Disconnect a health source in Settings at any time.</li>
 			<li>Delete all of your data in Settings.</li>
@@ -141,12 +141,12 @@
 	</section>
 
 	<section id="children" class="scroll-mt-24">
-		<h2 class="font-display text-lg font-bold">Children</h2>
+		<h2 class="section-title">Children</h2>
 		<p class="mt-2">Stride Guide is not intended for children under 16, and we do not knowingly collect their data.</p>
 	</section>
 
 	<section id="changes" class="scroll-mt-24">
-		<h2 class="font-display text-lg font-bold">Changes</h2>
+		<h2 class="section-title">Changes</h2>
 		<p class="mt-2">
 			If we change this policy we will update the date above and, for material changes, tell you in
 			the app.
@@ -154,7 +154,7 @@
 	</section>
 
 	<section id="contact" class="scroll-mt-24">
-		<h2 class="font-display text-lg font-bold">Contact</h2>
+		<h2 class="section-title">Contact</h2>
 		<p class="mt-2">Questions about privacy: <span class="font-medium">[contact email]</span>.</p>
 	</section>
 </div>
