@@ -57,6 +57,8 @@ export const EXERCISE_IMAGES: Record<string, ExerciseImage> = {
 	'boat-pose': { path: '/exercises/core/boat-pose.webp', group: 'core' },
 	'bulgarian-split-squat': { path: '/exercises/glutes/bulgarian-split-squat.webp', group: 'glutes' },
 	'butt-kicks': { path: '/exercises/legs/butt-kicks.webp', group: 'legs' },
+	// free-exercise-db "Cable Crossover" (Unlicense).
+	'cable-crossover-station': { path: '/exercises/chest/cable-crossover-station.webp', group: 'chest' },
 	'cable-knee-drive': { path: '/exercises/legs/cable-knee-drive.webp', group: 'legs' },
 	'cable-straight-leg-raise': { path: '/exercises/legs/cable-straight-leg-raise.webp', group: 'legs' },
 	'cable-woodchop-pallof-press': { path: '/exercises/chest/cable-woodchop-pallof-press.webp', group: 'chest' },

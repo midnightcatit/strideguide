@@ -96,6 +96,23 @@ export const PF_MACHINES: MachineExercise[] = [
 		mistakes: ['Overextending at the top', 'Jerky reps'],
 	},
 	{
+		name: 'Seated back extension',
+		muscles: ['erector spinae'],
+		pattern: 'hinge',
+		equipment: 'machine',
+		why: 'Trains the lower back that keeps you tall when you tire late in a long run. The seated machine pins your hips down, so the lower back does the work instead of your glutes, which is the difference from the 45-degree hyperextension bench.',
+		feel: 'Work along the lower back, controlled and never sharp.',
+		form: [
+			'Set the seat so the pad rests across the upper back and the hip pads hold the pelvis still.',
+			'Extend the torso back against the pad through a comfortable range; stop before the lower back arches past neutral.',
+			'Return forward under control and keep tension the whole way.',
+		],
+		mistakes: [
+			'Swinging back with momentum instead of driving with the lower back.',
+			'Setting the hip pad loose, so the glutes and hamstrings take over.',
+		],
+	},
+	{
 		name: 'Seated row',
 		muscles: ['mid-back', 'lats', 'biceps'],
 		pattern: 'pull',
@@ -205,6 +222,23 @@ export const PF_MACHINES: MachineExercise[] = [
 			'Seat too high or too low, which shifts the load to the shoulders or neck.',
 			'Letting the shoulders roll forward at the bottom.',
 			'Using heavy weight and turning the fly into a press.',
+		],
+	},
+	{
+		name: 'Cable crossover station',
+		muscles: ['pectoralis major', 'anterior deltoid'],
+		pattern: 'push',
+		equipment: 'cable',
+		why: 'Balances all the pulling work with a chest and shoulder push that keeps the upper body posture steady for the arm swing. The crossover lets the arms travel on a wide arc, a longer line through the chest than the seated press.',
+		feel: 'A stretch across the chest as the arms open, then a squeeze as the hands come together.',
+		form: [
+			'Set both pulleys above shoulder height and take a handle in each hand with one small step forward.',
+			'With a soft elbow bend, sweep the hands down and together in front of the chest.',
+			'Squeeze the chest, then let the arms open back under control.',
+		],
+		mistakes: [
+			'Bending the elbows into a press instead of keeping the arc.',
+			'Using weight so heavy the shoulders roll forward at the stretch.',
 		],
 	},
 	{
