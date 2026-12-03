@@ -6,7 +6,7 @@
 	import { ensureHealth, healthFor } from '$lib/healthCache.svelte';
 	import { metricOrigin } from '$lib/metrics';
 	import Card from '$lib/components/Card.svelte';
-	import MetricHeader from '$lib/components/MetricHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 
 	/**
 	 * The health drill-down: a 7, 30 or 90 day window of every metric the API
@@ -70,7 +70,7 @@
 	const hasMetrics = $derived(Object.keys(metrics).length > 0 || Object.keys(samples).length > 0);
 </script>
 
-<MetricHeader title="Health data" {from} />
+<PageHeader title="Health data" {from} />
 
 <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
 	<div class="flex flex-wrap gap-1.5" role="group" aria-label="Time window">

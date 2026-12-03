@@ -230,7 +230,9 @@
 							{#each crumbs as crumb, i (crumb.href)}
 								{#if i > 0}<span class="text-steel" aria-hidden="true">›</span>{/if}
 								{#if i === crumbs.length - 1}
-									<span class="truncate font-medium text-ink" aria-current="page">{crumb.label}</span>
+									<!-- Quiet next to the page title: the trail names where you
+									     are, the title is the page's name in full. -->
+									<span class="truncate font-medium text-steel" aria-current="page">{crumb.label}</span>
 								{:else}
 									<a href={crumb.href} class="truncate text-steel hover:text-signal-ink">{crumb.label}</a>
 								{/if}

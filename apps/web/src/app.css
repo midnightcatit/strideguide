@@ -490,6 +490,41 @@ summary,
 	background: var(--sunken);
 }
 
+/*
+ * Type roles and the section rule. One definition per role, so a title or an
+ * eyebrow renders the same on every page instead of drifting per site
+ * (docs/design-system-pass.md). Built with @apply where the pieces are
+ * utilities, so the role tracks the theme rather than restating it. Layered
+ * under `components` so a call site can still override one property with a
+ * utility: the divider relies on it (a grid that already owns the gap sets
+ * `my-0`, a dense card sets `my-3`), and so does a heading that needs its own
+ * line height (`leading-none`). `.divider` is the prose-section rule: hairline
+ * top border with the standard space-6 margins. Lists keep
+ * `divide-y divide-hairline`; the plan doc names those two idioms so no page
+ * invents a third.
+ */
+@layer components {
+	.page-title {
+		@apply font-display text-2xl font-bold;
+	}
+	.section-title {
+		@apply font-display text-lg font-semibold;
+	}
+	.card-title {
+		@apply font-display text-base font-semibold;
+	}
+	.eyebrow {
+		@apply text-xs uppercase tracking-widest text-steel;
+		/* The tabular face and figures, same two declarations as .tabular above
+		   (.tabular is a plain class, so @apply cannot inline it). */
+		font-family: var(--font-data);
+		font-variant-numeric: tabular-nums slashed-zero;
+	}
+	.divider {
+		@apply border-t border-hairline my-6;
+	}
+}
+
 :focus-visible {
 	outline: 2px solid var(--signal-ink);
 	outline-offset: 2px;
