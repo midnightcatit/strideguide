@@ -40,7 +40,7 @@
 <Card tone="sunken">
 	<div class="flex items-center gap-2">
 		<span class="h-2 w-2 shrink-0 rounded-full" style="background: {color}" aria-hidden="true"></span>
-		<p class="tabular text-xs uppercase tracking-widest text-steel">{title}</p>
+		<p class="eyebrow">{title}</p>
 		{#if info}<InfoButton term={info.term} definition={info.definition} />{/if}
 	</div>
 	<p class="tabular mt-1 text-2xl font-semibold">

@@ -459,10 +459,10 @@
 
 	<header class="mb-2">
 		<div class="flex items-baseline justify-between gap-3">
-			<p class="tabular text-xs uppercase tracking-widest text-steel">{isToday ? 'Today' : selectedWeekdayName}</p>
+			<p class="eyebrow">{isToday ? 'Today' : selectedWeekdayName}</p>
 			<p class="tabular text-xs text-steel">{dateLabel}{#if selWeek} · Week {selWeek.weekNumber}{/if}</p>
 		</div>
-		<h1 class="font-display mt-1 text-2xl font-bold">
+		<h1 class="page-title mt-1">
 			{#if isRaceDay}
 				{raceName}
 			{:else if daySessions.length}
@@ -596,7 +596,7 @@
 		{#if summary.body}<p class="mt-5 rounded-lg bg-sunken p-3 text-sm">{summary.body}</p>{/if}
 
 		{#if selWeek}
-			<hr class="my-6 border-hairline" />
+			<hr class="divider" />
 			<SectionHeader id="week-so-far" eyebrow="Week so far" topGap={false} />
 			<div class="flex flex-wrap gap-1" role="img" aria-label="{weekLogged} of {weekPlanned} sessions done this week{weekSkipped ? `, ${weekSkipped} skipped` : ''}">
 				{#each selWeek.sessions as s (s.id)}
@@ -611,7 +611,7 @@
 			</p>
 
 			{#if daySessions[0]}
-				<hr class="my-6 border-hairline" />
+				<hr class="divider" />
 				<SectionHeader id="why" eyebrow="Why this workout" topGap={false} />
 				<p class="text-sm text-steel">{sessionWhyLine(daySessions[0].prescription) || daySessions[0].purpose || 'What this session trains, and why.'}</p>
 				<!-- The negative margins keep the flow where the short link sat; the

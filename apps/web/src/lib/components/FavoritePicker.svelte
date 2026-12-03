@@ -221,7 +221,7 @@
 	<section class="rounded-2xl border border-hairline bg-paper p-4">
 		<div class="flex items-baseline justify-between gap-3">
 			<div>
-				<h3 class="font-display text-base font-bold">Favorite machines</h3>
+				<h3 class="card-title">Favorite machines</h3>
 				<p class="mt-0.5 text-xs text-steel">
 					Pick the machines you enjoy. Strength sessions reach for these first when they fit.
 				</p>
@@ -325,7 +325,7 @@
 	<section class="rounded-2xl border border-hairline bg-paper p-4">
 		<div class="flex items-baseline justify-between gap-3">
 			<div>
-				<h3 class="font-display text-base font-bold">Favorite workouts</h3>
+				<h3 class="card-title">Favorite workouts</h3>
 				<p class="mt-0.5 text-xs text-steel">
 					Pick the sessions you like. The plan names one of these when it fits the day.
 				</p>
@@ -385,7 +385,7 @@
 		<!-- The runner's own workouts. These come from the #301 API and carry a
 		     create, edit and delete flow. -->
 		<div class="mt-4 flex items-center justify-between gap-2">
-			<h4 class="text-xs font-medium uppercase tracking-widest text-steel">Your workouts</h4>
+			<h4 class="eyebrow font-medium">Your workouts</h4>
 			<button
 				type="button"
 				onclick={openCreate}
@@ -500,7 +500,7 @@
 		</p>
 
 		<!-- The full workout library, with the curated named recipes tagged. -->
-		<h4 class="mt-5 text-xs font-medium uppercase tracking-widest text-steel">Library</h4>
+		<h4 class="mt-5 eyebrow font-medium">Library</h4>
 		<p class="mt-0.5 text-xs text-steel">
 			Every session in the library. Curated picks are marked.
 		</p>

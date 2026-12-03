@@ -11,7 +11,7 @@
 	import { today } from '$lib/today.svelte';
 	import { TRAINING_LOAD } from '$lib/chartPalette';
 	import Card from '$lib/components/Card.svelte';
-	import MetricHeader from '$lib/components/MetricHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SectionHeader from '$lib/components/SectionHeader.svelte';
 	import ProgressRing from '$lib/components/ProgressRing.svelte';
 	import ProportionBar from '$lib/components/charts/ProportionBar.svelte';
@@ -162,7 +162,7 @@
 	const showFinalising = $derived(pending && !finaliseTimedOut);
 </script>
 
-<MetricHeader title="Plan overview" {from} />
+<PageHeader title="Plan overview" {from} />
 
 {#if store.error}
 	<PlanError message={store.error} />

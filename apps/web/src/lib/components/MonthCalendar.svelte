@@ -449,7 +449,7 @@
 	{/if}
 </div>
 
-<h2 class="font-display mt-4 text-lg font-semibold text-ink">{mode === 'month' ? monthTitle : 'Upcoming'}</h2>
+<h2 class="section-title mt-4 text-ink">{mode === 'month' ? monthTitle : 'Upcoming'}</h2>
 
 {#key mode}
 <div class="calendar-view">
@@ -554,7 +554,7 @@
 					<span class="week-tick" aria-hidden="true"></span>
 					<div class="min-w-0">
 						<div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-							<h3 id={`week-${section.week.weekNumber}`} class="font-display text-base font-semibold leading-none text-ink">
+							<h3 id={`week-${section.week.weekNumber}`} class="card-title text-ink">
 								Week {section.week.weekNumber}
 							</h3>
 							{#if section.week.phase}
@@ -571,7 +571,7 @@
 					{#each section.days as day (day.date)}
 						<section class="rounded-2xl border border-hairline bg-sunken/50 p-3 shadow-[0_1px_4px_rgba(25,28,34,0.07)]">
 							<div class="flex items-center justify-between gap-2">
-								<p class="tabular text-xs uppercase tracking-widest text-steel">{dateHeading(day.date)}</p>
+								<p class="eyebrow">{dateHeading(day.date)}</p>
 								<button
 									type="button"
 									onclick={() => goto(`/calendar/add/${day.date}?back=${encodeURIComponent('/calendar')}`)}

@@ -1,7 +1,8 @@
 # Design system pass: type, headers and dividers
 
-Status: **planned, not started.** Pick this up as one PR. Written 2026-12-03 after a
-read-only pass over `apps/web`.
+Status: **implemented** (2026-12-03, this PR). Written 2026-12-03 after a
+read-only pass over `apps/web`; the findings below record what the code looked
+like before the pass.
 
 ## Why this exists
 
@@ -76,12 +77,17 @@ Add a small, named set so a role has one definition. Suggested:
 
 ### 4. Migration
 
-- Replace the ~103 inline eyebrow sites with `.eyebrow`.
-- Replace the 31 + 23 + 7 section headings with `.section-title`.
-- Replace the `<hr>` and ad hoc borders with `.divider` or `divide-y`.
+- Replace the inline eyebrow sites with `.eyebrow` (the coloured and 10px
+  variants keep their own treatment; they are not the steel eyebrow).
+- Replace the section headings with `.section-title` and the card headings with
+  `.card-title`, unifying section weight on semibold.
+- Replace the 8 `<hr>` sites with `.divider` (`.divider-compact` inside cards,
+  where the card owns the space). `divide-y divide-hairline` stays the idiom for
+  list rows.
 - Fold `/privacy` and `/terms` onto `.page-title` / `.section-title`.
-- Resolve the breadcrumb/title repetition: keep the page title as primary and quiet the
-  breadcrumb, or drop the title where the trail already names the page. Decide in the PR.
+- Resolve the breadcrumb/title repetition: the page title stays the primary
+  name of the page, and the breadcrumb's current-page crumb is quieted to
+  match the rest of the trail (see the settled question below).
 
 ### 5. Verify
 
@@ -90,11 +96,22 @@ Add a small, named set so a role has one definition. Suggested:
   `/progress`, `/progress/plan`, a session detail, and `/settings` plus one admin page.
 - No layout regressions from the divider changes (watch card and list spacing).
 
-## Open questions to settle in the PR
+## Settled in the PR
 
-- Confirm the breadcrumb/title relationship (title primary vs breadcrumb primary).
-- Whether `.divider` also covers the inside-card cases or cards keep their own borders.
-- Any heading that should stay visually larger than `.page-title` (none expected).
+- **Breadcrumb vs title**: title primary, breadcrumb quiet. The current-page
+  crumb drops `font-medium`/`text-ink` and matches the steel of the rest of
+  the trail, so the header reads as navigation, not a second title.
+- **`.divider` and cards**: `.divider` carries the space-6 section gap; the
+  inside-card rules use `.divider-compact`, which drops it to space-3 (the
+  card's sub-group step). The gap lives in the class so the two cannot drift.
+- **Headings larger than `.page-title`**: none. The sign-in hero, the
+  stage-card milestone headings and the shell's brand mark keep their display
+  treatment because they are not page titles.
+- **Content-attached rules stay**: the form-group `border-t pt-6` rules in
+  settings and sheets are left as they are. Their parent (a `grid gap-6` or an
+  explicit `mt-*`) already owns the space above the rule, so the primitive's
+  built-in margin would stack with it and pull the rule down onto the heading
+  it opens. `.divider` covers the standalone rule.
 
 ## Out of scope
 

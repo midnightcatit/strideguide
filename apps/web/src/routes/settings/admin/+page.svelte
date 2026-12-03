@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import SettingsHeader from '$lib/components/SettingsHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { api, type AdminOps, type AdminUser } from '$lib/api';
 
 	const PAGE_SIZE = 25;
@@ -95,7 +95,7 @@
 	});
 </script>
 
-<SettingsHeader title="Admin" />
+<PageHeader title="Admin" />
 
 {#if loading}
 	<p class="text-sm text-steel">Loading.</p>
@@ -107,7 +107,7 @@
 	</div>
 {:else}
 	<section class="mb-8">
-		<h2 class="font-display mb-1 text-lg font-semibold">Users</h2>
+		<h2 class="section-title mb-1">Users</h2>
 		<p class="mb-4 text-sm leading-relaxed text-steel">
 			Metadata only. Health values, logs, notes and other private content are never shown here.
 			Admins listed as locked come from the server's admin configuration and cannot be changed in
@@ -238,7 +238,7 @@
 	{#if ops}
 		<section class="grid gap-6">
 			<div class="min-w-0">
-				<h2 class="font-display mb-1 text-lg font-semibold">Errors in the last 24 hours</h2>
+				<h2 class="section-title mb-1">Errors in the last 24 hours</h2>
 				<p class="mb-4 text-sm text-steel">
 					{ops.appErrors.recentCount} API errors and {ops.clientErrors.recentCount} client errors.
 				</p>
@@ -294,7 +294,7 @@
 			</div>
 
 			<div class="min-w-0">
-				<h2 class="font-display mb-1 text-lg font-semibold">Rate limits</h2>
+				<h2 class="section-title mb-1">Rate limits</h2>
 				<p class="text-sm leading-relaxed text-steel">
 					{ops.rateLimits.keys} keys tracked, {ops.rateLimits.totalCount} requests counted in the
 					current windows.
