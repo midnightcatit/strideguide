@@ -91,8 +91,8 @@
 	</Card>
 {:else}
 	<header class="mb-7">
-		<p class="tabular text-xs uppercase tracking-widest text-steel">Imported workout</p>
-		<h1 class="font-display mt-1 text-2xl font-bold">{activityTitle(activity)}</h1>
+		<p class="eyebrow">Imported workout</p>
+		<h1 class="mt-1 page-title">{activityTitle(activity)}</h1>
 		{#if dateLabel}<p class="tabular mt-1 text-xs text-steel">{dateLabel}</p>{/if}
 	</header>
 

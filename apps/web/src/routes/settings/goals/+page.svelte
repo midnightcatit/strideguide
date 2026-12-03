@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import SettingsHeader from '$lib/components/SettingsHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SettingsSaveBar from '$lib/components/SettingsSaveBar.svelte';
 	import SettingsDraftGuard from '$lib/components/SettingsDraftGuard.svelte';
 	import { prefs, setHealthGoals } from '$lib/prefs.svelte';
@@ -74,7 +74,7 @@
 	}
 </script>
 
-<SettingsHeader title="Daily goals" />
+<PageHeader title="Daily goals" />
 
 <section class="grid gap-4">
 	<label class="block">

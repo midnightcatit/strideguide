@@ -207,7 +207,7 @@
 	>
 	<div class="sticky {asPage ? 'top-16' : 'top-0'} z-10 -mx-4 -mt-4 flex items-center justify-between border-b border-hairline bg-paper px-4 pb-3 pt-4">
 		<div class="min-w-0">
-			<p class="text-xs uppercase tracking-widest text-steel">{eyebrow}</p>
+			<p class="eyebrow">{eyebrow}</p>
 			<h2 id={titleId} class="font-display truncate text-lg font-medium">{session.title ?? 'Log session'}</h2>
 		</div>
 		<button type="button" onclick={onClose} class="flex h-11 w-11 shrink-0 items-center justify-center text-steel hover:text-ink" aria-label="Close">
@@ -310,7 +310,7 @@
 	{/if}
 
 	<fieldset class="mt-4">
-		<legend class="flex items-center gap-1 text-xs uppercase tracking-widest text-steel">
+		<legend class="flex items-center gap-1 eyebrow">
 			Effort, optional (RPE)
 			<InfoButton
 				term="RPE"
@@ -334,7 +334,7 @@
 	</fieldset>
 
 	<fieldset class="mt-4 border-t border-hairline pt-3">
-		<legend class="text-xs uppercase tracking-widest text-steel">Did this suit you?</legend>
+		<legend class="eyebrow">Did this suit you?</legend>
 		<div class="mt-2 grid grid-cols-2 gap-2">
 			<button
 				type="button"

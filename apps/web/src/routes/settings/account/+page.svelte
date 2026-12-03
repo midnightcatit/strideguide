@@ -1,5 +1,5 @@
 <script lang="ts">
-	import SettingsHeader from '$lib/components/SettingsHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import ConfirmSheet from '$lib/components/ConfirmSheet.svelte';
 	import HoldConfirmDialog from '$lib/components/HoldConfirmDialog.svelte';
 	import { api } from '$lib/api';
@@ -31,11 +31,11 @@
 	}
 </script>
 
-<SettingsHeader title="Account" />
+<PageHeader title="Account" />
 
 <section class="grid gap-6">
 	<div>
-		<h2 class="tabular text-xs uppercase tracking-widest text-steel">Signed in as</h2>
+		<h2 class="eyebrow">Signed in as</h2>
 		{#if auth.user}
 			<p class="tabular mt-2 text-sm">{auth.user.email}</p>
 			<div class="mt-3 grid gap-2">
@@ -49,8 +49,8 @@
 		{/if}
 	</div>
 
-	<div class="border-t border-hairline pt-6">
-		<h2 class="tabular text-xs uppercase tracking-widest text-steel">Delete account</h2>
+	<div class="divider mt-0 mb-0 pt-6">
+		<h2 class="eyebrow">Delete account</h2>
 		<button type="button" onclick={() => (confirmDelete = true)} class="btn-danger mt-2 w-full rounded-md px-4 py-3 text-sm font-medium hover:opacity-90">
 			Delete my account
 		</button>

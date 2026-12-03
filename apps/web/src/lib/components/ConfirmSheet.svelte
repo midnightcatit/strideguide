@@ -72,7 +72,7 @@
 			style="--overlay-pad: 1.25rem"
 			transition:sheetPanel
 		>
-			<h2 id={titleId} class="font-display text-lg font-bold">{title}</h2>
+			<h2 id={titleId} class="section-title">{title}</h2>
 			<p class="mt-2 text-sm leading-relaxed text-steel">{body}</p>
 			<div class="mt-5 flex gap-2">
 				<button

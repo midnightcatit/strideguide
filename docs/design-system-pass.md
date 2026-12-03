@@ -1,7 +1,7 @@
 # Design system pass: type, headers and dividers
 
-Status: **planned, not started.** Pick this up as one PR. Written 2026-12-03 after a
-read-only pass over `apps/web`.
+Status: **done.** Written 2026-12-03 after a read-only pass over `apps/web`, and
+implemented in the same PR that carries this document.
 
 ## Why this exists
 
@@ -90,11 +90,17 @@ Add a small, named set so a role has one definition. Suggested:
   `/progress`, `/progress/plan`, a session detail, and `/settings` plus one admin page.
 - No layout regressions from the divider changes (watch card and list spacing).
 
-## Open questions to settle in the PR
+## Open questions, settled in the PR
 
-- Confirm the breadcrumb/title relationship (title primary vs breadcrumb primary).
-- Whether `.divider` also covers the inside-card cases or cards keep their own borders.
-- Any heading that should stay visually larger than `.page-title` (none expected).
+- **Breadcrumb vs title:** the page title stays the primary name of the page,
+  and the breadcrumb's current-page crumb drops from `text-ink` to `text-steel`,
+  so the whole trail reads as one quiet way-back line under the title.
+- **`.divider` inside cards:** cards keep their tighter gap by overriding the
+  primitive's margin (`<hr class="divider my-3" />`); the rule itself still
+  comes from `.divider`.
+- **Headings larger than `.page-title`:** only the sign-in hero and the
+  onboarding "plan is built" celebration stay larger. Both are one-off
+  surfaces, not pages of content.
 
 ## Out of scope
 

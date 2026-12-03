@@ -28,8 +28,8 @@
 			{@render icon()}
 		</div>
 	{/if}
-	<p class="tabular text-xs uppercase tracking-widest text-steel">{eyebrow}</p>
-	<h1 class="font-display mt-2 text-2xl font-bold">{title}</h1>
+	<p class="eyebrow">{eyebrow}</p>
+	<h1 class="mt-2 page-title">{title}</h1>
 	<p class="mt-3 text-sm leading-relaxed text-steel">{body}</p>
 	{#if primaryLabel && primaryHref}
 		<a

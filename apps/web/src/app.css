@@ -477,6 +477,43 @@ summary,
 }
 
 /*
+ * Type roles and the section rule. One definition per role, so a page title,
+ * a section title, a card title, an eyebrow and a divider render the same on
+ * every page instead of drifting per call site. They live in the components
+ * layer (like .tabular above, but layered): the role owns the look, and a
+ * spacing or tracking utility on the call site still wins when a context needs
+ * an exception (a card's tighter my-3 rule, a calendar's leading-none week
+ * label). Values come from the Tailwind scale via @apply, so each role is
+ * exactly the classes it replaced.
+ */
+@layer components {
+	.page-title {
+		@apply font-display text-2xl font-bold;
+	}
+	.section-title {
+		@apply font-display text-lg font-semibold;
+	}
+	.card-title {
+		@apply font-display text-base font-semibold;
+	}
+	.eyebrow {
+		@apply text-xs uppercase tracking-widest text-steel;
+		font-family: var(--font-data);
+		font-variant-numeric: tabular-nums slashed-zero;
+	}
+	/*
+	 * The section rule: a hairline with the standard space-6 gap on both
+	 * sides (docs/design-spacing.md). A context that owns its own gaps sets
+	 * them on the call site (cards keep my-3; a grid that already spaces its
+	 * rows pins the margins to 0).
+	 */
+	.divider {
+		border-top: 1px solid var(--hairline);
+		margin-block: 1.5rem;
+	}
+}
+
+/*
  * Expanded row body. A title row opens to this panel, so the detail reads as its
  * own surface instead of more lines under the title. The title row keeps its
  * own styling; only the opened body carries the frame. Uses the sunken surface

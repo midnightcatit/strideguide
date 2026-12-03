@@ -45,11 +45,11 @@
 	{/if}
 	<p class="text-sm leading-relaxed">{why}</p>
 	<p class="mt-2 text-sm leading-relaxed text-steel">{works}</p>
-	<p class="mt-2 tabular text-xs uppercase tracking-widest text-steel">Form</p>
+	<p class="mt-2 eyebrow">Form</p>
 	<ul class="mt-1 space-y-1 text-sm">
 		{#each form as f (f)}<li class="flex gap-2"><span class="text-steel">·</span><span>{f}</span></li>{/each}
 	</ul>
-	<p class="mt-2 tabular text-xs uppercase tracking-widest text-steel">{avoidLabel}</p>
+	<p class="mt-2 eyebrow">{avoidLabel}</p>
 	<ul class="mt-1 space-y-1 text-sm text-steel">
 		{#each mistakes as m (m)}<li class="flex gap-2"><span aria-hidden="true">·</span><span>{m}</span></li>{/each}
 	</ul>

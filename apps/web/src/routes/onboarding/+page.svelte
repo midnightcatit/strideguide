@@ -875,7 +875,7 @@
 					></path>
 				</svg>
 			</div>
-			<p class="sg-done-item tabular mt-6 text-xs uppercase tracking-widest text-steel" style="--i: 0">
+			<p class="sg-done-item mt-6 eyebrow" style="--i: 0">
 				{draft.weeks.length} weeks ready
 			</p>
 			<h1 class="sg-done-item font-display mt-2 text-3xl font-bold tracking-tight" style="--i: 1">
@@ -896,8 +896,8 @@
 		</section>
 	{:else if showConnect}
 		<section class="mx-auto max-w-xl">
-			<p class="tabular text-xs uppercase tracking-widest text-steel">One last thing</p>
-			<h1 class="font-display mt-1 text-2xl font-bold">Your plan is ready</h1>
+			<p class="eyebrow">One last thing</p>
+			<h1 class="mt-1 page-title">Your plan is ready</h1>
 			<p class="mt-2 text-sm leading-relaxed text-steel">
 				Link Google Health to pull in the runs and rides you do outside the plan, so your real work counts and the plan stays honest. It opens Google in a new tab, so this page stays put.
 			</p>
@@ -1107,7 +1107,7 @@
 					{/if}
 					{#if paces && goalPace}
 						<div class="mt-3 rounded-xl border border-hairline p-4">
-							<p class="text-xs uppercase tracking-widest text-steel">Your training paces</p>
+							<p class="eyebrow">Your training paces</p>
 							<ul class="mt-2 space-y-1 text-sm">
 								<li class="flex justify-between"><span>Easy</span><span class="tabular">{fmtPaceBand(paces.easy)}</span></li>
 								<li class="flex justify-between"><span>Threshold</span><span class="tabular">{fmtPace(paces.threshold)}</span></li>
@@ -1200,7 +1200,7 @@
 						</div>
 					</div>
 				{:else if step.id === 'equipment'}
-					<p class="tabular text-xs uppercase tracking-widest text-steel">Your setup</p>
+					<p class="eyebrow">Your setup</p>
 					<p class="mt-1 text-xs text-steel">Pick the kind of strength work you want. This shapes each session.</p>
 					<div class="mt-2 grid gap-2">
 						{#each EQUIPMENT as opt (opt.v)}
@@ -1218,7 +1218,7 @@
 						{/each}
 					</div>
 					{#if equipment !== 'bodyweight'}
-						<p class="tabular mt-5 text-xs uppercase tracking-widest text-steel">What you have</p>
+						<p class="mt-5 eyebrow">What you have</p>
 						<p class="mt-1 text-xs text-steel">Now tick the kit that is really there when you train. Leave it blank to use everything the setup allows.</p>
 						<div class="mt-2 flex flex-wrap gap-2">
 							{#each EQUIPMENT_ITEMS as item (item.v)}
@@ -1239,7 +1239,7 @@
 						</div>
 					{/if}
 					{#if equipment === 'machines' || equipment === 'both' || equipment === 'full-gym'}
-						<p class="tabular mt-5 text-xs uppercase tracking-widest text-steel">Your gym</p>
+						<p class="mt-5 eyebrow">Your gym</p>
 						<p class="mt-1 text-xs text-steel">Optional. Pick your gym chain and we match your setup. Change it any time in Settings.</p>
 						<div class="mt-2 flex flex-wrap gap-2">
 							{#each GYM_PRESETS as gym (gym.id)}
@@ -1264,14 +1264,14 @@
 						</div>
 					{/if}
 				{:else if step.id === 'strength'}
-					<p class="tabular text-xs uppercase tracking-widest text-steel">Sessions a week</p>
+					<p class="eyebrow">Sessions a week</p>
 					<div class="mt-2 flex gap-2">
 						{#each [1, 2, 3] as n (n)}
 							<button type="button" aria-pressed={strengthDays === n} onclick={() => { strengthDays = n; tunedStrength = true; }} class="tabular flex h-12 flex-1 items-center justify-center rounded-lg text-sm transition-colors {strengthDays === n ? 'bg-ink font-bold text-paper' : 'border border-hairline text-steel hover:border-steel'}">{n}</button>
 						{/each}
 					</div>
 					<p class="mt-3 rounded-lg bg-sunken p-3 text-sm leading-relaxed text-steel">{recStrength.reason}</p>
-					<p class="tabular mt-5 text-xs uppercase tracking-widest text-steel">Time you can train in a day</p>
+					<p class="mt-5 eyebrow">Time you can train in a day</p>
 					<div class="mt-2 flex gap-2">
 						{#each [30, 45, 60] as n (n)}
 							<button type="button" aria-pressed={sessionMinutes === n} onclick={() => { sessionMinutes = n; tunedMinutes = true; }} class="tabular flex h-12 flex-1 items-center justify-center rounded-lg text-sm transition-colors {sessionMinutes === n ? 'bg-ink font-bold text-paper' : 'border border-hairline text-steel hover:border-steel'}">{n} min</button>
@@ -1345,7 +1345,7 @@
 					</label>
 					{#if crossTraining.length || customActivity.trim()}
 						<div class="mt-5 grid gap-4">
-							<p class="tabular text-xs uppercase tracking-widest text-steel">Which days?</p>
+							<p class="eyebrow">Which days?</p>
 							{#each [...crossTraining, ...(customActivity.trim() ? ['custom'] : [])] as key (key)}
 								<div>
 									<p class="text-sm font-medium">{crossLabel(key)}</p>

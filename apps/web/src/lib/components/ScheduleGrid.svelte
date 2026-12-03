@@ -823,7 +823,7 @@
 	{#if windowRows.length}
 		<div class="min-w-0 rounded-xl border border-hairline bg-paper p-3">
 			<div class="flex items-baseline justify-between gap-2">
-				<p class="tabular text-xs uppercase tracking-widest text-steel">Your windows</p>
+				<p class="eyebrow">Your windows</p>
 				<button
 					type="button"
 					onclick={() => {

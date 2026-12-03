@@ -356,7 +356,7 @@
 		{/if}
 		<div class="relative {col} {asPage ? 'pb-6 pt-6' : 'pb-5 pt-1'}">
 			{#if eyebrow}<p class="tabular text-xs uppercase tracking-widest text-paper/70">{eyebrow}</p>{/if}
-			<h1 id={titleId} class="mt-1 font-display text-2xl font-semibold tracking-tight">{sessionLabel(session)}</h1>
+			<h1 id={titleId} class="mt-1 page-title tracking-tight">{sessionLabel(session)}</h1>
 			<div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-paper/85">
 				<span class="rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide {skipped
 					? 'bg-paper/10 text-paper/70'
@@ -447,7 +447,7 @@
 
 			<!-- Why this session: the plan's own reasoning, or the static one-liner -->
 			<section class="mt-6" aria-labelledby="why">
-				<h2 id="why" class="tabular text-xs uppercase tracking-widest text-steel">Why this session</h2>
+				<h2 id="why" class="eyebrow">Why this session</h2>
 				{#if personal}<p class="mt-2 text-[15px] leading-relaxed text-signal-ink">{personal}</p>{/if}
 				{#if whyParts}
 					{#if whyParts.role}<p class="mt-2 text-[15px] leading-relaxed">{whyParts.role}</p>{/if}
@@ -479,9 +479,9 @@
 
 			<!-- The runner's own note for this session, if they saved one -->
 			{#if savedNote}
-				<hr class="my-6 border-hairline" />
+				<hr class="divider" />
 				<section aria-labelledby="your-notes">
-					<h2 id="your-notes" class="tabular text-xs uppercase tracking-widest text-steel">Your notes</h2>
+					<h2 id="your-notes" class="eyebrow">Your notes</h2>
 					<p class="mt-2 whitespace-pre-wrap text-[15px] leading-relaxed">{savedNote}</p>
 					<button type="button" onclick={openNotes} class="tap-target mt-2 text-sm text-signal-ink hover:underline">
 						Edit note
@@ -491,9 +491,9 @@
 
 			<!-- The session structure: every step once, with its demo and cues where we have them -->
 			{#if rows.length}
-				<hr class="my-6 border-hairline" />
+				<hr class="divider" />
 				<section aria-labelledby="to-come">
-					<h2 id="to-come" class="tabular text-xs uppercase tracking-widest text-steel">What's to come</h2>
+					<h2 id="to-come" class="eyebrow">What's to come</h2>
 					{#snippet runPanel(run: RunInfo, info: string)}
 						<div class="expand-body sg-enter-up">
 							<dl class="grid grid-cols-2 gap-x-4 gap-y-2">
@@ -590,9 +590,9 @@
 
 			<!-- Sources -->
 			{#if why?.sources?.length}
-				<hr class="my-6 border-hairline" />
+				<hr class="divider" />
 				<section aria-labelledby="sources">
-					<h2 id="sources" class="tabular text-xs uppercase tracking-widest text-steel">Sources</h2>
+					<h2 id="sources" class="eyebrow">Sources</h2>
 					<ol class="mt-2 space-y-1 text-xs text-steel">
 						{#each (showAllSources ? why.sources : why.sources.slice(0, 3)) as s, i (i)}
 							<li class="flex gap-2">
