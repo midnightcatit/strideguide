@@ -20,7 +20,7 @@ per page. This pass adds the missing primitives and migrates the app onto them.
    - Section title: `text-lg font-bold` (31 sites) vs `text-lg font-semibold` (23) vs
      `text-base font-bold` / `font-semibold` (7).
    - Eyebrow: `tabular text-xs uppercase tracking-widest text-steel` is copy-pasted
-     about 103 times; only `MetricHeader` and `SectionHeader` centralise it.
+     about 99 times; only `MetricHeader` and `SectionHeader` centralise it.
 2. **Three header components plus inline headings.** `SettingsHeader`, `MetricHeader`
    and `SectionHeader` overlap, and many pages render their own
    `<h1 class="font-display mt-1 text-2xl font-bold">`. Heading level (h1/h2/h4) drifts
@@ -77,7 +77,9 @@ Add a small, named set so a role has one definition. Suggested:
 
 ### 4. Migration
 
-- Replace the ~103 inline eyebrow sites with `.eyebrow`.
+- Replace the inline eyebrow sites with `.eyebrow`. 87 were migrated; the
+  status-coloured eyebrows and the 10px card labels were left as one-offs
+  because `.eyebrow` sets the colour and size and would override theirs.
 - Replace the 31 + 23 + 7 section headings with `.section-title`.
 - Replace the `<hr>` and ad hoc borders with `.divider` or `divide-y`.
 - Fold `/privacy` and `/terms` onto `.page-title` / `.section-title`.
