@@ -69,7 +69,7 @@
 			{#if move}
 				<p class="mt-3 text-sm text-steel"><span class="text-ink">Muscles:</span> {move.muscles.join(', ')}</p>
 				<p class="mt-1 text-sm text-steel"><span class="text-ink">Feel it:</span> {move.feel}</p>
-				<p class="mt-3 tabular text-xs uppercase tracking-widest text-steel">Form</p>
+				<p class="mt-3 eyebrow">Form</p>
 				<ul class="mt-1 space-y-1 text-sm">
 					{#each move.form as cue (cue)}<li class="flex gap-2"><span class="text-steel">·</span><span>{cue}</span></li>{/each}
 				</ul>
@@ -77,11 +77,11 @@
 			{:else if drill}
 				<p class="mt-3 text-sm leading-relaxed">{drill.why}</p>
 				<p class="mt-1 text-sm text-steel">{drill.feel} Targets {drill.targets.join(', ')}.</p>
-				<p class="mt-3 tabular text-xs uppercase tracking-widest text-steel">Form</p>
+				<p class="mt-3 eyebrow">Form</p>
 				<ul class="mt-1 space-y-1 text-sm">
 					{#each drill.form as cue (cue)}<li class="flex gap-2"><span class="text-steel">·</span><span>{cue}</span></li>{/each}
 				</ul>
-				<p class="mt-2 tabular text-xs uppercase tracking-widest text-steel">Watch for</p>
+				<p class="mt-2 eyebrow">Watch for</p>
 				<ul class="mt-1 space-y-1 text-sm text-steel">
 					{#each drill.mistakes as m (m)}<li class="flex gap-2"><span aria-hidden="true">·</span><span>{m}</span></li>{/each}
 				</ul>

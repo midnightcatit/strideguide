@@ -104,8 +104,8 @@
 	<p class="tabular mt-6 text-sm text-steel">Loading…</p>
 {:else}
 	<header class="mb-4">
-		<p class="tabular text-xs uppercase tracking-widest text-steel">Day</p>
-		<h1 class="font-display mt-1 text-2xl font-bold">{label}</h1>
+		<p class="eyebrow">Day</p>
+		<h1 class="page-title mt-1">{label}</h1>
 	</header>
 
 	{#if sessions.length}

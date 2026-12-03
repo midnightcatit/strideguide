@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import SettingsHeader from '$lib/components/SettingsHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SettingsSaveBar from '$lib/components/SettingsSaveBar.svelte';
 	import SettingsDraftGuard from '$lib/components/SettingsDraftGuard.svelte';
 	import Switch from '$lib/components/Switch.svelte';
@@ -208,12 +208,12 @@
 	];
 </script>
 
-<SettingsHeader title="Training" />
+<PageHeader title="Training" />
 
 <section class="grid gap-6">
 	<div>
 		<div class="flex items-baseline justify-between gap-3">
-			<h2 class="tabular text-xs uppercase tracking-widest text-steel">Units</h2>
+			<h2 class="eyebrow">Units</h2>
 			<span class="text-xs text-steel">{saved.units === 'imperial' ? 'Miles' : 'Kilometers'}</span>
 		</div>
 		<div class="mt-2 flex overflow-hidden rounded-md border border-hairline" role="group" aria-label="Units">
@@ -235,7 +235,7 @@
 
 	<div>
 		<div class="flex items-baseline justify-between gap-3">
-			<h2 class="tabular text-xs uppercase tracking-widest text-steel">Week starts on</h2>
+			<h2 class="eyebrow">Week starts on</h2>
 			<span class="text-xs text-steel">{saved.weekStart === 1 ? 'Sunday' : 'Monday'}</span>
 		</div>
 		<div class="mt-2 flex overflow-hidden rounded-md border border-hairline" role="group" aria-label="Week start">
@@ -274,7 +274,7 @@
 
 	<div>
 		<div class="flex items-baseline justify-between gap-3">
-			<h2 class="tabular text-xs uppercase tracking-widest text-steel">Training load model</h2>
+			<h2 class="eyebrow">Training load model</h2>
 			<span class="text-xs text-steel capitalize">{saved.loadModelMode}</span>
 		</div>
 		<div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -310,9 +310,9 @@
 		<Switch checked={draft.autoAdvance} label="Auto next" onChange={(v) => (draft.autoAdvance = v)} />
 	</div>
 
-	<div class="border-t border-hairline pt-6">
+	<div class="divider" style="--divider-after: 0">
 		<div class="flex items-baseline justify-between gap-3">
-			<h2 class="tabular text-xs uppercase tracking-widest text-steel">Strength equipment</h2>
+			<h2 class="eyebrow">Strength equipment</h2>
 			<span class="text-xs text-steel">{EQUIPMENT.find((e) => e.v === saved.equipment)?.name ?? 'Not set'}</span>
 		</div>
 		<div class="mt-2 grid gap-2 sm:grid-cols-2">
@@ -350,7 +350,7 @@
 		<p class="mt-2 text-xs text-steel">Changing this rebuilds the weeks ahead with the right moves. Save to apply.</p>
 		{#if machineMode}
 			<div class="mt-5 flex items-baseline justify-between gap-3">
-				<p class="tabular text-xs uppercase tracking-widest text-steel">Your gym</p>
+				<p class="eyebrow">Your gym</p>
 				<span class="text-xs text-steel">{GYM_PRESETS.find((g) => g.id === saved.gymPreset)?.name ?? 'None'}</span>
 			</div>
 			<div class="mt-2 grid gap-2 sm:grid-cols-2">
@@ -392,8 +392,8 @@
 		{#if message}<p class="mt-2 text-xs text-signal-ink">{message}</p>{/if}
 	</div>
 
-	<div class="border-t border-hairline pt-6">
-		<h2 class="tabular text-xs uppercase tracking-widest text-steel">Training windows</h2>
+	<div class="divider" style="--divider-after: 0">
+		<h2 class="eyebrow">Training windows</h2>
 		<p class="mt-2 text-xs text-steel">
 			The times you are usually free on each day. The plan can fit sessions inside these windows.
 			Tap or drag on the grid to add a window, or use the controls, and tap a window to remove it.
@@ -403,8 +403,8 @@
 		</div>
 	</div>
 
-	<div class="border-t border-hairline pt-6">
-		<h2 class="tabular text-xs uppercase tracking-widest text-steel">Plan</h2>
+	<div class="divider" style="--divider-after: 0">
+		<h2 class="eyebrow">Plan</h2>
 		<a href="/onboarding" class="mt-2 block rounded-md border border-hairline px-4 py-2.5 text-sm hover:border-signal hover:text-signal-ink">
 			Rebuild plan
 		</a>
