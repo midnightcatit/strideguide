@@ -53,11 +53,11 @@ per page. This pass adds the missing primitives and migrates the app onto them.
 
 Add a small, named set so a role has one definition. Suggested:
 
-- `.page-title` — `font-display text-2xl font-bold` (the legal pages drop to this).
-- `.section-title` — `font-display text-lg font-semibold`.
-- `.card-title` — `font-display text-base font-semibold`.
-- `.eyebrow` — `tabular text-xs uppercase tracking-widest text-steel`.
-- `.divider` — hairline top border with a consistent section margin.
+ - `.page-title`: `font-display text-2xl font-bold` (the legal pages drop to this).
+ - `.section-title`: `font-display text-lg font-semibold`.
+ - `.card-title`: `font-display text-base font-semibold`.
+ - `.eyebrow`: `tabular text-xs uppercase tracking-widest text-steel`.
+ - `.divider`: hairline top border with a consistent section margin.
 
 ### 2. Collapse the headers
 
