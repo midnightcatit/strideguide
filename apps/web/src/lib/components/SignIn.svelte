@@ -43,7 +43,7 @@
 	<main class="flex-1">
 		<div class="mx-auto w-full max-w-5xl px-6 pb-16 pt-4">
 			<div class="reveal">
-				<p class="tabular text-xs uppercase tracking-widest text-steel">Running and strength, together</p>
+				<p class="eyebrow">Running and strength, together</p>
 				<h1 class="font-display mt-2 max-w-2xl text-3xl font-bold leading-tight sm:text-4xl">
 					A training plan that fits your race, your pace and your week.
 				</h1>

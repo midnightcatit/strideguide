@@ -86,7 +86,7 @@
 		>
 			‹
 		</button>
-		<span class="tabular text-xs uppercase tracking-widest text-steel">{week ? `Week ${week.weekNumber}` : 'Week'}</span>
+		<span class="eyebrow">{week ? `Week ${week.weekNumber}` : 'Week'}</span>
 		<button
 			type="button"
 			onclick={() => onWeekStep(1)}

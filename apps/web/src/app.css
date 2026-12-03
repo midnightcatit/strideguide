@@ -490,6 +490,57 @@ summary,
 	background: var(--sunken);
 }
 
+/*
+ * Type and divider primitives (docs/design-system-pass.md). One definition per
+ * role, so a page title, section title, card title, eyebrow and prose rule read
+ * the same everywhere instead of drifting per page. They live in the components
+ * layer on purpose: plain unlayered classes would beat every Tailwind utility,
+ * so a site could never adjust them (an eyebrow colour on a status line, the
+ * tighter gap a card needs around its separator). In this layer the utilities
+ * win, which is how `eyebrow text-signal-ink` and `divider my-3` compose.
+ */
+@layer components {
+	/* The page's h1: the primary name of the page. */
+	.page-title {
+		font-family: var(--font-display);
+		font-size: 1.5rem;
+		line-height: 2rem;
+		font-weight: 700;
+	}
+	/* A section's heading. One weight across the app: semibold. */
+	.section-title {
+		font-family: var(--font-display);
+		font-size: 1.125rem;
+		line-height: 1.75rem;
+		font-weight: 600;
+	}
+	/* A card's own heading, one step below the section title. */
+	.card-title {
+		font-family: var(--font-display);
+		font-size: 1rem;
+		line-height: 1.5rem;
+		font-weight: 600;
+	}
+	/* The small uppercase label that introduces a block: metrics, sections,
+	   settings groups. Monospaced so it reads as metadata, not prose. */
+	.eyebrow {
+		font-family: var(--font-data);
+		font-variant-numeric: tabular-nums slashed-zero;
+		font-size: 0.75rem;
+		line-height: 1rem;
+		text-transform: uppercase;
+		letter-spacing: 0.1em;
+		color: var(--steel);
+	}
+	/* A hairline rule between prose sections, with the section margin around
+	   it. Lists keep `divide-y divide-hairline` instead; a card that owns its
+	   own rhythm tightens the margin with `my-3`. */
+	.divider {
+		border-top: 1px solid var(--hairline);
+		margin-block: 1.5rem;
+	}
+}
+
 :focus-visible {
 	outline: 2px solid var(--signal-ink);
 	outline-offset: 2px;
