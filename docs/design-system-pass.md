@@ -1,7 +1,8 @@
 # Design system pass: type, headers and dividers
 
-Status: **planned, not started.** Pick this up as one PR. Written 2026-12-03 after a
-read-only pass over `apps/web`.
+Status: **implemented in this PR.** Written 2026-12-03 after a read-only pass over
+`apps/web`; the implementation and its decisions (breadcrumb, `.divider` scope,
+card titles) ship together in the same PR.
 
 ## Why this exists
 
@@ -31,7 +32,7 @@ per page. This pass adds the missing primitives and migrates the app onto them.
    - `<hr class="my-6 border-hairline">` (8 sites, `my-3` inside cards, `my-6` on pages),
    - `border-t` / `border-b border-hairline` (26 each),
    - `divide-y divide-hairline` (9+), plus `border-y` and rounded-border combinations.
-   Some sections separate with a rule, some with whitespace, some with nothing.
+     Some sections separate with a rule, some with whitespace, some with nothing.
 5. **Spacing rhythm drifts.** Rows are `px-4 py-3` mostly, with `py-2.5` / `py-2`
    variants. Section spacing is owned by `SectionHeader` in some places and set ad hoc
    (`mb-1` / `mb-3`) in others. Header margins are `mb-7` in the components but
@@ -53,11 +54,11 @@ per page. This pass adds the missing primitives and migrates the app onto them.
 
 Add a small, named set so a role has one definition. Suggested:
 
- - `.page-title`: `font-display text-2xl font-bold` (the legal pages drop to this).
- - `.section-title`: `font-display text-lg font-semibold`.
- - `.card-title`: `font-display text-base font-semibold`.
- - `.eyebrow`: `tabular text-xs uppercase tracking-widest text-steel`.
- - `.divider`: hairline top border with a consistent section margin.
+- `.page-title`: `font-display text-2xl font-bold` (the legal pages drop to this).
+- `.section-title`: `font-display text-lg font-semibold`.
+- `.card-title`: `font-display text-base font-semibold`.
+- `.eyebrow`: `tabular text-xs uppercase tracking-widest text-steel`.
+- `.divider`: hairline top border with a consistent section margin.
 
 ### 2. Collapse the headers
 

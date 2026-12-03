@@ -219,7 +219,7 @@
 			<div class="shrink-0 border-b border-hairline px-4 pb-3 pt-3">
 				<div class="mx-auto mb-2 h-1 w-10 rounded-full bg-hairline" aria-hidden="true"></div>
 				<div class="flex items-start justify-between gap-3">
-					<h2 id={titleId} class="font-display text-lg font-medium">
+					<h2 id={titleId} class="section-title">
 						{workout ? 'Edit workout' : 'Build a workout'}
 					</h2>
 					<button

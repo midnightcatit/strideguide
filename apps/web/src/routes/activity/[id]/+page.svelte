@@ -14,6 +14,7 @@
 	import { fmtDistance, fmtPace } from '$lib/prefs.svelte';
 	import ActivityCard from '$lib/components/ActivityCard.svelte';
 	import Card from '$lib/components/Card.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SectionHeader from '$lib/components/SectionHeader.svelte';
 
 	// An imported activity's own page. The API has no single-activity route, so
@@ -90,11 +91,9 @@
 		</p>
 	</Card>
 {:else}
-	<header class="mb-7">
-		<p class="tabular text-xs uppercase tracking-widest text-steel">Imported workout</p>
-		<h1 class="font-display mt-1 text-2xl font-bold">{activityTitle(activity)}</h1>
+	<PageHeader eyebrow="Imported workout" title={activityTitle(activity)}>
 		{#if dateLabel}<p class="tabular mt-1 text-xs text-steel">{dateLabel}</p>{/if}
-	</header>
+	</PageHeader>
 
 	<ActivityCard activity={activity} eyebrow={timeLabel} />
 

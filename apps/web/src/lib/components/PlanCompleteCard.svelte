@@ -42,7 +42,7 @@
 					<path d="M4 10.5l4 4 8-9" />
 				</svg>
 			</span>
-			<p class="tabular text-xs uppercase tracking-widest text-ok-ink">Plan complete</p>
+			<p class="eyebrow text-ok-ink">Plan complete</p>
 		</div>
 
 		<h2 class="font-display mt-3 text-2xl font-bold leading-tight">{name}</h2>

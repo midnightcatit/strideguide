@@ -29,7 +29,7 @@
 					<path d="M5 4h9l-2 3 2 3H5" />
 				</svg>
 			</span>
-			<p class="tabular text-xs uppercase tracking-widest text-signal-ink">Race day</p>
+			<p class="eyebrow text-signal-ink">Race day</p>
 		</div>
 
 		<h2 class="font-display mt-3 text-2xl font-bold leading-tight">{name}</h2>

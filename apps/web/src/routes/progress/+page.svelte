@@ -16,6 +16,7 @@
 	import { planWeekVolumes, volumeWindow } from '$lib/volume';
 	import { TRAINING_LOAD, TRAINING_PACE } from '$lib/chartPalette';
 	import Card from '$lib/components/Card.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import ProgressRing from '$lib/components/ProgressRing.svelte';
 	import SectionHeader from '$lib/components/SectionHeader.svelte';
 	import WeekPreviewCard from '$lib/components/WeekPreviewCard.svelte';
@@ -211,10 +212,7 @@
 {:else if !metrics}
 	<p class="mt-6 text-sm text-steel">Nothing to show yet.</p>
 {:else}
-	<header class="mb-7">
-		<p class="tabular text-xs uppercase tracking-widest text-steel">Progress</p>
-		<h1 class="font-display mt-1 text-2xl font-bold">{profileName}</h1>
-	</header>
+	<PageHeader eyebrow="Progress" title={profileName} />
 
 	<!-- The ring leads the page: where the plan stands, at a glance, and opens
 	     the full plan with its phases and every week. -->

@@ -4,6 +4,7 @@
 	import { page } from '$app/state';
 	import ConfirmSheet from '$lib/components/ConfirmSheet.svelte';
 	import HoldToConfirm from '$lib/components/HoldToConfirm.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { api, type AdminUserDetail } from '$lib/api';
 
 	const id = page.params.id ?? '';
@@ -153,9 +154,7 @@
 		<p role="alert" class="text-sm text-steel">{error || 'No user with that id.'}</p>
 	</div>
 {:else}
-	<header class="mb-7">
-		<p class="tabular text-xs uppercase tracking-widest text-steel">User</p>
-		<h1 class="font-display mt-1 break-all text-2xl font-bold">{detail.email}</h1>
+	<PageHeader eyebrow="User" title={detail.email} titleClass="break-all">
 		<div class="mt-2 flex flex-wrap items-center gap-2 text-sm">
 			<span
 				class="rounded-full px-2 py-0.5 text-xs {detail.isRoot || detail.role === 'admin'
@@ -175,7 +174,7 @@
 			{/if}
 			<span class="text-steel">Joined {formatDate(detail.createdAt)}</span>
 		</div>
-	</header>
+	</PageHeader>
 
 	{#if detail.deleted}
 		<div class="mb-6 rounded-xl border border-danger/40 bg-danger/5 p-4">
@@ -206,7 +205,7 @@
 	{/if}
 
 	<section class="mb-8">
-		<h2 class="font-display mb-3 text-lg font-semibold">Actions</h2>
+		<h2 class="section-title mb-3">Actions</h2>
 		<div class="flex flex-wrap gap-2">
 			<button
 				type="button"
@@ -292,7 +291,7 @@
 	</section>
 
 	<section class="mb-8">
-		<h2 class="font-display mb-3 text-lg font-semibold">Goals</h2>
+		<h2 class="section-title mb-3">Goals</h2>
 		{#if detail.goals.length}
 			<ul class="divide-y divide-hairline rounded-xl border border-hairline">
 				{#each detail.goals as goal, i (i)}
@@ -310,7 +309,7 @@
 	</section>
 
 	<section class="mb-8">
-		<h2 class="font-display mb-3 text-lg font-semibold">Plans</h2>
+		<h2 class="section-title mb-3">Plans</h2>
 		{#if detail.plans.length}
 			<ul class="divide-y divide-hairline rounded-xl border border-hairline">
 				{#each detail.plans as plan, i (i)}
@@ -328,7 +327,7 @@
 	</section>
 
 	<section class="mb-8">
-		<h2 class="font-display mb-3 text-lg font-semibold">Logs</h2>
+		<h2 class="section-title mb-3">Logs</h2>
 		<p class="text-sm text-steel">
 			{detail.logs.count} logs.
 			{#if detail.logs.count > 0}
@@ -339,7 +338,7 @@
 	</section>
 
 	<section class="mb-8">
-		<h2 class="font-display mb-3 text-lg font-semibold">Connections</h2>
+		<h2 class="section-title mb-3">Connections</h2>
 		{#if detail.connections.length}
 			<ul class="divide-y divide-hairline rounded-xl border border-hairline">
 				{#each detail.connections as conn, i (i)}
@@ -361,7 +360,7 @@
 	</section>
 
 	<section class="mb-8">
-		<h2 class="font-display mb-3 text-lg font-semibold">Health coverage</h2>
+		<h2 class="section-title mb-3">Health coverage</h2>
 		{#if detail.healthCoverage.length}
 			<div class="overflow-x-auto rounded-xl border border-hairline">
 				<table class="w-full min-w-[28rem] border-collapse text-sm">
@@ -392,7 +391,7 @@
 	</section>
 
 	<section>
-		<h2 class="font-display mb-3 text-lg font-semibold">Recent admin actions</h2>
+		<h2 class="section-title mb-3">Recent admin actions</h2>
 		{#if detail.actions.length}
 			<ul class="divide-y divide-hairline rounded-xl border border-hairline">
 				{#each detail.actions as action (action.id)}

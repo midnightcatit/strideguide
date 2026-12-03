@@ -553,6 +553,41 @@ summary,
 }
 
 /*
+ * Type scale. One definition per heading role, so a role renders the same on
+ * every page instead of drifting per call site:
+ *   .page-title     the page's h1
+ *   .section-title  a heading that opens a section of content
+ *   .card-title     a title inside a compact surface, kept at the smaller size
+ *   .eyebrow        the small uppercase label that sits above or beside a title
+ *   .divider        a hairline section rule with the standard gap on both sides
+ * These live in the components layer so Tailwind utilities still win over them:
+ * a caller keeps its own margin, offset or semantic colour (my-3, mt-5,
+ * text-signal-ink) without the role's defaults fighting back. `.divider` shares
+ * its border definition here too; a list keeps `divide-y divide-hairline`
+ * instead, so the choice between the two is by intent, not per page.
+ */
+@layer components {
+	.page-title {
+		@apply font-display text-2xl font-bold;
+	}
+	.section-title {
+		@apply font-display text-lg font-semibold;
+	}
+	.card-title {
+		@apply font-display text-base font-semibold;
+	}
+	.eyebrow {
+		@apply text-xs uppercase tracking-widest text-steel;
+		font-family: var(--font-data);
+		font-variant-numeric: tabular-nums slashed-zero;
+	}
+	.divider {
+		border-top: 1px solid var(--hairline);
+		margin-block: 1.5rem;
+	}
+}
+
+/*
  * Subtle motion. The reduced-motion rule above zeroes it out, so everything here
  * degrades to an instant state change.
  */
