@@ -136,23 +136,25 @@ export function recommendWeeklyKm(
 	};
 }
 
-/** A suggested number of strength sessions a week. */
-export function recommendStrengthDays(profileSlug: string): Recommendation {
-	const general = profileSlug === 'whole-fitness';
-	const value = general ? 3 : 2;
+/**
+ * The default strength sessions a week: three, the most the plan ever places,
+ * on days without a run. The reason matches the value shown beside it, so the
+ * step never explains a number it does not offer.
+ */
+export function recommendStrengthDays(): Recommendation {
 	return {
-		value,
-		reason: general
-			? 'Two or three strength sessions fit a general fitness goal, alongside the running and your sport.'
-			: 'Two sessions a week is enough to protect joints and support running economy, and leaves room for the running.',
+		value: 3,
+		reason:
+			'Three sessions a week builds the strength that protects joints and supports running economy. They land on days without a run, and thin out as race day nears.',
 	};
 }
 
-/** A suggested daily training time in minutes. */
+/** The default daily training time in minutes. */
 export function recommendSessionMinutes(): Recommendation {
 	return {
-		value: 45,
-		reason: 'About 45 minutes covers a warm-up, the main work and a cool-down for most sessions.',
+		value: 60,
+		reason:
+			'An hour covers a warm-up, the main work and a cool-down, about eight moves for most sessions.',
 	};
 }
 
