@@ -212,8 +212,8 @@
 	<p class="mt-6 text-sm text-steel">Nothing to show yet.</p>
 {:else}
 	<header class="mb-7">
-		<p class="tabular text-xs uppercase tracking-widest text-steel">Progress</p>
-		<h1 class="font-display mt-1 text-2xl font-bold">{profileName}</h1>
+		<p class="eyebrow">Progress</p>
+		<h1 class="mt-1 page-title">{profileName}</h1>
 	</header>
 
 	<!-- The ring leads the page: where the plan stands, at a glance, and opens

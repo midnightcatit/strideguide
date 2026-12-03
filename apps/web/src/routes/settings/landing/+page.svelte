@@ -1,5 +1,5 @@
 <script lang="ts">
-	import SettingsHeader from '$lib/components/SettingsHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SettingsSaveBar from '$lib/components/SettingsSaveBar.svelte';
 	import SettingsDraftGuard from '$lib/components/SettingsDraftGuard.svelte';
 	import { getLandingTab, LANDING_TABS, setLandingTab, type LandingTab } from '$lib/prefs.svelte';
@@ -19,10 +19,10 @@
 	}
 </script>
 
-<SettingsHeader title="Start tab" />
+<PageHeader title="Start tab" />
 
 <div class="flex items-baseline justify-between gap-3">
-	<h2 class="tabular text-xs uppercase tracking-widest text-steel">Open on</h2>
+	<h2 class="eyebrow">Open on</h2>
 	<span class="text-xs text-steel">{LANDING_TABS.find((tab) => tab.key === saved)?.label}</span>
 </div>
 

@@ -1,8 +1,8 @@
 <script lang="ts">
-	import SettingsHeader from '$lib/components/SettingsHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 </script>
 
-<SettingsHeader title="About" />
+<PageHeader title="About" />
 
 <section class="grid gap-5 text-sm leading-relaxed">
 	<p>

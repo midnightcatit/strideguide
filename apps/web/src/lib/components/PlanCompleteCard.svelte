@@ -45,7 +45,7 @@
 			<p class="tabular text-xs uppercase tracking-widest text-ok-ink">Plan complete</p>
 		</div>
 
-		<h2 class="font-display mt-3 text-2xl font-bold leading-tight">{name}</h2>
+		<h2 class="mt-3 leading-tight page-title">{name}</h2>
 		<p class="tabular mt-1 text-sm text-ok-ink">{dateLabel}</p>
 		<p class="mt-3 text-sm leading-relaxed text-ink">{line}</p>
 

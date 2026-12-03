@@ -221,7 +221,7 @@
 	<section class="rounded-2xl border border-hairline bg-paper p-4">
 		<div class="flex items-baseline justify-between gap-3">
 			<div>
-				<h3 class="font-display text-base font-bold">Favorite machines</h3>
+				<h3 class="card-title">Favorite machines</h3>
 				<p class="mt-0.5 text-xs text-steel">
 					Pick the machines you enjoy. Strength sessions reach for these first when they fit.
 				</p>
@@ -325,7 +325,7 @@
 	<section class="rounded-2xl border border-hairline bg-paper p-4">
 		<div class="flex items-baseline justify-between gap-3">
 			<div>
-				<h3 class="font-display text-base font-bold">Favorite workouts</h3>
+				<h3 class="card-title">Favorite workouts</h3>
 				<p class="mt-0.5 text-xs text-steel">
 					Pick the sessions you like. The plan names one of these when it fits the day.
 				</p>

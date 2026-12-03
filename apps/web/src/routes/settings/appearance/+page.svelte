@@ -1,5 +1,5 @@
 <script lang="ts">
-	import SettingsHeader from '$lib/components/SettingsHeader.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SettingsSaveBar from '$lib/components/SettingsSaveBar.svelte';
 	import SettingsDraftGuard from '$lib/components/SettingsDraftGuard.svelte';
 	import { applyTheme, getTheme, type Theme } from '$lib/theme';
@@ -27,10 +27,10 @@
 	}
 </script>
 
-<SettingsHeader title="Appearance" />
+<PageHeader title="Appearance" />
 
 <div class="flex items-baseline justify-between gap-3">
-	<h2 class="tabular text-xs uppercase tracking-widest text-steel">Theme</h2>
+	<h2 class="eyebrow">Theme</h2>
 	<span class="text-xs text-steel">{savedLabel}</span>
 </div>
 
