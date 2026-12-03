@@ -66,8 +66,8 @@
 			<div class="mx-auto mb-2 h-1 w-10 rounded-full bg-hairline" aria-hidden="true"></div>
 			<div class="flex items-start justify-between gap-3">
 				<div class="min-w-0">
-					<p class="tabular text-xs uppercase tracking-widest text-steel">Volume</p>
-					<h2 id={titleId} class="mt-0.5 font-display text-lg font-medium">
+					<p class="eyebrow">Volume</p>
+					<h2 id={titleId} class="section-title mt-0.5">
 						{current ? `Week ${current.weekNumber}` : 'Weekly volume'}
 					</h2>
 				</div>
@@ -118,7 +118,7 @@
 			{/if}
 
 			{#if recent.length}
-				<h3 class="mt-6 tabular text-xs uppercase tracking-widest text-steel">Recent weeks</h3>
+				<h3 class="mt-6 eyebrow">Recent weeks</h3>
 				<div class="mt-2" aria-hidden="true">
 					<MiniBarStrip
 						values={recent.map((w) => w.doneKm)}
@@ -143,7 +143,7 @@
 			{/if}
 
 			{#if upcoming.length}
-				<h3 class="mt-6 tabular text-xs uppercase tracking-widest text-steel">Coming up</h3>
+				<h3 class="mt-6 eyebrow">Coming up</h3>
 				<ul class="mt-2 divide-y divide-hairline">
 					{#each upcoming as w (w.id)}
 						<li class="flex items-baseline justify-between gap-3 py-2.5">

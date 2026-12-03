@@ -8,6 +8,7 @@
 	import { api, type ConnectionStatus } from '$lib/api';
 	import { getTheme, type Theme } from '$lib/theme';
 	import ConfirmSheet from '$lib/components/ConfirmSheet.svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
 
 	let confirmSignOut = $state(false);
 
@@ -171,12 +172,10 @@
 	}
 </script>
 
-<header class="mb-7">
-	<p class="tabular text-xs uppercase tracking-widest text-steel">Settings</p>
-	<h1 class="font-display mt-1 text-2xl font-bold">
-		{prefs.name ? `${prefs.name}'s settings` : 'Settings'}
-	</h1>
-</header>
+<PageHeader
+	eyebrow="Settings"
+	title={prefs.name ? `${prefs.name}'s settings` : 'Settings'}
+/>
 
 <nav class="divide-y divide-hairline border-y border-hairline" aria-label="Settings sections">
 	{#each rows as row (row.href)}

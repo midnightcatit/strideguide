@@ -208,7 +208,7 @@
 	<div class="sticky {asPage ? 'top-16' : 'top-0'} z-10 -mx-4 -mt-4 flex items-center justify-between border-b border-hairline bg-paper px-4 pb-3 pt-4">
 		<div class="min-w-0">
 			<p class="text-xs uppercase tracking-widest text-steel">{eyebrow}</p>
-			<h2 id={titleId} class="font-display truncate text-lg font-medium">{session.title ?? 'Log session'}</h2>
+			<h2 id={titleId} class="section-title truncate">{session.title ?? 'Log session'}</h2>
 		</div>
 		<button type="button" onclick={onClose} class="flex h-11 w-11 shrink-0 items-center justify-center text-steel hover:text-ink" aria-label="Close">
 			✕

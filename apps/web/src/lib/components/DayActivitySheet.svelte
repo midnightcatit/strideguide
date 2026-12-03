@@ -104,10 +104,10 @@
 			<div class="mx-auto mb-2 h-1 w-10 rounded-full bg-hairline" aria-hidden="true"></div>
 			<div class="flex items-start justify-between gap-3">
 				<div class="min-w-0">
-					<p class="tabular text-xs uppercase tracking-widest text-steel">
+					<p class="eyebrow">
 						{iso === todayIso ? 'Today' : 'Activity'}
 					</p>
-					<h2 id={titleId} class="mt-0.5 font-display text-lg font-medium">{heading}</h2>
+					<h2 id={titleId} class="section-title mt-0.5">{heading}</h2>
 					{#if !isFuture && doneCount > 0}
 						<p class="tabular mt-0.5 text-sm text-steel">
 							{doneCount} logged{#if totalKm > 0} · {fmtDistance(totalKm)}{/if}

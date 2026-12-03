@@ -82,8 +82,8 @@
 			<div class="mx-auto mb-2 h-1 w-10 rounded-full bg-hairline" aria-hidden="true"></div>
 			<div class="flex items-start justify-between gap-3">
 				<div>
-					<p class="tabular text-xs uppercase tracking-widest text-steel">Notes</p>
-					<h2 id={titleId} class="mt-0.5 font-display text-lg font-medium">{sessionLabel(session)}</h2>
+					<p class="eyebrow">Notes</p>
+					<h2 id={titleId} class="section-title mt-0.5">{sessionLabel(session)}</h2>
 				</div>
 				<button type="button" onclick={onClose} aria-label="Close" class="tap-target -mr-1 rounded-full text-steel hover:text-ink">
 					✕

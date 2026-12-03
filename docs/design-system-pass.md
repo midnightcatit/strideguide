@@ -1,7 +1,7 @@
 # Design system pass: type, headers and dividers
 
-Status: **planned, not started.** Pick this up as one PR. Written 2026-12-03 after a
-read-only pass over `apps/web`.
+Status: **implemented in this PR.** Written 2026-12-03 after a
+read-only pass over `apps/web`; the migration landed the same day.
 
 ## Why this exists
 

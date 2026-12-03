@@ -96,8 +96,8 @@
 				<div class="mx-auto mb-2 h-1 w-10 rounded-full bg-hairline" aria-hidden="true"></div>
 				<div class="flex items-start justify-between gap-3">
 					<div>
-						<p class="tabular text-xs uppercase tracking-widest text-steel">Swap move</p>
-						<h2 id={titleId} class="mt-0.5 font-display text-lg font-medium">{current}</h2>
+						<p class="eyebrow">Swap move</p>
+						<h2 id={titleId} class="section-title mt-0.5">{current}</h2>
 					</div>
 					<button type="button" onclick={onClose} aria-label="Close" class="tap-target -mr-1 rounded-full text-steel hover:text-ink">✕</button>
 				</div>
@@ -105,7 +105,7 @@
 
 				{#if alternates.length}
 					<section class="mt-4" aria-labelledby="swap-alt">
-						<h3 id="swap-alt" class="tabular text-xs uppercase tracking-widest text-steel">Closest alternatives</h3>
+						<h3 id="swap-alt" class="eyebrow">Closest alternatives</h3>
 						<ul class="mt-2 space-y-1.5">
 							{#each alternates as m (m.name)}
 								<li>
@@ -139,7 +139,7 @@
 					<div class="mt-2 space-y-4 pb-2">
 						{#each groups as group (group.label)}
 							<section>
-								<h3 class="tabular text-xs uppercase tracking-widest text-steel">{group.label}</h3>
+								<h3 class="eyebrow">{group.label}</h3>
 								<ul class="mt-1 space-y-1">
 									{#each group.moves as m (m.name)}
 										<li>

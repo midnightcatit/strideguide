@@ -490,6 +490,59 @@ summary,
 	background: var(--sunken);
 }
 
+/*
+ * Type roles. One definition per role, so a title or an eyebrow renders the
+ * same on every page instead of drifting per call site. Plain classes, like
+ * .tabular above, and each one matches the utilities it replaces exactly
+ * (family, size, line height, weight, colour), so adopting one is a rename
+ * and not a redesign. The line heights are the Tailwind values for the size
+ * they stand in for (text-xs, text-lg, text-2xl, text-base).
+ */
+/* A page's own name: the h1. */
+.page-title {
+	font-family: var(--font-display);
+	font-size: 1.5rem;
+	line-height: calc(2 / 1.5);
+	font-weight: 700;
+}
+/* A section's heading: the h2 (or h3 in a card) one level down from the title. */
+.section-title {
+	font-family: var(--font-display);
+	font-size: 1.125rem;
+	line-height: calc(1.75 / 1.125);
+	font-weight: 600;
+}
+/* A card's own heading, one step below the section title. */
+.card-title {
+	font-family: var(--font-display);
+	font-size: 1rem;
+	line-height: calc(1.5 / 1);
+	font-weight: 600;
+}
+/* The small uppercase label above a title or heading (the mono face, tabular). */
+.eyebrow {
+	font-family: var(--font-data);
+	font-variant-numeric: tabular-nums slashed-zero;
+	font-size: 0.75rem;
+	line-height: calc(1 / 0.75);
+	text-transform: uppercase;
+	letter-spacing: 0.1em;
+	color: var(--steel);
+}
+
+/*
+ * Section rule. A hairline with the space-6 rhythm from docs/design-spacing.md
+ * on both sides, so a prose section separates the same way wherever it
+ * appears. Rows of a list keep divide-y divide-hairline instead; a rule per
+ * row belongs to the list, not to this primitive. A card owns its internal
+ * spacing, so a rule inside one tightens the gap by setting --divider-gap
+ * (0.75rem keeps the space-3 rhythm cards used before this existed).
+ */
+.divider {
+	border-top: 1px solid var(--hairline);
+	margin-block: var(--divider-gap, 1.5rem);
+}
+
 :focus-visible {
 	outline: 2px solid var(--signal-ink);
 	outline-offset: 2px;
