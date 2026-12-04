@@ -355,7 +355,7 @@
 			</header>
 		{/if}
 		<div class="relative {col} {asPage ? 'pb-6 pt-6' : 'pb-5 pt-1'}">
-			{#if eyebrow}<p class="tabular text-xs uppercase tracking-widest text-paper/70">{eyebrow}</p>{/if}
+			{#if eyebrow}<p class="text-xs uppercase tracking-widest text-paper/70">{eyebrow}</p>{/if}
 			<h1 id={titleId} class="page-title mt-1">{sessionLabel(session)}</h1>
 			<div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-paper/85">
 				<span class="rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide {skipped
