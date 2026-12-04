@@ -10,6 +10,49 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## One type scale and one page header replace per-page typography
+
+2026-12-03
+
+Decided: `apps/web/src/app.css` gains one named type scale and one divider
+primitive, and the app migrates onto them. The two overlapping header
+components collapse into one `PageHeader`.
+
+- **One type scale.** `.page-title` (`font-display`, 1.5rem, bold),
+  `.section-title` (`font-display`, 1.125rem, semibold), `.card-title`
+  (`font-display`, 1rem, semibold), `.eyebrow` (the small caps label:
+  `--font-data`, 0.75rem, uppercase, `tracking-widest`, steel) and `.divider`
+  (a hairline top border with a 1.5rem block margin). They are plain classes,
+  not `@utility`, so they win over a Tailwind class on the same element, and
+  their sizes, weights and line heights match the utilities they replace, so a
+  call site swaps over with no visual change.
+- **Section titles are semibold.** `text-lg font-bold`, `text-lg font-semibold`
+  and `text-base font-bold` all resolve to one weight, so the section role
+  reads the same across pages.
+- **The legal pages join the scale.** `/privacy` and `/terms` drop their
+  separate `text-3xl` title and `text-lg font-bold` sections for `.page-title`
+  and `.section-title`, so they are not a special case.
+- **The breadcrumb quiets down.** The current crumb drops from `text-ink` to
+  `text-steel`, so the trail reads as one steel line and weight alone marks
+  where you are. The page title inside the content stays the page's primary
+  name.
+- **Divider by intent.** `.divider` covers page-level prose rules, `divide-y`
+  stays the idiom for list rows, and a card keeps its own inline border because
+  it owns its internal rhythm.
+
+Why: typography was inline everywhere, so one role rendered differently per
+page, headers overlapped, and dividers used three idioms with no shared
+primitive. One scale per role removes the drift and gives a new page one place
+to look.
+
+Rules out: a per-page title style for the page, section and card roles; a second
+weight for the section role; a separate `3xl` treatment for the legal pages;
+re-typing the eyebrow inline; and one-off `<hr>` rules on page-level prose.
+
+See [docs/design-system-pass.md](./design-system-pass.md).
+
+---
+
 ## Strength logging recommends a starting load, remembers it, nudges it up, and lets the move change
 
 2026-12-02

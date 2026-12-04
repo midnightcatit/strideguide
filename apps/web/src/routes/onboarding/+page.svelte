@@ -1107,7 +1107,7 @@
 					{/if}
 					{#if paces && goalPace}
 						<div class="mt-3 rounded-xl border border-hairline p-4">
-							<p class="eyebrow">Your training paces</p>
+							<p class="text-xs uppercase tracking-widest text-steel">Your training paces</p>
 							<ul class="mt-2 space-y-1 text-sm">
 								<li class="flex justify-between"><span>Easy</span><span class="tabular">{fmtPaceBand(paces.easy)}</span></li>
 								<li class="flex justify-between"><span>Threshold</span><span class="tabular">{fmtPace(paces.threshold)}</span></li>
