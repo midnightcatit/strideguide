@@ -9,7 +9,7 @@
 	import { sessionWhyLine } from '$lib/sessionWhy';
 	import { strengthPills } from '$lib/sessionPills';
 	import { sessionScheduleLabel } from '$lib/sessionSchedule';
-	import { exerciseImageForLabels } from '@strideguide/shared/plan';
+	import { categoryImage } from '$lib/categoryImage';
 	import ExerciseThumb from '$lib/components/ExerciseThumb.svelte';
 
 	let {
@@ -159,15 +159,10 @@
 	// One clause for the card, from the shared reason: the plan's own reason with
 	// the model's rewording where it passed the gate, the static amount note last.
 	const whyLine = $derived(sessionWhyLine(p));
-	// A representative still for the session's first move that has one. Runs and
-	// sessions with no catalog move carry none, so the card is unchanged for them.
-	const image = $derived.by(() => {
-		const labels: string[] = [];
-		for (const block of p.workout?.blocks ?? []) {
-			for (const s of block.steps ?? []) labels.push(s.label);
-		}
-		return exerciseImageForLabels(labels);
-	});
+	// A static mark for the session's category, from the same source as the
+	// badge, so a "Mobility" card shows the stretching figure rather than the
+	// first move's library still. An absent modality shows the placeholder.
+	const image = $derived(categoryImage(session.modality, session.type));
 </script>
 
 <article

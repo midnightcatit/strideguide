@@ -5,7 +5,7 @@
 	import ExerciseThumb from '$lib/components/ExerciseThumb.svelte';
 	import { isStarted } from '$lib/started.svelte';
 	import { isSkipped } from '$lib/skipped.svelte';
-	import { exerciseImageForLabels } from '@strideguide/shared/plan';
+	import { categoryImage } from '$lib/categoryImage';
 
 	let {
 		session,
@@ -55,15 +55,10 @@
 		if (!p.timeStart) return base;
 		return base ? `${p.timeStart} · ${base}` : p.timeStart;
 	});
-	// A representative still for the session's first move that has one, or nothing,
-	// so a run card is unchanged and a strength card reads at a glance.
-	const image = $derived.by(() => {
-		const labels: string[] = [];
-		for (const block of p.workout?.blocks ?? []) {
-			for (const s of block.steps ?? []) labels.push(s.label);
-		}
-		return exerciseImageForLabels(labels);
-	});
+	// A static mark for the session's category, from the same source as the
+	// badge, so a "Mobility" card shows the stretching figure rather than the
+	// first move's library still. An absent modality shows the placeholder.
+	const image = $derived(categoryImage(session.modality, session.type));
 </script>
 
 <button
