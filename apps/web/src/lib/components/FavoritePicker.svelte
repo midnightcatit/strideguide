@@ -15,6 +15,7 @@
 	import WorkoutComposer from '$lib/components/WorkoutComposer.svelte';
 	import WorkoutFilter from '$lib/components/WorkoutFilter.svelte';
 	import FilterChips from '$lib/components/FilterChips.svelte';
+	import ScrollArea from '$lib/components/ScrollArea.svelte';
 	import {
 		FAVORITE_CATEGORIES,
 		FAVORITE_CATEGORY_LABELS,
@@ -32,11 +33,17 @@
 		favoriteMachines = $bindable<string[]>([]),
 		favoriteWorkouts = $bindable<string[]>([]),
 		section = 'both',
+		embed = false,
 		class: className = '',
 	}: {
 		favoriteMachines?: string[];
 		favoriteWorkouts?: string[];
 		section?: 'both' | 'machines' | 'workouts';
+		/** Inside a step: the card fills the step's scroll region, the search and
+		 *  filters stay put above a list that fills the rest, and the card's own
+		 *  heading is left out because the step title already carries it. Settings
+		 *  keeps the default, which lays the card out for a page that scrolls. */
+		embed?: boolean;
 		class?: string;
 	} = $props();
 
@@ -216,20 +223,221 @@
 	}
 </script>
 
-<div class="space-y-6 {className}">
-	{#if section !== 'workouts'}
-	<section class="rounded-2xl border border-hairline bg-paper p-4">
-		<div class="flex items-baseline justify-between gap-3">
-			<div>
-				<h3 class="font-display text-base font-bold">Favorite machines</h3>
-				<p class="mt-0.5 text-xs text-steel">
-					Pick the machines you enjoy. Strength sessions reach for these first when they fit.
-				</p>
-			</div>
-			<span class="tabular shrink-0 text-xs text-steel">{favoriteMachines.length} selected</span>
+<!-- The grouped machine list, shared by the page-scrolling card and the
+     step-filling one; only the wrapper around it differs. -->
+{#snippet machineList()}
+	{#each shownMachineGroups as group (group.group)}
+		<div>
+			<h4 class="px-1 text-xs font-medium text-steel">{group.group}</h4>
+			<ul class="mt-1 grid grid-cols-1 gap-1">
+				{#each group.moves as m (m.name)}
+					{@const picked = favoriteMachines.includes(m.name)}
+					<li>
+						<button
+							type="button"
+							aria-pressed={picked}
+							onclick={() => toggleMachine(m.name)}
+							class="no-press flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm {picked
+								? 'border-signal-ink bg-signal-wash'
+								: 'border-hairline hover:border-signal-ink'}"
+						>
+							<span class="min-w-0">
+								<span class="block truncate">{m.name}</span>
+								<span class="mt-0.5 line-clamp-2 text-xs text-steel sm:line-clamp-1">{m.muscles.join(', ')}</span>
+							</span>
+							{#if picked}
+								<span class="shrink-0 text-signal-ink" aria-hidden="true">✓</span>
+							{/if}
+						</button>
+					</li>
+				{/each}
+			</ul>
 		</div>
+	{/each}
+{/snippet}
 
-		<div class="relative mt-3">
+<!-- Everything below the workouts header: the runner's own list, its note, and
+     the library. In a step this whole run scrolls together under the fixed
+     search, filters and New workout button. -->
+{#snippet workoutBody()}
+	{#if mutationError}
+		<p role="alert" class="mt-2 text-xs text-danger">{mutationError}</p>
+	{/if}
+
+	{#if customLoading}
+		<p class="mt-2 text-xs text-steel">Loading your workouts...</p>
+	{:else if customError}
+		<div class="mt-2 flex items-center gap-2">
+			<p class="text-xs text-danger">{customError}</p>
+			<button
+				type="button"
+				onclick={() => void loadCustomWorkouts()}
+				class="min-h-11 shrink-0 rounded-lg border border-hairline px-3 text-xs text-steel hover:border-steel"
+			>
+				Try again
+			</button>
+		</div>
+	{:else if shownCustom.length === 0}
+		<p class="mt-2 text-xs text-steel">
+			{workoutQ || workoutFilter !== 'all'
+				? 'No workouts of yours match.'
+				: 'You have no workouts of your own yet.'}
+		</p>
+	{:else}
+		<ul class="mt-2 grid gap-1">
+			{#each shownCustom as w (w.id)}
+				{@const ref = customRef(w)}
+				{@const picked = favoriteWorkouts.includes(w.id)}
+				<li
+					class="flex items-stretch gap-2 rounded-xl border p-2 {picked
+						? 'border-signal-ink bg-signal-wash'
+						: 'border-hairline'}"
+				>
+					<button
+						type="button"
+						aria-pressed={picked}
+						onclick={() => toggleWorkout(w.id)}
+						class="no-press flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-1 text-left"
+					>
+						{#if ref.imagePath}
+							<img
+								src={ref.imagePath}
+								alt=""
+								loading="lazy"
+								class="h-12 w-12 shrink-0 rounded-lg border border-hairline object-cover"
+							/>
+						{:else}
+							<span
+								aria-hidden="true"
+								class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-hairline bg-sunken text-xs text-steel"
+							>
+								·
+							</span>
+						{/if}
+						<span class="min-w-0">
+							<span class="block truncate font-display font-medium">{w.name}</span>
+							<span class="mt-0.5 block text-xs text-steel">{FAVORITE_CATEGORY_LABELS[ref.category]}</span>
+						</span>
+						{#if picked}
+							<span class="ml-auto shrink-0 text-signal-ink" aria-hidden="true">✓</span>
+						{/if}
+					</button>
+					{#if pendingDeleteId === w.id}
+						<button
+							type="button"
+							onclick={() => confirmDelete(w.id)}
+							class="min-h-11 shrink-0 rounded-lg bg-danger px-3 text-xs font-medium text-paper"
+						>
+							Delete
+						</button>
+						<button
+							type="button"
+							onclick={() => (pendingDeleteId = null)}
+							class="min-h-11 shrink-0 rounded-lg border border-hairline px-3 text-xs text-steel hover:border-steel"
+						>
+							Keep
+						</button>
+					{:else}
+						<button
+							type="button"
+							onclick={() => openEdit(w)}
+							aria-label="Edit {w.name}"
+							class="flex min-h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-hairline text-xs text-steel hover:border-steel"
+						>
+							Edit
+						</button>
+						<button
+							type="button"
+							onclick={() => (pendingDeleteId = w.id)}
+							aria-label="Delete {w.name}"
+							class="flex min-h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-hairline text-xs text-steel hover:border-danger hover:text-danger"
+						>
+							×
+						</button>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	{/if}
+	<p class="mt-2 text-xs text-steel">
+		Saved to your account. The plan does not use them yet.
+	</p>
+
+	<!-- The full workout library, with the curated named recipes tagged. -->
+	<h4 class="mt-5 text-xs font-medium uppercase tracking-widest text-steel">Library</h4>
+	<p class="mt-0.5 text-xs text-steel">
+		Every session in the library. Curated picks are marked.
+	</p>
+	{#if shownRecipes.length === 0}
+		<p class="mt-2 text-xs text-steel">No library workouts match. Try another word or filter.</p>
+	{:else}
+		<ul class="scroll-modern mt-2 grid gap-2 {embed ? '' : 'overflow-y-auto overflow-x-hidden sm:max-h-80'}">
+			{#each shownRecipes as ref (ref.id)}
+				{@const picked = favoriteWorkouts.includes(ref.id)}
+				<li>
+					<button
+						type="button"
+						aria-pressed={picked}
+						onclick={() => toggleWorkout(ref.id)}
+						class="no-press flex w-full items-center gap-3 rounded-xl border p-3 text-left {picked
+							? 'border-signal-ink bg-signal-wash'
+							: 'border-hairline hover:border-signal-ink'}"
+					>
+						{#if ref.imagePath}
+							<img
+								src={ref.imagePath}
+								alt=""
+								loading="lazy"
+								class="h-12 w-12 shrink-0 rounded-lg border border-hairline object-cover"
+							/>
+						{:else}
+							<span
+								aria-hidden="true"
+								class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-hairline bg-sunken text-xs text-steel"
+							>
+								·
+							</span>
+						{/if}
+						<span class="min-w-0 flex-1">
+							<span class="flex flex-wrap items-baseline gap-x-2">
+								<span class="break-words text-sm font-display font-medium">{ref.title}</span>
+								{#if ref.curated}
+									<span class="rounded-full border border-badge bg-badge-wash px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-badge">Curated</span>
+								{/if}
+								{#if workoutLengthLabel(ref.durationMin)}
+									<span class="tabular text-xs text-steel">· {workoutLengthLabel(ref.durationMin)}</span>
+								{/if}
+							</span>
+							{#if ref.summary}
+								<span class="mt-1 block text-xs leading-relaxed text-steel">{ref.summary}</span>
+							{/if}
+						</span>
+						{#if picked}
+							<span class="shrink-0 text-signal-ink" aria-hidden="true">✓</span>
+						{/if}
+					</button>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+{/snippet}
+
+<div class="{embed ? 'flex min-h-0 flex-1 flex-col' : 'space-y-6'} {className}">
+	{#if section !== 'workouts'}
+	<section class="rounded-2xl border border-hairline bg-paper p-4 {embed ? 'flex min-h-0 flex-1 flex-col' : ''}">
+		{#if !embed}
+			<div class="flex items-baseline justify-between gap-3">
+				<div>
+					<h3 class="font-display text-base font-bold">Favorite machines</h3>
+					<p class="mt-0.5 text-xs text-steel">
+						Pick the machines you enjoy. Strength sessions reach for these first when they fit.
+					</p>
+				</div>
+				<span class="tabular shrink-0 text-xs text-steel">{favoriteMachines.length} selected</span>
+			</div>
+		{/if}
+
+		<div class="relative mt-3 shrink-0">
 			<input
 				type="search"
 				bind:value={machineQ}
@@ -250,12 +458,14 @@
 			{/if}
 		</div>
 
-		<FilterChips
-			options={machineFilters}
-			bind:value={machineFilter}
-			label="Filter machines by muscle group"
-			class="mt-3"
-		/>
+		<div class="shrink-0">
+			<FilterChips
+				options={machineFilters}
+				bind:value={machineFilter}
+				label="Filter machines by muscle group"
+				class="mt-3"
+			/>
+		</div>
 
 		{#if pickedMachines.length}
 			<!-- A fixed-height strip: the picks grow sideways and scroll, so the
@@ -263,7 +473,7 @@
 			     absolutely positioned screen-reader label inside the strip, so it
 			     cannot spill past the viewport and widen the page. -->
 			<div
-				class="scroll-modern relative mt-3 flex h-16 items-center gap-2 overflow-x-auto overflow-y-hidden"
+				class="scroll-modern relative mt-3 flex h-16 shrink-0 items-center gap-2 overflow-x-auto overflow-y-hidden"
 			>
 				{#each pickedMachines as m (m.name)}
 					<button
@@ -281,59 +491,37 @@
 
 		{#if shownMachines.length === 0}
 			<p class="mt-3 text-xs text-steel">No machines match that search.</p>
-		{:else}
+		{:else if embed}
 			<!-- Grouped by muscle, so a machine always shows under the body part a
-			     runner would look for. Every machine appears under All. On a phone
-			     the list runs with the page instead of scrolling inside its own box,
-			     so a row is never trapped behind the sticky save bar; a wider screen
-			     keeps the capped, self-scrolling list. -->
+			     runner would look for. Every machine appears under All. In a step
+			     this list takes the height the card leaves over, so search and
+			     filters stay put above it. -->
+			<ScrollArea frameClass="mt-3 flex min-h-0 flex-1 flex-col" class="min-h-0 flex-1" label="Machines">
+				<div class="space-y-3">{@render machineList()}</div>
+			</ScrollArea>
+		{:else}
 			<div class="scroll-modern mt-3 space-y-3 overflow-y-auto overflow-x-hidden sm:max-h-64">
-				{#each shownMachineGroups as group (group.group)}
-					<div>
-						<h4 class="px-1 text-xs font-medium text-steel">{group.group}</h4>
-						<ul class="mt-1 grid grid-cols-1 gap-1">
-							{#each group.moves as m (m.name)}
-								{@const picked = favoriteMachines.includes(m.name)}
-								<li>
-									<button
-										type="button"
-										aria-pressed={picked}
-										onclick={() => toggleMachine(m.name)}
-										class="no-press flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm {picked
-											? 'border-signal-ink bg-signal-wash'
-											: 'border-hairline hover:border-signal-ink'}"
-									>
-										<span class="min-w-0">
-											<span class="block truncate">{m.name}</span>
-											<span class="mt-0.5 line-clamp-2 text-xs text-steel sm:line-clamp-1">{m.muscles.join(', ')}</span>
-										</span>
-										{#if picked}
-											<span class="shrink-0 text-signal-ink" aria-hidden="true">✓</span>
-										{/if}
-									</button>
-								</li>
-							{/each}
-						</ul>
-					</div>
-				{/each}
+				{@render machineList()}
 			</div>
 		{/if}
 	</section>
 	{/if}
 
 	{#if section !== 'machines'}
-	<section class="rounded-2xl border border-hairline bg-paper p-4">
-		<div class="flex items-baseline justify-between gap-3">
-			<div>
-				<h3 class="font-display text-base font-bold">Favorite workouts</h3>
-				<p class="mt-0.5 text-xs text-steel">
-					Pick the sessions you like. The plan names one of these when it fits the day.
-				</p>
+	<section class="rounded-2xl border border-hairline bg-paper p-4 {embed ? 'flex min-h-0 flex-1 flex-col' : ''}">
+		{#if !embed}
+			<div class="flex items-baseline justify-between gap-3">
+				<div>
+					<h3 class="font-display text-base font-bold">Favorite workouts</h3>
+					<p class="mt-0.5 text-xs text-steel">
+						Pick the sessions you like. The plan names one of these when it fits the day.
+					</p>
+				</div>
+				<span class="tabular shrink-0 text-xs text-steel">{pickedRefs.length} selected</span>
 			</div>
-			<span class="tabular shrink-0 text-xs text-steel">{pickedRefs.length} selected</span>
-		</div>
+		{/if}
 
-		<div class="relative mt-3">
+		<div class="relative mt-3 shrink-0">
 			<input
 				type="search"
 				bind:value={workoutQ}
@@ -354,7 +542,7 @@
 			{/if}
 		</div>
 
-		<div class="mt-3">
+		<div class="mt-3 shrink-0">
 			<WorkoutFilter
 				categories={workoutCategoryOptions}
 				bind:category={workoutFilter}
@@ -366,7 +554,7 @@
 
 		{#if pickedRefs.length}
 			<div
-				class="scroll-modern relative mt-3 flex h-16 items-center gap-2 overflow-x-auto overflow-y-hidden"
+				class="scroll-modern relative mt-3 flex h-16 shrink-0 items-center gap-2 overflow-x-auto overflow-y-hidden"
 			>
 				{#each pickedRefs as ref (ref.id)}
 					<button
@@ -383,8 +571,9 @@
 		{/if}
 
 		<!-- The runner's own workouts. These come from the #301 API and carry a
-		     create, edit and delete flow. -->
-		<div class="mt-4 flex items-center justify-between gap-2">
+		     create, edit and delete flow. The row sits above the list, so in a
+		     step the New workout button never scrolls out of reach. -->
+		<div class="mt-4 flex shrink-0 items-center justify-between gap-2">
 			<h4 class="text-xs font-medium uppercase tracking-widest text-steel">Your workouts</h4>
 			<button
 				type="button"
@@ -396,165 +585,16 @@
 			</button>
 		</div>
 
-		{#if mutationError}
-			<p role="alert" class="mt-2 text-xs text-danger">{mutationError}</p>
-		{/if}
-
-		{#if customLoading}
-			<p class="mt-2 text-xs text-steel">Loading your workouts...</p>
-		{:else if customError}
-			<div class="mt-2 flex items-center gap-2">
-				<p class="text-xs text-danger">{customError}</p>
-				<button
-					type="button"
-					onclick={() => void loadCustomWorkouts()}
-					class="min-h-11 shrink-0 rounded-lg border border-hairline px-3 text-xs text-steel hover:border-steel"
-				>
-					Try again
-				</button>
-			</div>
-		{:else if shownCustom.length === 0}
-			<p class="mt-2 text-xs text-steel">
-				{workoutQ || workoutFilter !== 'all'
-					? 'No workouts of yours match.'
-					: 'You have no workouts of your own yet.'}
-			</p>
+		{#if embed}
+			<ScrollArea
+				frameClass="mt-2 flex min-h-0 flex-1 flex-col"
+				class="min-h-0 flex-1"
+				label="Your workouts and the library"
+			>
+				{@render workoutBody()}
+			</ScrollArea>
 		{:else}
-			<ul class="mt-2 grid gap-1">
-				{#each shownCustom as w (w.id)}
-					{@const ref = customRef(w)}
-					{@const picked = favoriteWorkouts.includes(w.id)}
-					<li
-						class="flex items-stretch gap-2 rounded-xl border p-2 {picked
-							? 'border-signal-ink bg-signal-wash'
-							: 'border-hairline'}"
-					>
-						<button
-							type="button"
-							aria-pressed={picked}
-							onclick={() => toggleWorkout(w.id)}
-							class="no-press flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg px-1 text-left"
-						>
-							{#if ref.imagePath}
-								<img
-									src={ref.imagePath}
-									alt=""
-									loading="lazy"
-									class="h-12 w-12 shrink-0 rounded-lg border border-hairline object-cover"
-								/>
-							{:else}
-								<span
-									aria-hidden="true"
-									class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-hairline bg-sunken text-xs text-steel"
-								>
-									·
-								</span>
-							{/if}
-							<span class="min-w-0">
-								<span class="block truncate font-display font-medium">{w.name}</span>
-								<span class="mt-0.5 block text-xs text-steel">{FAVORITE_CATEGORY_LABELS[ref.category]}</span>
-							</span>
-							{#if picked}
-								<span class="ml-auto shrink-0 text-signal-ink" aria-hidden="true">✓</span>
-							{/if}
-						</button>
-						{#if pendingDeleteId === w.id}
-							<button
-								type="button"
-								onclick={() => confirmDelete(w.id)}
-								class="min-h-11 shrink-0 rounded-lg bg-danger px-3 text-xs font-medium text-paper"
-							>
-								Delete
-							</button>
-							<button
-								type="button"
-								onclick={() => (pendingDeleteId = null)}
-								class="min-h-11 shrink-0 rounded-lg border border-hairline px-3 text-xs text-steel hover:border-steel"
-							>
-								Keep
-							</button>
-						{:else}
-							<button
-								type="button"
-								onclick={() => openEdit(w)}
-								aria-label="Edit {w.name}"
-								class="flex min-h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-hairline text-xs text-steel hover:border-steel"
-							>
-								Edit
-							</button>
-							<button
-								type="button"
-								onclick={() => (pendingDeleteId = w.id)}
-								aria-label="Delete {w.name}"
-								class="flex min-h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-hairline text-steel hover:border-danger hover:text-danger"
-							>
-								×
-							</button>
-						{/if}
-					</li>
-				{/each}
-			</ul>
-		{/if}
-		<p class="mt-2 text-xs text-steel">
-			Saved to your account. The plan does not use them yet.
-		</p>
-
-		<!-- The full workout library, with the curated named recipes tagged. -->
-		<h4 class="mt-5 text-xs font-medium uppercase tracking-widest text-steel">Library</h4>
-		<p class="mt-0.5 text-xs text-steel">
-			Every session in the library. Curated picks are marked.
-		</p>
-		{#if shownRecipes.length === 0}
-			<p class="mt-2 text-xs text-steel">No library workouts match. Try another word or filter.</p>
-		{:else}
-			<ul class="scroll-modern mt-2 grid gap-2 overflow-y-auto overflow-x-hidden sm:max-h-80">
-				{#each shownRecipes as ref (ref.id)}
-					{@const picked = favoriteWorkouts.includes(ref.id)}
-					<li>
-						<button
-							type="button"
-							aria-pressed={picked}
-							onclick={() => toggleWorkout(ref.id)}
-							class="no-press flex w-full items-center gap-3 rounded-xl border p-3 text-left {picked
-								? 'border-signal-ink bg-signal-wash'
-								: 'border-hairline hover:border-signal-ink'}"
-						>
-							{#if ref.imagePath}
-								<img
-									src={ref.imagePath}
-									alt=""
-									loading="lazy"
-									class="h-12 w-12 shrink-0 rounded-lg border border-hairline object-cover"
-								/>
-							{:else}
-								<span
-									aria-hidden="true"
-									class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-hairline bg-sunken text-xs text-steel"
-								>
-									·
-								</span>
-							{/if}
-							<span class="min-w-0 flex-1">
-								<span class="flex flex-wrap items-baseline gap-x-2">
-									<span class="break-words text-sm font-display font-medium">{ref.title}</span>
-									{#if ref.curated}
-										<span class="rounded-full border border-badge bg-badge-wash px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-badge">Curated</span>
-									{/if}
-									{#if workoutLengthLabel(ref.durationMin)}
-										<span class="tabular text-xs text-steel">· {workoutLengthLabel(ref.durationMin)}</span>
-									{/if}
-								</span>
-								{#if ref.summary}
-									<span class="mt-1 block text-xs leading-relaxed text-steel">{ref.summary}</span>
-								{/if}
-							</span>
-							{#if picked}
-								<span class="shrink-0 text-signal-ink" aria-hidden="true">✓</span>
-							{/if}
-						</button>
-					</li>
-				{/each}
-			</ul>
+			{@render workoutBody()}
 		{/if}
 	</section>
 	{/if}

@@ -62,6 +62,7 @@
 		blocks,
 		onChange,
 		activeDays = null,
+		showHelp = true,
 	}: {
 		blocks: ScheduleBlock[];
 		onChange: (blocks: ScheduleBlock[]) => void;
@@ -70,6 +71,10 @@
 		// changes the touch, keyboard or bulk-add behaviour here. Omitted, every
 		// column reads the same, which is what Settings does.
 		activeDays?: number[] | null;
+		// The how-to paragraph under the grid. Onboarding turns it off and carries
+		// the same guidance in the step's info button instead, so nothing
+		// explanatory trails the page. Settings keeps the paragraph.
+		showHelp?: boolean;
 	} = $props();
 
 	const activeSet = $derived(activeDays ? new Set(activeDays) : null);
@@ -811,13 +816,15 @@
 				</div>
 			</div>
 		</div>
-		<p class="mt-2 text-xs leading-relaxed text-steel">
-			Tap an empty slot to add a window, or tap a window's body to remove it. Tap an arrow at a
-			window's edge to move the window fifteen minutes, drag the body to move it, and drag an edge
-			to change that end. Keyboard: the arrow keys move a focused window, and Shift with the arrow
-			keys on an edge changes that edge. Skipping this is fine: with no windows, the plan treats
-			any day and any time as available.
-		</p>
+		{#if showHelp}
+			<p class="mt-2 text-xs leading-relaxed text-steel">
+				Tap an empty slot to add a window, or tap a window's body to remove it. Tap an arrow at a
+				window's edge to move the window fifteen minutes, drag the body to move it, and drag an edge
+				to change that end. Keyboard: the arrow keys move a focused window, and Shift with the arrow
+				keys on an edge changes that edge. Skipping this is fine: with no windows, the plan treats
+				any day and any time as available.
+			</p>
+		{/if}
 	</div>
 
 	{#if windowRows.length}
@@ -896,8 +903,7 @@
 		</div>
 	{:else}
 		<p class="text-xs leading-relaxed text-steel">
-			No windows yet. Add the times you are usually free on each day, or skip this. Skipping is
-			fine: with no windows, any day and any time is treated as available.
+			{showHelp ? 'No windows yet. Add the times you are usually free on each day, or skip this.' : 'No windows yet.'}
 		</p>
 	{/if}
 </div>
