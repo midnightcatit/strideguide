@@ -184,11 +184,16 @@
 	function openCalendar(el: HTMLInputElement | null) {
 		if (!el) return;
 		const field = el as HTMLInputElement & { showPicker?: () => void };
-		try {
-			if (typeof field.showPicker === 'function') field.showPicker();
-			else field.focus();
-		} catch {
-			field.focus();
+		// Focus first: on iOS Safari 17 showPicker() exists but does nothing and
+		// does not throw, so focusing the field is what opens the picker there.
+		// Other browsers still get the explicit showPicker() call below.
+		field.focus();
+		if (typeof field.showPicker === 'function') {
+			try {
+				field.showPicker();
+			} catch {
+				// Focus is already set, so the field's own picker still opens.
+			}
 		}
 	}
 
