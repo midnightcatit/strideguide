@@ -241,6 +241,32 @@
 			root.style.overflow = previous;
 		};
 	});
+	// The action bar is fixed to the viewport rather than laid out in the flow.
+	// The shell is an h-dvh flex chain and every link carries min-h-0, so the
+	// section is clamped to the viewport height and a sticky bar there has no
+	// travel: sticky may only pin while its container reaches below the viewport,
+	// which never happens. So it read as pinned on the steps where nothing
+	// scrolled, and rode up on any step where the document did scroll (a long
+	// title, a short screen, iOS moving the page for the keyboard). Fixed pins it
+	// to the screen, where nothing the page does can move it. The spacer below
+	// returns its height to the flow, so the answers keep the room the bar takes
+	// and nothing is hidden behind a fixed element.
+	let actionBar = $state<HTMLElement | null>(null);
+	let actionBarHeight = $state(0);
+
+	$effect(() => {
+		const bar = actionBar;
+		if (!bar) return;
+		const measure = () => {
+			const h = bar.getBoundingClientRect().height;
+			if (h > 0) actionBarHeight = h;
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(bar);
+		return () => observer.disconnect();
+	});
+
 	let stage = $state(0);
 	let stageTimer: ReturnType<typeof setInterval> | undefined;
 	const STAGES = [
@@ -1643,21 +1669,25 @@
 		<p class="shrink-0 pt-3 text-sm text-signal-ink">{error}</p>
 	{/if}
 
-	<!-- Action bar, pinned to the bottom of the viewport: the step body above it
-	     takes the height left over and is the only scroller, so the bar never
-	     covers an answer and never rides up with the content. sticky is a safety
-	     net for a browser whose visible viewport is shorter than dvh (an iOS
-	     toolbar, an in-app web view), where the shell can grow past the screen
-	     and the in-flow bar would scroll away. It bleeds to the shell's edges
-	     like the header above, and its own bottom padding keeps the safe-area
-	     inset under the buttons. -->
+	<!-- Action bar, fixed to the viewport. It cannot simply be sticky: the shell
+	     is an h-dvh flex chain whose every link carries min-h-0, so the section is
+	     clamped to the viewport height, and sticky may only pin while its
+	     container reaches below the viewport, which never happens. It therefore
+	     looked pinned on the steps where nothing scrolled and rode up on any step
+	     where the document scrolled. Fixed pins it to the screen instead. The two
+	     wrappers mirror main and the step section, so the buttons line up with the
+	     question above, and its own bottom padding keeps the safe-area inset under
+	     the buttons. -->
 	<div
-		class="sticky bottom-0 z-20 -mx-4 shrink-0 border-t border-hairline bg-paper/95 px-4 backdrop-blur"
+		bind:this={actionBar}
+		class="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-paper/95 backdrop-blur"
 	>
-		<div
-			class="flex items-center gap-3 pt-4"
-			style="padding-bottom: calc(1rem + env(safe-area-inset-bottom))"
-		>
+		<div class="mx-auto w-full max-w-5xl px-4">
+			<div class="mx-auto max-w-xl">
+				<div
+					class="flex items-center gap-3 pt-4"
+					style="padding-bottom: calc(1rem + env(safe-area-inset-bottom))"
+				>
 			{#if stepIndex > 0}
 				<button
 					type="button"
@@ -1686,8 +1716,17 @@
 					Continue
 				</button>
 			{/if}
+				</div>
+			</div>
 		</div>
 	</div>
+	<!-- The bar left the flow, so it leaves its height behind: the spacer keeps
+	     its place at the end of the column, so the answers above still get the
+	     room the bar occupies and nothing is hidden under a fixed element. The
+	     height is measured off the bar itself, so it tracks a wrapped button
+	     label (the last step's build button) and the device's safe-area inset
+	     instead of guessing at either. -->
+	<div class="shrink-0" style="height: {actionBarHeight}px" aria-hidden="true"></div>
 	</section>
 {/if}
 
