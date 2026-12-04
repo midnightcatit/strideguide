@@ -3,9 +3,24 @@
 	import { anchor } from '$lib/actions';
 	import { closeInfo, isInfoOpen, toggleInfo } from '$lib/infoPopover.svelte';
 
-	let { term, definition }: { term: string; definition: string } = $props();
+	let {
+		term,
+		definition,
+		notes = [],
+		label = '',
+	}: {
+		term: string;
+		definition: string;
+		/** Extra short lines, shown as bullets under the definition. */
+		notes?: string[];
+		/** Overrides the button's accessible name where the default reads badly. */
+		label?: string;
+	} = $props();
 
 	const id = crypto.randomUUID();
+	/** A title that already ends in punctuation keeps its own mark. */
+	const heading = $derived(/[.?!]$/.test(term) ? term : `${term}.`);
+	const ariaLabel = $derived(label || `What does ${term} mean?`);
 	const open = $derived(isInfoOpen(id));
 	const cardId = `info-card-${id}`;
 	const titleId = `info-title-${id}`;
@@ -60,7 +75,7 @@
 	<button
 		bind:this={btn}
 		type="button"
-		aria-label="What does {term} mean?"
+		aria-label={ariaLabel}
 		aria-expanded={open}
 		aria-controls={open ? cardId : undefined}
 		onclick={(e) => {
@@ -95,7 +110,7 @@
 			class="popover-panel max-h-[60vh] overflow-y-auto rounded-lg border border-hairline bg-paper p-3 text-xs font-normal normal-case leading-relaxed tracking-normal text-ink shadow-lg"
 		>
 			<div class="flex items-start justify-between gap-2">
-				<strong id={titleId} class="font-semibold">{term}.</strong>
+				<strong id={titleId} class="font-semibold">{heading}</strong>
 				<button
 					bind:this={closeBtn}
 					type="button"
@@ -107,6 +122,16 @@
 				</button>
 			</div>
 			<p class="mt-0.5">{definition}</p>
+			{#if notes.length}
+				<ul class="mt-1.5 space-y-1">
+					{#each notes as n (n)}
+						<li class="flex gap-1.5">
+							<span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-signal-ink" aria-hidden="true"></span>
+							<span>{n}</span>
+						</li>
+					{/each}
+				</ul>
+			{/if}
 		</div>
 	</div>
 {/if}

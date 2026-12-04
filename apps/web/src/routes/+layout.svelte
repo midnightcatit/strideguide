@@ -213,7 +213,11 @@
 		</main>
 	</div>
 {:else if user}
-	<div class="sg-app min-h-dvh flex flex-col">
+	<!-- Onboarding is a full-height flow: its step body scrolls inside the
+	     viewport, so the shell needs a definite height for the flex chain to
+	     hand one down (a bare min-height lets content grow the page again).
+	     Every other page scrolls the document, as before. -->
+	<div class="sg-app {onboarding ? 'h-dvh' : 'min-h-dvh'} flex flex-col">
 		<a href="#main" class="skip-link">Skip to content</a>
 		{#if !onboarding && !fullscreen}
 		<header
@@ -298,9 +302,24 @@
 			</div>
 		{/if}
 
-		<main id="main" tabindex="-1" class="outline-none {fullscreen ? 'flex flex-1 flex-col' : bleed ? 'flex flex-1 flex-col pb-24 sm:pb-6' : 'flex-1 mx-auto w-full max-w-5xl px-4 py-6 pb-24 sm:pb-6'}">
+		<main
+			id="main"
+			tabindex="-1"
+			class="outline-none {onboarding
+				? 'flex min-h-0 w-full max-w-5xl flex-1 flex-col mx-auto px-4 py-6'
+				: fullscreen
+					? 'flex flex-1 flex-col'
+					: bleed
+						? 'flex flex-1 flex-col pb-24 sm:pb-6'
+						: 'flex-1 mx-auto w-full max-w-5xl px-4 py-6 pb-24 sm:pb-6'}"
+		>
 			{#key page.url.pathname}
-				<div class="route-enter">
+				<!-- Onboarding joins the flex chain instead of sitting as a plain
+				     block, so the page's step body can take the height left over.
+				     No overflow here: the header and action bar bleed past this
+				     wrapper with negative margins, and an overflow box would make
+				     that bleed horizontally scrollable (and shift on focus). -->
+				<div class="route-enter {onboarding ? 'flex min-h-0 flex-1 flex-col' : ''}">
 					{@render children()}
 				</div>
 			{/key}

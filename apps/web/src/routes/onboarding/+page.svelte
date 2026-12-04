@@ -8,6 +8,7 @@
 	import ScheduleGrid from '$lib/components/ScheduleGrid.svelte';
 	import FavoritePicker from '$lib/components/FavoritePicker.svelte';
 	import ScrollArea from '$lib/components/ScrollArea.svelte';
+	import InfoButton from '$lib/components/InfoButton.svelte';
 	import { recommendSessionMinutes, recommendStrengthDays, recommendWeeklyKm, recommendBuildPreference, GYM_PRESETS, type StretchPart } from '@strideguide/shared/plan';
 	import { STRETCH_PART_OPTIONS, stretchPartsField } from '$lib/stretch-parts';
 	import { milesToKm, type ScheduleBlock } from '@strideguide/shared/units';
@@ -57,8 +58,65 @@
 	// A fixed default so the picker is never blank before the runner chooses.
 	let birthYear = $state(1998);
 	let heightInput = $state('');
+	let heightFt = $state('');
+	let heightIn = $state('');
 	let weightInput = $state('');
 	let restingHrInput = $state('');
+
+	// Height entry follows the app's units until the runner picks their own, so
+	// a US runner opens on feet and inches and can switch to centimetres (or the
+	// other way) without losing what they typed. Weight and resting heart rate
+	// keep following the app's units, as they did before.
+	let heightUnitPick = $state<'cm' | 'ftin' | null>(null);
+	const heightUnit = $derived(heightUnitPick ?? (prefs.units === 'imperial' ? 'ftin' : 'cm'));
+
+	/** The height on screen, in centimetres, or null while it is blank. */
+	function heightCmOnScreen(): number | null {
+		if (heightUnit === 'ftin') {
+			const totalIn = Number(str(heightFt)) * 12 + Number(str(heightIn));
+			return Number.isFinite(totalIn) && totalIn > 0 ? totalIn * 2.54 : null;
+		}
+		const cm = Number(str(heightInput));
+		return Number.isFinite(cm) && cm > 0 ? cm : null;
+	}
+
+	/** Pin the entry unit once a height is typed, so a later change to the app's
+	 *  units in the header cannot switch the fields out from under the number.
+	 *  Both paths are covered. With a typed height the pick is set and the entry
+	 *  keeps its unit: 178 cm stays 178 cm, and submits as 178 cm, after the
+	 *  header flips to miles. With nothing typed the pick stays null and the
+	 *  fields simply follow the app's units, where there is no number to lose. */
+	function pinHeightUnit() {
+		if (heightUnitPick === null) heightUnitPick = heightUnit;
+	}
+
+	/** Switch the entry unit, carrying the height across instead of clearing it. */
+	function setHeightUnit(next: 'cm' | 'ftin') {
+		if (next === heightUnit) return;
+		const cm = heightCmOnScreen();
+		heightUnitPick = next;
+		if (next === 'cm') {
+			heightInput = cm == null ? '' : String(Math.round(cm * 10) / 10);
+			heightFt = '';
+			heightIn = '';
+			return;
+		}
+		if (cm == null) {
+			heightFt = '';
+			heightIn = '';
+			return;
+		}
+		const totalIn = cm / 2.54;
+		const ft = Math.floor(totalIn / 12);
+		let inch = Math.round(totalIn - ft * 12);
+		if (inch >= 12) {
+			inch -= 12;
+			heightFt = String(ft + 1);
+		} else {
+			heightFt = String(ft);
+		}
+		heightIn = String(inch);
+	}
 
 	const age = $derived(currentYear - birthYear);
 
@@ -80,13 +138,17 @@
 	// plan reaches for when it fits; it is stored in prefs and read at generation.
 	let favoriteMachines = $state<string[]>([]);
 	let favoriteWorkouts = $state<string[]>([]);
-	let strengthDays = $state(2);
-	let sessionMinutes = $state(45);
+	// Defaults sit at three sessions and an hour; the effect below holds them
+	// there until the runner picks their own.
+	let strengthDays = $state(3);
+	let sessionMinutes = $state(60);
 	let tunedStrength = $state(false);
 	let tunedMinutes = $state(false);
 	let tunedBuild = $state(false);
-	let flexCurrent = $state(3);
-	let flexGoal = $state(4);
+	// The gap between the two ratings sets the dose, so the opener asks for the
+	// honest pair: tight today, aiming high.
+	let flexCurrent = $state(1);
+	let flexGoal = $state(5);
 	// The stretch parts the runner wants mobility aimed at, all that apply. Empty
 	// keeps the engine's vote-driven focus, so leaving them off changes nothing.
 	let stretchParts = $state<StretchPart[]>([]);
@@ -117,6 +179,26 @@
 	function fmtShortDate(iso: string): string {
 		return formatIsoDay(iso, { day: 'numeric', month: 'short' });
 	}
+
+	/** Open the native calendar from the icon beside a date field. */
+	function openCalendar(el: HTMLInputElement | null) {
+		if (!el) return;
+		const field = el as HTMLInputElement & { showPicker?: () => void };
+		// Focus first: on iOS Safari 17 showPicker() exists but does nothing and
+		// does not throw, so focusing the field is what opens the picker there.
+		// Other browsers still get the explicit showPicker() call below.
+		field.focus();
+		if (typeof field.showPicker === 'function') {
+			try {
+				field.showPicker();
+			} catch {
+				// Focus is already set, so the field's own picker still opens.
+			}
+		}
+	}
+
+	let startFieldEl = $state<HTMLInputElement | null>(null);
+	let raceDateEl = $state<HTMLInputElement | null>(null);
 
 	let draft = $state<CurrentPlan | null>(untrack(() => data.returnPlan ?? null));
 	// Set once the plan is stored, when there is a health connector to offer, so
@@ -180,18 +262,26 @@
 	let raceKey = $state('mile');
 	// Race time is held in seconds and edited with pickers, so nothing is misread.
 	let raceSecs = $state(0);
+	// The runner's way past this step with no time to give: Continue stays
+	// disabled until a time is in the pickers or this is ticked.
+	let raceUnknown = $state(false);
 
 	const selected = $derived(profiles.find((p) => p.slug === slug));
 	const needsRaceDate = $derived(slug !== 'whole-fitness');
 
 	const vdot = $derived.by(() => {
+		// A skipped effort stays out of the plan entirely: gating here keeps the
+		// time out of the payload, out of recentTimes, and off the pace preview,
+		// while the pickers keep their numbers, so unchecking the box brings the
+		// time straight back.
+		if (raceUnknown) return undefined;
 		const dist = RACE_DISTANCES.find((d) => d.key === raceKey);
 		if (!dist || raceSecs <= 0) return undefined;
 		const v = vdotFromRace(dist.meters, raceSecs);
 		// Ignore an implausible time rather than set impossible paces.
 		return v >= VDOT_MIN && v <= VDOT_MAX ? v : undefined;
 	});
-	const raceTimeLooksOff = $derived(raceSecs > 0 && !vdot);
+	const raceTimeLooksOff = $derived(!raceUnknown && raceSecs > 0 && !vdot);
 	function fmtRace(secs: number): string {
 		const h = Math.floor(secs / 3600);
 		const m = Math.floor((secs % 3600) / 60);
@@ -288,17 +378,20 @@
 				lede: 'A recent race or time trial sets your training paces best, so easy days stay easy and hard days stay hard. It is a starting point, not a target.',
 				guide: [
 					'Any recent hard effort works: a race, a parkrun or a solo time trial.',
-					'No recent effort? Skip it; we estimate from your weekly volume and adjust after your first runs.',
+					"No recent effort? Tick I don't know and we estimate from your weekly volume, then adjust after your first runs.",
 					'A slow time is fine; we use whatever you give us.',
 				],
 			},
+			// Experience is a valid lever for the ramp and the starting point, and it
+			// caps a reported weekly volume; the weekly distance is its own input and
+			// gets its own question. See research/wave-12/run-cadence-and-inputs.md.
 			{
 				id: 'experience',
 				title: 'How long have you been running?',
-				lede: 'This sets your starting weekly volume and how fast the plan builds.',
+				lede: 'This sets how fast the plan ramps and how far it builds toward, not a weekly mileage. The distance you run now is a separate answer, asked next.',
 				guide: [
 					'Match the last two months, not your best ever.',
-					'Each card shows a typical weekly range.',
+					'Experience sets the ramp and a ceiling. Your weekly distance is its own question.',
 					'When in doubt, pick lower. The plan builds from where you are.',
 				],
 			},
@@ -347,9 +440,9 @@
 			{
 				id: 'strength',
 				title: 'How should the strength work fit?',
-				lede: 'Strength protects joints and supports running economy. Two sessions a week is enough, three if you have the time. The daily time caps a session, and we keep one workout a day, so a run and strength never share a day.',
+				lede: 'Strength protects joints and supports running economy. Three sessions a week sits alongside your runs, and two is fine if you would rather keep the time. The daily time caps a session, and we keep one workout a day, so a run and strength never share a day.',
 				guide: [
-					'Two sessions a week is the sweet spot.',
+					'Three sessions a week builds well; two is enough when your week is full.',
 					'A 30 minute session is about 5 moves, 45 minutes about 6, and an hour about 8.',
 					'Make the lowering phase the slow part, then add load or harder variations over time.',
 				],
@@ -424,34 +517,36 @@
 	});
 
 	const step = $derived(steps[Math.min(stepIndex, steps.length - 1)]);
-	// Steps whose lists or long body can push the page height around. Each gets a
-	// bounded scroll region so the question, not the list, sets the page height. The
-	// favourites picker caps only below sm, since its own lists take over scrolling
-	// from sm up; that keeps one vertical scroller live at any width, never two.
-	// Every step body carries a small inset so a focused control's outline is not
-	// clipped at the scroll edge. The horizontal inset uses a matching negative
-	// margin to leave content where it was; the vertical inset is padding, paired
-	// with a smaller frame top margin so the first row keeps its old spacing.
+	// The step body is the page's only scroll region: it takes the height the
+	// header, the question and the action bar leave over, so search and filter
+	// rows stay put and nothing needs a second scroll to reach the end. Every
+	// step body carries a small inset so a focused control's outline is not
+	// clipped at the scroll edge; the horizontal inset uses a matching negative
+	// margin to leave content where it was. The favourite steps also make the
+	// body a flex column, so their card can stretch to the region and scroll its
+	// own list inside.
 	const stepScrollClass = $derived(
 		[
+			'min-h-0 flex-1',
 			'px-1.5 -mx-1.5 py-1.5',
-			step.id === 'favoriteMachines' || step.id === 'favoriteWorkouts'
-				? 'max-h-[45vh] sm:max-h-none'
-				: step.id === 'goal' ||
-					  step.id === 'equipment' ||
-					  step.id === 'flexibility' ||
-					  step.id === 'crossTraining'
-					? 'max-h-[45vh]'
-					: '',
+			step.id === 'favoriteMachines' || step.id === 'favoriteWorkouts' ? 'flex flex-col' : '',
 		]
 			.filter(Boolean)
 			.join(' '),
+	);
+	// The favourites card also needs the ScrollArea's inner wrapper to pass the
+	// height through, or `flex-1` stops at that plain div and the card grows with
+	// its list instead of scrolling inside the step.
+	const stepContentClass = $derived(
+		step.id === 'favoriteMachines' || step.id === 'favoriteWorkouts'
+			? 'flex min-h-0 flex-1 flex-col'
+			: '',
 	);
 	const isLast = $derived(stepIndex >= steps.length - 1);
 	const progress = $derived((Math.min(stepIndex, steps.length - 1) + 1) / steps.length);
 
 	const recWeekly = $derived(recommendWeeklyKm(experience, slug, prefs.units, age));
-	const recStrength = $derived(recommendStrengthDays(slug));
+	const recStrength = $derived(recommendStrengthDays());
 	const recMinutes = $derived(recommendSessionMinutes());
 	const recBuild = $derived(recommendBuildPreference(experience));
 
@@ -466,21 +561,16 @@
 	const flexCadence = $derived.by(() => {
 		if (flexGap <= 0)
 			return 'You are happy with your range, so we keep a short maintenance stretch after runs.';
-		if (flexGap === 1)
-			return 'We add one gentle mobility session a week on a rest day, plus stretches after your runs.';
-		return 'We add two mobility sessions a week on rest days, plus stretches after your runs, built toward your goal.';
+		// The target the gap sets, not a floor: the engine eases the count in
+		// lighter weeks, and the schedule can trim a session that will not fit.
+		return `We aim for ${flexGap} mobility ${flexGap === 1 ? 'workout' : 'workouts'} a week, and more when the schedule has room.`;
 	});
 
-	const EXPERIENCE = $derived.by(() => {
-		const toUnit = (km: number) =>
-			prefs.units === 'imperial' ? Math.round(km / 1.609344) : km;
-		const u = distanceUnit();
-		return [
-			{ v: 'beginner' as const, name: 'Beginner', range: `${toUnit(15)} to ${toUnit(25)} ${u} a week`, note: 'New to running, or back after a long break.' },
-			{ v: 'intermediate' as const, name: 'Intermediate', range: `${toUnit(25)} to ${toUnit(50)} ${u} a week`, note: 'Running consistently for a year or more.' },
-			{ v: 'advanced' as const, name: 'Advanced', range: `${toUnit(50)} ${u} a week or more`, note: 'Years of steady, structured training.' },
-		];
-	});
+	const EXPERIENCE: { v: 'beginner' | 'intermediate' | 'advanced'; name: string; note: string }[] = [
+		{ v: 'beginner', name: 'Beginner', note: 'New to running, or back after a long break.' },
+		{ v: 'intermediate', name: 'Intermediate', note: 'Running consistently for a year or more.' },
+		{ v: 'advanced', name: 'Advanced', note: 'Years of steady, structured training.' },
+	];
 
 	const BUILD_PREFS: { v: 'ease-in' | 'steady' | 'ambitious'; name: string; note: string }[] = [
 		{ v: 'ease-in', name: 'Ease me in', note: 'Slower ramp, and more step-back weeks.' },
@@ -609,10 +699,9 @@
 
 	/** Vitals in stored metric, converted from the runner's units. Null when blank or implausible. */
 	function vitalsToStore(): { heightCm: number | null; weightKg: number | null; restingHr: number | null } {
-		const h = Number(str(heightInput));
 		const w = Number(str(weightInput));
 		const hr = Number(str(restingHrInput));
-		const heightCm = prefs.units === 'imperial' ? h * 2.54 : h;
+		const heightCm = heightCmOnScreen() ?? Number.NaN;
 		const weightKg = prefs.units === 'imperial' ? w / 2.20462 : w;
 		return {
 			heightCm: Number.isFinite(heightCm) && heightCm >= 120 && heightCm <= 250 ? Math.round(heightCm * 10) / 10 : null,
@@ -677,6 +766,7 @@
 			return !!customStartDate && customStartDate >= todayIso && customStartDate <= maxStartIso;
 		}
 		if (step.id === 'date') return !!targetDate;
+		if (step.id === 'race') return raceUnknown || raceSecs > 0;
 		if (step.id === 'days') return days.length > 0;
 		return true;
 	});
@@ -698,6 +788,10 @@
 		}
 		if (step.id === 'date' && !targetDate) {
 			error = 'Pick a race date.';
+			return false;
+		}
+		if (step.id === 'race' && !raceUnknown && raceSecs <= 0) {
+			error = "Enter a recent race time, or tick I don't know.";
 			return false;
 		}
 		if (step.id === 'days' && days.length === 0) {
@@ -731,8 +825,9 @@
 			}
 			node = node.parentElement;
 		}
-		// The heading sits above the step's bounded scroll region, so no ancestor
-		// carries the flow and the document scrolls.
+		// The step's own scroll region carries the answers; this fallback covers a
+		// step short enough that no ancestor overflows, where there is nothing to
+		// reset anyway, and the rare tall viewport where a shell wrapper scrolls.
 		window.scrollTo({ top: 0, behavior });
 	}
 
@@ -911,15 +1006,17 @@
 		</section>
 	{/if}
 {:else}
-	<!-- Extra bottom room so the guide list clears the fixed action bar: the app
-	     shell already pads the bottom on phones, this adds the rest for desktop. -->
-	<section class="mx-auto max-w-xl pb-8 sm:pb-16">
+	<!-- The step flow fills the viewport: header, question, a scroll region for
+	     the answers, then the action bar. The flex chain runs from the app shell
+	     down to this section, so the scroll region takes whatever height is left
+	     over and the bar can sit in the flow instead of overlaying the content. -->
+	<section class="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col">
 		<!-- Sticky top bar. The Sign out and close controls live in the app shell
 		     as a fixed float on the right, so this reserves room for them and the
 		     two read as one bar. z is under the float (40) so they stay tappable. -->
 		<header
 			data-app-header
-			class="sticky top-0 z-30 -mx-4 border-b border-hairline bg-paper/95 px-4 backdrop-blur"
+			class="sticky top-0 z-30 -mx-4 shrink-0 border-b border-hairline bg-paper/95 px-4 backdrop-blur"
 			style="padding-top: env(safe-area-inset-top)"
 		>
 			<div class="flex min-h-[3.25rem] items-center justify-between gap-2 pb-1 pt-2 pr-36 sm:pr-0">
@@ -948,11 +1045,31 @@
 		</header>
 
 	{#key step.id}
-		<div class={dir === 1 ? 'sg-enter-right' : 'sg-enter-left'}>
-			<h1 bind:this={stepHeading} tabindex="-1" class="page-title mt-6 outline-none">{step.title}</h1>
-			<p class="mt-2 text-sm leading-relaxed text-steel">{step.lede}</p>
+		<div class="flex min-h-0 flex-1 flex-col {dir === 1 ? 'sg-enter-right' : 'sg-enter-left'}">
+			<!-- The question and its notes button. The lede and the guide lines
+			     live in the popover, so nothing explanatory trails the answers. -->
+			<div class="flex shrink-0 items-start gap-3 pr-1 pt-6">
+				<h1
+					bind:this={stepHeading}
+					tabindex="-1"
+					class="page-title min-w-0 flex-1 outline-none"
+				>
+					{step.title}
+				</h1>
+				<InfoButton
+					term={step.title}
+					definition={step.lede}
+					notes={step.guide}
+					label="Notes on this question"
+				/>
+			</div>
 
-			<ScrollArea frameClass="mt-3.5" class={stepScrollClass} label={step.title}>
+			<ScrollArea
+				frameClass="mt-3.5 flex min-h-0 flex-1 flex-col"
+				class={stepScrollClass}
+				contentClass={stepContentClass}
+				label={step.title}
+			>
 				{#if step.id === 'about'}
 					<div class="grid gap-4">
 						<label class="block">
@@ -977,45 +1094,96 @@
 							</select>
 							<span class="mt-1 block text-xs text-steel">Used only to tune the plan by age band.</span>
 						</label>
-						<div class="grid grid-cols-3 gap-2">
-							<label class="block">
-								<span class="text-sm font-medium">Height</span>
-								<input
-									type="number"
-									bind:value={heightInput}
-									placeholder={prefs.units === 'imperial' ? '70' : '178'}
-									class="tabular mt-1 w-full min-w-0 rounded-xl border border-hairline bg-paper px-3 py-3 text-sm"
+						<div class="grid gap-3">
+							<div class="flex items-center justify-between gap-2">
+								<p class="eyebrow">Vitals, optional</p>
+								<InfoButton
+									term="Vitals"
+									definition="Stored to tune the plan by pace and heart-rate zones. Never shown to anyone else."
 								/>
-								<span class="mt-1 block text-[10px] uppercase tracking-wide text-steel">
-									{prefs.units === 'imperial' ? 'inches' : 'cm'}
-								</span>
-							</label>
-							<label class="block">
-								<span class="text-sm font-medium">Weight</span>
-								<input
-									type="number"
-									bind:value={weightInput}
-									placeholder={prefs.units === 'imperial' ? '160' : '72'}
-									class="tabular mt-1 w-full min-w-0 rounded-xl border border-hairline bg-paper px-3 py-3 text-sm"
-								/>
-								<span class="mt-1 block text-[10px] uppercase tracking-wide text-steel">
-									{prefs.units === 'imperial' ? 'lb' : 'kg'}
-								</span>
-							</label>
-							<label class="block">
-								<span class="text-sm font-medium">Resting HR</span>
-								<input
-									type="number"
-									bind:value={restingHrInput}
-									min="30"
-									max="120"
-									placeholder="60"
-									class="tabular mt-1 w-full min-w-0 rounded-xl border border-hairline bg-paper px-3 py-3 text-sm"
-								/>
-								<span class="mt-1 block text-[10px] uppercase tracking-wide text-steel">bpm</span>
-							</label>
+							</div>
+							<div class="grid gap-1">
+								<div class="flex items-center justify-between gap-2">
+									<span class="text-sm font-medium">Height</span>
+									<div
+										class="flex overflow-hidden rounded-md border border-hairline"
+										role="group"
+										aria-label="Height unit"
+									>
+										{#each [{ v: 'ftin', l: 'ft in' }, { v: 'cm', l: 'cm' }] as opt (opt.v)}
+											<button
+												type="button"
+												aria-pressed={heightUnit === opt.v}
+												onclick={() => setHeightUnit(opt.v as 'cm' | 'ftin')}
+												class="min-h-11 min-w-11 px-2 text-xs {heightUnit === opt.v
+													? 'bg-ink text-paper'
+													: 'text-steel hover:text-ink'}"
+											>
+												{opt.l}
+											</button>
+										{/each}
+									</div>
+								</div>
+								{#if heightUnit === 'ftin'}
+									<div class="mt-1 flex items-center gap-2">
+										<input
+											type="number"
+											bind:value={heightFt}
+											oninput={pinHeightUnit}
+											aria-label="Height in feet"
+											placeholder="5"
+											class="tabular w-full min-w-0 rounded-xl border border-hairline bg-paper px-3 py-3 text-sm"
+										/>
+										<span class="shrink-0 text-[10px] uppercase tracking-wide text-steel">ft</span>
+										<input
+											type="number"
+											bind:value={heightIn}
+											oninput={pinHeightUnit}
+											aria-label="Height in additional inches"
+											placeholder="9"
+											class="tabular w-full min-w-0 rounded-xl border border-hairline bg-paper px-3 py-3 text-sm"
+										/>
+										<span class="shrink-0 text-[10px] uppercase tracking-wide text-steel">in</span>
+									</div>
+								{:else}
+									<input
+										type="number"
+										bind:value={heightInput}
+										oninput={pinHeightUnit}
+										aria-label="Height in centimetres"
+										placeholder="178"
+										class="tabular mt-1 w-full min-w-0 rounded-xl border border-hairline bg-paper px-3 py-3 text-sm"
+									/>
+									<span class="mt-1 block text-[10px] uppercase tracking-wide text-steel">cm</span>
+								{/if}
+							</div>
+							<div class="grid grid-cols-2 gap-2">
+								<label class="block">
+									<span class="text-sm font-medium">Weight</span>
+									<input
+										type="number"
+										bind:value={weightInput}
+										placeholder={prefs.units === 'imperial' ? '160' : '72'}
+										class="tabular mt-1 w-full min-w-0 rounded-xl border border-hairline bg-paper px-3 py-3 text-sm"
+									/>
+									<span class="mt-1 block text-[10px] uppercase tracking-wide text-steel">
+										{prefs.units === 'imperial' ? 'lb' : 'kg'}
+									</span>
+								</label>
+								<label class="block">
+									<span class="text-sm font-medium">Resting HR</span>
+									<input
+										type="number"
+										bind:value={restingHrInput}
+										min="30"
+										max="120"
+										placeholder="60"
+										class="tabular mt-1 w-full min-w-0 rounded-xl border border-hairline bg-paper px-3 py-3 text-sm"
+									/>
+									<span class="mt-1 block text-[10px] uppercase tracking-wide text-steel">bpm</span>
+								</label>
+							</div>
 						</div>
-						<p class="text-xs text-steel">Height, weight and resting heart rate are optional and never shown to anyone else.</p>
 					</div>
 				{:else if step.id === 'goal'}
 					<div class="grid gap-2">
@@ -1069,24 +1237,70 @@
 							<span class="tabular text-sm text-steel">{customStartDate ? fmtShortDate(customStartDate) : 'Choose a date'}</span>
 						</button>
 						{#if startChoice === 'custom'}
-							<input
-								type="date"
-								bind:value={customStartDate}
-								min={todayIso}
-								max={maxStartIso}
-								aria-label="Plan start date"
-								class="date-field tabular mt-1 rounded-xl border border-hairline bg-paper px-4 py-3 text-base sm:text-sm"
-							/>
+							<div class="relative">
+								<input
+									type="date"
+									bind:this={startFieldEl}
+									bind:value={customStartDate}
+									min={todayIso}
+									max={maxStartIso}
+									aria-label="Plan start date"
+									class="date-field tabular mt-1 w-full rounded-xl border border-hairline bg-paper px-4 py-3 pr-11 text-base sm:text-sm"
+								/>
+								<button
+									type="button"
+									onclick={() => openCalendar(startFieldEl)}
+									aria-label="Pick the start date from a calendar"
+									class="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg bg-paper text-steel hover:bg-sunken hover:text-ink"
+								>
+									<svg
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										class="h-5 w-5"
+										aria-hidden="true"
+									>
+										<rect x="3" y="5" width="18" height="16" rx="2"></rect>
+										<path d="M8 3v4M16 3v4M3 11h18"></path>
+									</svg>
+								</button>
+							</div>
 							<p class="text-xs text-steel">Up to {fmtShortDate(maxStartIso)}. Past dates are not allowed.</p>
 						{/if}
 					</div>
 				{:else if step.id === 'date'}
-					<input
-						type="date"
-						bind:value={targetDate}
-						aria-label="Race date"
-						class="date-field tabular rounded-xl border border-hairline bg-paper px-4 py-3 text-base sm:text-sm"
-					/>
+					<div class="relative">
+						<input
+							type="date"
+							bind:this={raceDateEl}
+							bind:value={targetDate}
+							aria-label="Race date"
+							class="date-field tabular w-full rounded-xl border border-hairline bg-paper px-4 py-3 pr-11 text-base sm:text-sm"
+						/>
+						<button
+							type="button"
+							onclick={() => openCalendar(raceDateEl)}
+							aria-label="Pick the race date from a calendar"
+							class="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg bg-paper text-steel hover:bg-sunken hover:text-ink"
+						>
+							<svg
+								viewBox="0 0 24 24"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="2"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								class="h-5 w-5"
+								aria-hidden="true"
+							>
+								<rect x="3" y="5" width="18" height="16" rx="2"></rect>
+								<path d="M8 3v4M16 3v4M3 11h18"></path>
+							</svg>
+						</button>
+					</div>
 				{:else if step.id === 'race'}
 					<select
 						bind:value={raceKey}
@@ -1102,9 +1316,13 @@
 					</div>
 					{#if raceTimeLooksOff}
 						<p class="mt-2 text-xs text-warn">
-							That time is not possible for a {RACE_DISTANCES.find((d) => d.key === raceKey)?.label}. Check the pickers, or leave them at zero if you are not sure.
+							That time is not possible for a {RACE_DISTANCES.find((d) => d.key === raceKey)?.label}. Check the pickers, or tick I don't know below.
 						</p>
 					{/if}
+					<label class="mt-4 flex w-fit items-center gap-2 rounded-xl border border-hairline px-3 py-2.5 text-sm">
+						<input type="checkbox" bind:checked={raceUnknown} class="h-4 w-4" />
+						I don't know
+					</label>
 					{#if paces && goalPace}
 						<div class="mt-3 rounded-xl border border-hairline p-4">
 							<p class="text-xs uppercase tracking-widest text-steel">Your training paces</p>
@@ -1130,10 +1348,7 @@
 									? 'border-signal-ink bg-signal-wash'
 									: 'border-hairline hover:border-steel'}"
 							>
-								<span class="flex items-baseline justify-between gap-3">
-									<span class="font-display font-medium">{opt.name}</span>
-									<span class="tabular shrink-0 text-xs text-steel">{opt.range}</span>
-								</span>
+								<span class="font-display font-medium">{opt.name}</span>
 								<span class="mt-0.5 text-sm text-steel">{opt.note}</span>
 							</button>
 						{/each}
@@ -1169,33 +1384,45 @@
 					</div>
 					<p class="mt-3 rounded-lg bg-sunken p-3 text-sm leading-relaxed text-steel">{recBuild.reason}</p>
 				{:else if step.id === 'days'}
-					<div class="rounded-xl border border-hairline bg-paper p-4">
-						<p class="eyebrow">Days you can train</p>
-						<div class="mt-2 flex justify-between gap-1">
-							{#each DAY_INITIALS as initial, d (d)}
-								<button
-									type="button"
-									aria-pressed={days.includes(d)}
-									onclick={() => toggleDay(d)}
-									class="tabular flex h-12 flex-1 items-center justify-center rounded-lg text-sm transition-colors {days.includes(d)
-										? 'bg-ink font-bold text-paper'
-										: 'border border-hairline text-steel hover:border-steel'}"
-								>
-									{initial}
-								</button>
-							{/each}
+					<div class="grid gap-4">
+						<div class="rounded-xl border border-hairline bg-paper p-4">
+							<p class="eyebrow">Days you can train</p>
+							<div class="mt-2 flex flex-wrap justify-between gap-0.5">
+								{#each DAY_INITIALS as initial, d (d)}
+									<button
+										type="button"
+										aria-pressed={days.includes(d)}
+										onclick={() => toggleDay(d)}
+										class="tabular flex h-12 min-w-11 flex-1 items-center justify-center rounded-lg text-sm transition-colors {days.includes(d)
+											? 'bg-ink font-bold text-paper'
+											: 'border border-hairline text-steel hover:border-steel'}"
+									>
+										{initial}
+									</button>
+								{/each}
+							</div>
+							<p class="mt-2 text-sm text-steel">{days.length} {days.length === 1 ? 'day' : 'days'} a week.</p>
 						</div>
-						<p class="mt-2 text-sm text-steel">{days.length} {days.length === 1 ? 'day' : 'days'} a week.</p>
 
-						<div class="mt-4 border-t border-hairline pt-4">
-							<p class="eyebrow">Hours you are usually free</p>
-							<p class="mt-1 text-xs leading-relaxed text-steel">
-								Block the hours you are usually free. Unpicked days are dimmed, and a training day
-								with no window counts as any time. Optional: skip it and any time on a training day
-								is open.
-							</p>
+						<div class="rounded-xl border border-hairline bg-paper p-4">
+							<div class="flex items-start justify-between gap-2">
+								<p class="eyebrow">Block out time</p>
+								<InfoButton
+									term="Block out time"
+									definition="Optional. Block the hours you are usually free: unpicked days are dimmed, and a training day with no window counts as any time. Skip it entirely and any time on a training day is open."
+									notes={[
+										'Tap an empty slot to add a window, and tap a window’s body to remove it. Drag a window to move it, or drag an edge to change that end.',
+										'With a keyboard, the arrow keys move a focused window, and Shift with the arrow keys on an edge changes that edge.',
+									]}
+								/>
+							</div>
 							<div class="mt-3">
-								<ScheduleGrid blocks={schedule} onChange={(b) => (schedule = b)} activeDays={days} />
+								<ScheduleGrid
+									blocks={schedule}
+									onChange={(b) => (schedule = b)}
+									activeDays={days}
+									showHelp={false}
+								/>
 							</div>
 						</div>
 					</div>
@@ -1279,45 +1506,53 @@
 					</div>
 					<p class="mt-3 rounded-lg bg-sunken p-3 text-sm leading-relaxed text-steel">{recMinutes.reason}</p>
 				{:else if step.id === 'favoriteMachines'}
-					<FavoritePicker section="machines" bind:favoriteMachines bind:favoriteWorkouts />
+					<FavoritePicker section="machines" embed bind:favoriteMachines bind:favoriteWorkouts />
 				{:else if step.id === 'favoriteWorkouts'}
-					<FavoritePicker section="workouts" bind:favoriteMachines bind:favoriteWorkouts />
+					<FavoritePicker section="workouts" embed bind:favoriteMachines bind:favoriteWorkouts />
 				{:else if step.id === 'flexibility'}
-					<p class="eyebrow">Flexibility today</p>
-					<div class="mt-2 flex gap-2">
-						{#each [1, 2, 3, 4, 5] as n (n)}
-							<button type="button" aria-pressed={flexCurrent === n} onclick={() => (flexCurrent = n)} class="tabular flex h-12 flex-1 items-center justify-center rounded-lg text-sm transition-colors {flexCurrent === n ? 'bg-ink font-bold text-paper' : 'border border-hairline text-steel hover:border-steel'}">{n}</button>
-						{/each}
-					</div>
-					<p class="mt-1 text-xs text-steel">1 is tight, 5 is very flexible.</p>
-					<p class="mt-5 eyebrow">Goal flexibility</p>
-					<div class="mt-2 flex gap-2">
-						{#each [1, 2, 3, 4, 5] as n (n)}
-							<button type="button" aria-pressed={flexGoal === n} onclick={() => (flexGoal = n)} class="tabular flex h-12 flex-1 items-center justify-center rounded-lg text-sm transition-colors {flexGoal === n ? 'bg-ink font-bold text-paper' : 'border border-hairline text-steel hover:border-steel'}">{n}</button>
-						{/each}
-					</div>
-					<p class="mt-4 rounded-lg bg-sunken p-3 text-sm leading-relaxed text-steel">{flexCadence}</p>
-					<p class="mt-5 eyebrow">Areas to cover</p>
-					<p class="mt-1 text-xs leading-relaxed text-steel">
-						Pick the areas you want mobility to reach, all that apply. The focus rotates across your
-						picks, session to session, and a session covers more of them on weeks with fewer mobility
-						sessions. Leave them off and we choose from your niggles, terrain and sports.
-					</p>
-					<div class="mt-2 flex flex-wrap gap-2">
-						{#each STRETCH_PART_OPTIONS as opt (opt.value)}
-							<button
-								type="button"
-								aria-pressed={stretchParts.includes(opt.value)}
-								onclick={() => toggleStretchPart(opt.value)}
-								class="rounded-xl border px-4 py-3 text-sm transition-colors {stretchParts.includes(
-									opt.value,
-								)
-									? 'border-signal-ink bg-signal-wash font-medium'
-									: 'border-hairline text-steel hover:border-steel'}"
-							>
-								{opt.label}
-							</button>
-						{/each}
+					<div class="grid gap-4">
+						<div class="rounded-xl border border-hairline bg-paper p-4">
+							<p class="eyebrow">Flexibility today</p>
+							<div class="mt-2 flex gap-2">
+								{#each [1, 2, 3, 4, 5] as n (n)}
+									<button type="button" aria-pressed={flexCurrent === n} onclick={() => (flexCurrent = n)} class="tabular flex h-12 flex-1 items-center justify-center rounded-lg text-sm transition-colors {flexCurrent === n ? 'bg-ink font-bold text-paper' : 'border border-hairline text-steel hover:border-steel'}">{n}</button>
+								{/each}
+							</div>
+							<p class="mt-1 text-xs text-steel">1 is tight, 5 is very flexible.</p>
+							<p class="mt-4 eyebrow">Goal flexibility</p>
+							<div class="mt-2 flex gap-2">
+								{#each [1, 2, 3, 4, 5] as n (n)}
+									<button type="button" aria-pressed={flexGoal === n} onclick={() => (flexGoal = n)} class="tabular flex h-12 flex-1 items-center justify-center rounded-lg text-sm transition-colors {flexGoal === n ? 'bg-ink font-bold text-paper' : 'border border-hairline text-steel hover:border-steel'}">{n}</button>
+								{/each}
+							</div>
+							<p class="mt-3 rounded-lg bg-sunken p-3 text-sm leading-relaxed text-steel">{flexCadence}</p>
+						</div>
+
+						<div>
+							<div class="flex items-start justify-between gap-2">
+								<p class="eyebrow">Areas to cover</p>
+								<InfoButton
+									term="Areas to cover"
+									definition="Pick the areas you want mobility to reach, all that apply. The focus rotates across your picks, session to session, and a session covers more of them on weeks with fewer mobility sessions. Leave them off and we choose from your niggles, terrain and sports."
+								/>
+							</div>
+							<div class="mt-2 flex flex-wrap gap-2">
+								{#each STRETCH_PART_OPTIONS as opt (opt.value)}
+									<button
+										type="button"
+										aria-pressed={stretchParts.includes(opt.value)}
+										onclick={() => toggleStretchPart(opt.value)}
+										class="rounded-xl border px-4 py-3 text-sm transition-colors {stretchParts.includes(
+											opt.value,
+										)
+											? 'border-signal-ink bg-signal-wash font-medium'
+											: 'border-hairline text-steel hover:border-steel'}"
+									>
+										{opt.label}
+									</button>
+								{/each}
+							</div>
+						</div>
 					</div>
 				{:else if step.id === 'crossTraining'}
 					<div class="flex flex-wrap gap-2">
@@ -1349,13 +1584,13 @@
 							{#each [...crossTraining, ...(customActivity.trim() ? ['custom'] : [])] as key (key)}
 								<div>
 									<p class="text-sm font-medium">{crossLabel(key)}</p>
-									<div class="mt-1 flex justify-between gap-1">
+									<div class="mt-1 flex flex-wrap justify-between gap-0.5">
 										{#each DAY_INITIALS as initial, d (d)}
 											<button
 												type="button"
 												aria-pressed={(crossSchedule[key] ?? []).includes(d)}
 												onclick={() => toggleCrossDay(key, d)}
-												class="tabular flex h-11 flex-1 items-center justify-center rounded-lg text-sm transition-colors {(crossSchedule[key] ?? []).includes(
+												class="tabular flex h-11 min-w-11 flex-1 items-center justify-center rounded-lg text-sm transition-colors {(crossSchedule[key] ?? []).includes(
 													d,
 												)
 													? 'bg-ink font-bold text-paper'
@@ -1401,28 +1636,19 @@
 					></textarea>
 				{/if}
 			</ScrollArea>
-
-			<ul class="mt-5 space-y-1.5">
-				{#each step.guide as g (g)}
-					<li class="flex gap-2 text-xs leading-relaxed text-steel">
-						<span class="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-signal-ink" aria-hidden="true"></span>
-						<span>{g}</span>
-					</li>
-				{/each}
-			</ul>
 		</div>
 	{/key}
 
 	{#if error}
-		<p class="mt-4 text-sm text-signal-ink">{error}</p>
+		<p class="shrink-0 pt-3 text-sm text-signal-ink">{error}</p>
 	{/if}
 
-	<!-- Sticky action bar: the questions scroll under it. Fixed, not sticky,
-	     because the app shell owns the scroll container and its bottom padding,
-	     so a sticky bar would drift off the bottom near the end of the page. -->
-	<div class="fixed inset-x-0 bottom-0 z-30 border-t border-hairline bg-paper/95 backdrop-blur">
+	<!-- Action bar, in the flow: the step body above it takes the height left
+	     over, so the bar never covers an answer and never needs the page to
+	     scroll to reach it. It bleeds to the shell's edges like the header above. -->
+	<div class="-mx-4 shrink-0 border-t border-hairline bg-paper/95 px-4 backdrop-blur">
 		<div
-			class="mx-auto flex max-w-xl items-center gap-3 px-4 py-3"
+			class="flex items-center gap-3 py-3"
 			style="padding-bottom: calc(0.75rem + env(safe-area-inset-bottom))"
 		>
 			{#if stepIndex > 0}
@@ -1494,6 +1720,12 @@
 		box-sizing: border-box;
 		-webkit-appearance: none;
 		appearance: none;
+	}
+	/* One calendar affordance: the button beside the field carries the icon and
+	   opens the picker, so the native indicator is hidden where the browser lets
+	   us, and the button's own background keeps anything left underneath covered. */
+	.date-field::-webkit-calendar-picker-indicator {
+		display: none;
 	}
 	/* The completion moment: the mark draws in, then the copy and the button rise
 	   in turn, and the whole screen plays an exit before the app opens. The

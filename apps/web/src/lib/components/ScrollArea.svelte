@@ -17,11 +17,18 @@
 	let {
 		class: className = '',
 		frameClass = '',
+		contentClass = '',
 		label,
 		children,
 	}: {
 		class?: string;
 		frameClass?: string;
+		/** Classes for the wrapper around the children. When the caller needs the
+		 *  children to fill the box (a flex child that should take the height and
+		 *  scroll its own list), pass the same flex sizing here, because this
+		 *  wrapper otherwise sits between the box and the children as a plain
+		 *  block and would stop `flex-1` reaching them. */
+		contentClass?: string;
 		label?: string;
 		children: Snippet;
 	} = $props();
@@ -70,7 +77,7 @@
 		role={label ? 'region' : undefined}
 		aria-label={label}
 	>
-		<div bind:this={content}>
+		<div class={contentClass} bind:this={content}>
 			{@render children()}
 		</div>
 	</div>
