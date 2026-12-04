@@ -80,6 +80,16 @@
 		return Number.isFinite(cm) && cm > 0 ? cm : null;
 	}
 
+	/** Pin the entry unit once a height is typed, so a later change to the app's
+	 *  units in the header cannot switch the fields out from under the number.
+	 *  Both paths are covered. With a typed height the pick is set and the entry
+	 *  keeps its unit: 178 cm stays 178 cm, and submits as 178 cm, after the
+	 *  header flips to miles. With nothing typed the pick stays null and the
+	 *  fields simply follow the app's units, where there is no number to lose. */
+	function pinHeightUnit() {
+		if (heightUnitPick === null) heightUnitPick = heightUnit;
+	}
+
 	/** Switch the entry unit, carrying the height across instead of clearing it. */
 	function setHeightUnit(next: 'cm' | 'ftin') {
 		if (next === heightUnit) return;
@@ -255,13 +265,18 @@
 	const needsRaceDate = $derived(slug !== 'whole-fitness');
 
 	const vdot = $derived.by(() => {
+		// A skipped effort stays out of the plan entirely: gating here keeps the
+		// time out of the payload, out of recentTimes, and off the pace preview,
+		// while the pickers keep their numbers, so unchecking the box brings the
+		// time straight back.
+		if (raceUnknown) return undefined;
 		const dist = RACE_DISTANCES.find((d) => d.key === raceKey);
 		if (!dist || raceSecs <= 0) return undefined;
 		const v = vdotFromRace(dist.meters, raceSecs);
 		// Ignore an implausible time rather than set impossible paces.
 		return v >= VDOT_MIN && v <= VDOT_MAX ? v : undefined;
 	});
-	const raceTimeLooksOff = $derived(raceSecs > 0 && !vdot);
+	const raceTimeLooksOff = $derived(!raceUnknown && raceSecs > 0 && !vdot);
 	function fmtRace(secs: number): string {
 		const h = Math.floor(secs / 3600);
 		const m = Math.floor((secs % 3600) / 60);
@@ -514,6 +529,14 @@
 			.filter(Boolean)
 			.join(' '),
 	);
+	// The favourites card also needs the ScrollArea's inner wrapper to pass the
+	// height through, or `flex-1` stops at that plain div and the card grows with
+	// its list instead of scrolling inside the step.
+	const stepContentClass = $derived(
+		step.id === 'favoriteMachines' || step.id === 'favoriteWorkouts'
+			? 'flex min-h-0 flex-1 flex-col'
+			: '',
+	);
 	const isLast = $derived(stepIndex >= steps.length - 1);
 	const progress = $derived((Math.min(stepIndex, steps.length - 1) + 1) / steps.length);
 
@@ -533,7 +556,9 @@
 	const flexCadence = $derived.by(() => {
 		if (flexGap <= 0)
 			return 'You are happy with your range, so we keep a short maintenance stretch after runs.';
-		return `We add at least ${flexGap} mobility ${flexGap === 1 ? 'workout' : 'workouts'} a week, and more if the schedule permits.`;
+		// The target the gap sets, not a floor: the engine eases the count in
+		// lighter weeks, and the schedule can trim a session that will not fit.
+		return `We aim for ${flexGap} mobility ${flexGap === 1 ? 'workout' : 'workouts'} a week, and more when the schedule has room.`;
 	});
 
 	const EXPERIENCE: { v: 'beginner' | 'intermediate' | 'advanced'; name: string; note: string }[] = [
@@ -1034,7 +1059,12 @@
 				/>
 			</div>
 
-			<ScrollArea frameClass="mt-3.5 flex min-h-0 flex-1 flex-col" class={stepScrollClass} label={step.title}>
+			<ScrollArea
+				frameClass="mt-3.5 flex min-h-0 flex-1 flex-col"
+				class={stepScrollClass}
+				contentClass={stepContentClass}
+				label={step.title}
+			>
 				{#if step.id === 'about'}
 					<div class="grid gap-4">
 						<label class="block">
@@ -1080,7 +1110,7 @@
 												type="button"
 												aria-pressed={heightUnit === opt.v}
 												onclick={() => setHeightUnit(opt.v as 'cm' | 'ftin')}
-												class="px-2 py-0.5 text-xs {heightUnit === opt.v
+												class="min-h-11 min-w-11 px-2 text-xs {heightUnit === opt.v
 													? 'bg-ink text-paper'
 													: 'text-steel hover:text-ink'}"
 											>
@@ -1094,6 +1124,7 @@
 										<input
 											type="number"
 											bind:value={heightFt}
+											oninput={pinHeightUnit}
 											aria-label="Height in feet"
 											placeholder="5"
 											class="tabular w-full min-w-0 rounded-xl border border-hairline bg-paper px-3 py-3 text-sm"
@@ -1102,6 +1133,7 @@
 										<input
 											type="number"
 											bind:value={heightIn}
+											oninput={pinHeightUnit}
 											aria-label="Height in additional inches"
 											placeholder="9"
 											class="tabular w-full min-w-0 rounded-xl border border-hairline bg-paper px-3 py-3 text-sm"
@@ -1112,6 +1144,7 @@
 									<input
 										type="number"
 										bind:value={heightInput}
+										oninput={pinHeightUnit}
 										aria-label="Height in centimetres"
 										placeholder="178"
 										class="tabular mt-1 w-full min-w-0 rounded-xl border border-hairline bg-paper px-3 py-3 text-sm"
@@ -1213,7 +1246,7 @@
 									type="button"
 									onclick={() => openCalendar(startFieldEl)}
 									aria-label="Pick the start date from a calendar"
-									class="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg bg-paper text-steel hover:bg-sunken hover:text-ink"
+									class="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg bg-paper text-steel hover:bg-sunken hover:text-ink"
 								>
 									<svg
 										viewBox="0 0 24 24"
@@ -1246,7 +1279,7 @@
 							type="button"
 							onclick={() => openCalendar(raceDateEl)}
 							aria-label="Pick the race date from a calendar"
-							class="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg bg-paper text-steel hover:bg-sunken hover:text-ink"
+							class="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg bg-paper text-steel hover:bg-sunken hover:text-ink"
 						>
 							<svg
 								viewBox="0 0 24 24"
@@ -1349,13 +1382,13 @@
 					<div class="grid gap-4">
 						<div class="rounded-xl border border-hairline bg-paper p-4">
 							<p class="tabular text-xs uppercase tracking-widest text-steel">Days you can train</p>
-							<div class="mt-2 flex justify-between gap-1">
+							<div class="mt-2 flex flex-wrap justify-between gap-0.5">
 								{#each DAY_INITIALS as initial, d (d)}
 									<button
 										type="button"
 										aria-pressed={days.includes(d)}
 										onclick={() => toggleDay(d)}
-										class="tabular flex h-12 flex-1 items-center justify-center rounded-lg text-sm transition-colors {days.includes(d)
+										class="tabular flex h-12 min-w-11 flex-1 items-center justify-center rounded-lg text-sm transition-colors {days.includes(d)
 											? 'bg-ink font-bold text-paper'
 											: 'border border-hairline text-steel hover:border-steel'}"
 									>
@@ -1546,13 +1579,13 @@
 							{#each [...crossTraining, ...(customActivity.trim() ? ['custom'] : [])] as key (key)}
 								<div>
 									<p class="text-sm font-medium">{crossLabel(key)}</p>
-									<div class="mt-1 flex justify-between gap-1">
+									<div class="mt-1 flex flex-wrap justify-between gap-0.5">
 										{#each DAY_INITIALS as initial, d (d)}
 											<button
 												type="button"
 												aria-pressed={(crossSchedule[key] ?? []).includes(d)}
 												onclick={() => toggleCrossDay(key, d)}
-												class="tabular flex h-11 flex-1 items-center justify-center rounded-lg text-sm transition-colors {(crossSchedule[key] ?? []).includes(
+												class="tabular flex h-11 min-w-11 flex-1 items-center justify-center rounded-lg text-sm transition-colors {(crossSchedule[key] ?? []).includes(
 													d,
 												)
 													? 'bg-ink font-bold text-paper'
