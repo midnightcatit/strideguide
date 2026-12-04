@@ -21,11 +21,21 @@ components collapse into one `PageHeader`.
 - **One type scale.** `.page-title` (`font-display`, 1.5rem, bold),
   `.section-title` (`font-display`, 1.125rem, semibold), `.card-title`
   (`font-display`, 1rem, semibold), `.eyebrow` (the small caps label:
-  `--font-data`, 0.75rem, uppercase, `tracking-widest`, steel) and `.divider`
+  `--font-body`, 0.75rem, uppercase, `tracking-widest`, steel) and `.divider`
   (a hairline top border with a 1.5rem block margin). They are plain classes,
   not `@utility`, so they win over a Tailwind class on the same element, and
   their sizes, weights and line heights match the utilities they replace, so a
   call site swaps over with no visual change.
+- **Eyebrows are body type, not mono.** `.eyebrow` uses `--font-body`, not
+  `--font-data`. The design-industry standard for an overline is the primary
+  typeface with letter-spacing (Material, Apple, Atlassian and Carbon all set
+  them this way), and mono is reserved for data and never for prose, which is
+  also the repo's own writing rule. A value that needs to align asks for
+  `tabular` on its own. This also ends the split the migration had created:
+  six labels became mono that were body type before the pass, while the
+  component eyebrows were already mono, so the same role sat in two fonts.
+  Recorded here as a call, not a patch: switching the utility changes every
+  eyebrow at once.
 - **Section titles are semibold.** `text-lg font-bold`, `text-lg font-semibold`
   and `text-base font-bold` all resolve to one weight, so the section role
   reads the same across pages.

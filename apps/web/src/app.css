@@ -521,9 +521,16 @@ summary,
 	line-height: calc(1.5 / 1);
 	font-weight: 600;
 }
-/* The small caps label above a title or heading. Mono, like any data label. */
+/*
+ * The small caps label above a title or heading. Body type, not mono: the
+ * design-industry standard for an overline is the primary face with tracking
+ * (Material, Apple, Atlassian, Carbon all do this), and the repo rule is that
+ * mono is for data and never for prose. A value that must align asks for
+ * .tabular on its own; tabular numerals stay on here so a label that counts
+ * never jitters between renders.
+ */
 .eyebrow {
-	font-family: var(--font-data);
+	font-family: var(--font-body);
 	font-variant-numeric: tabular-nums slashed-zero;
 	font-size: 0.75rem;
 	line-height: calc(1 / 0.75);
