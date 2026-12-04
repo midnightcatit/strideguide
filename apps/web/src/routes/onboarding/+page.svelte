@@ -1643,13 +1643,20 @@
 		<p class="shrink-0 pt-3 text-sm text-signal-ink">{error}</p>
 	{/if}
 
-	<!-- Action bar, in the flow: the step body above it takes the height left
-	     over, so the bar never covers an answer and never needs the page to
-	     scroll to reach it. It bleeds to the shell's edges like the header above. -->
-	<div class="-mx-4 shrink-0 border-t border-hairline bg-paper/95 px-4 backdrop-blur">
+	<!-- Action bar, pinned to the bottom of the viewport: the step body above it
+	     takes the height left over and is the only scroller, so the bar never
+	     covers an answer and never rides up with the content. sticky is a safety
+	     net for a browser whose visible viewport is shorter than dvh (an iOS
+	     toolbar, an in-app web view), where the shell can grow past the screen
+	     and the in-flow bar would scroll away. It bleeds to the shell's edges
+	     like the header above, and its own bottom padding keeps the safe-area
+	     inset under the buttons. -->
+	<div
+		class="sticky bottom-0 z-20 -mx-4 shrink-0 border-t border-hairline bg-paper/95 px-4 backdrop-blur"
+	>
 		<div
-			class="flex items-center gap-3 py-3"
-			style="padding-bottom: calc(0.75rem + env(safe-area-inset-bottom))"
+			class="flex items-center gap-3 pt-4"
+			style="padding-bottom: calc(1rem + env(safe-area-inset-bottom))"
 		>
 			{#if stepIndex > 0}
 				<button
