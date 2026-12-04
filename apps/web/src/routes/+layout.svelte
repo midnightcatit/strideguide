@@ -306,7 +306,7 @@
 			id="main"
 			tabindex="-1"
 			class="outline-none {onboarding
-				? 'flex min-h-0 w-full max-w-5xl flex-1 flex-col mx-auto px-4 py-6'
+				? 'flex min-h-0 w-full max-w-5xl flex-1 flex-col mx-auto px-4 pt-6'
 				: fullscreen
 					? 'flex flex-1 flex-col'
 					: bleed
