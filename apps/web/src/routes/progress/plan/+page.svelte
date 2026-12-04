@@ -61,13 +61,17 @@
 		recovery: 0.2,
 	};
 	const phaseSegments = $derived.by(() => {
-		const segs: { phase: string; count: number }[] = [];
-		for (const w of weeks) {
+		const segs: { phase: string; count: number; start: number; end: number }[] = [];
+		weeks.forEach((w, i) => {
 			const ph = w.phase ?? 'base';
 			const last = segs[segs.length - 1];
-			if (last && last.phase === ph) last.count++;
-			else segs.push({ phase: ph, count: 1 });
-		}
+			if (last && last.phase === ph) {
+				last.count++;
+				last.end = i;
+			} else {
+				segs.push({ phase: ph, count: 1, start: i, end: i });
+			}
+		});
 		return segs;
 	});
 	const phaseBars = $derived(
@@ -76,6 +80,26 @@
 			value: s.count,
 			opacity: PHASE_OPACITY[s.phase] ?? 0.4,
 		})),
+	);
+
+	// One legend row per phase, tied to its bar segment: the swatch repeats the
+	// segment's own strength (the same PHASE_OPACITY over TRAINING_LOAD), the
+	// week span places it in the plan, and the dates say when it runs. Rows stay
+	// in plan order, so reading down the list follows the bar left to right.
+	const phaseLegend = $derived(
+		phaseSegments.map((s) => {
+			const first = weeks[s.start]!;
+			const last = weeks[s.end]!;
+			const weekSpan =
+				s.count === 1 ? `week ${first.weekNumber}` : `weeks ${first.weekNumber}–${last.weekNumber}`;
+			return {
+				phase: s.phase,
+				start: s.start,
+				opacity: PHASE_OPACITY[s.phase] ?? 0.4,
+				weekSpan,
+				dates: weekRange(first.startDate, last.endDate),
+			};
+		}),
 	);
 
 	const targetDate = $derived(plan?.goal?.targetDate ?? null);
@@ -227,9 +251,22 @@
 			<SectionHeader id="pl-phases" eyebrow="Phases" meta="{totalWeeks} weeks" />
 			<Card>
 				<ProportionBar segments={phaseBars} color={TRAINING_LOAD} height={10} ariaLabel="Plan phases, base to recovery" />
-				<ul class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-steel">
-					{#each phaseSegments as s (s.phase)}
-						<li class="tabular capitalize">{s.phase} · {s.count} {s.count === 1 ? 'week' : 'weeks'}</li>
+				<ul class="mt-3 space-y-1.5">
+					{#each phaseLegend as s (s.start)}
+						<li class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+							<span class="flex min-w-0 items-center gap-2">
+								<span
+									class="h-3 w-3 shrink-0 rounded-sm"
+									style="background: {TRAINING_LOAD}; opacity: {s.opacity}"
+									aria-hidden="true"
+								></span>
+								<span class="font-medium capitalize">{s.phase}</span>
+								<span class="tabular text-steel">{s.weekSpan}</span>
+							</span>
+							{#if s.dates}
+								<span class="tabular ml-auto shrink-0 text-steel">{s.dates}</span>
+							{/if}
+						</li>
 					{/each}
 				</ul>
 				<p class="mt-2 text-xs text-steel">Base and recovery are the faintest steps, peak the strongest, so the bar reads as one block loading up, then easing after the race.</p>
