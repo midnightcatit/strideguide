@@ -7,6 +7,7 @@
 	import { prefs, setPersonal, setVitals } from '$lib/prefs.svelte';
 	import { api, type ConnectionStatus } from '$lib/api';
 	import { formatIsoDay } from '$lib/plan';
+	import { vitalsSummaryLine } from '$lib/vitals';
 	import type { HealthDay } from '@strideguide/shared/plan';
 
 	// The linked-device state comes from the server, not from a value captured at
@@ -114,15 +115,18 @@
 		}
 	});
 
-	// The saved vitals as one muted line, so the stored numbers stay visible
-	// beside the fields while the draft is being edited.
-	const vitalsSummary = $derived.by(() => {
-		const bits: string[] = [];
-		if (saved.height) bits.push(`${saved.height} ${prefs.units === 'imperial' ? 'in' : 'cm'}`);
-		if (saved.weight) bits.push(`${saved.weight} ${prefs.units === 'imperial' ? 'lb' : 'kg'}`);
-		if (saved.restingHr) bits.push(`${saved.restingHr} bpm`);
-		return bits.length ? bits.join(' · ') : 'Not set';
-	});
+	// The vitals as one muted line, so the values in effect stay visible beside
+	// the fields while the draft is being edited. A Google Health reading owns
+	// resting heart rate, so the line shows it rather than a stale stored number.
+	const vitalsSummary = $derived(
+		vitalsSummaryLine({
+			height: saved.height,
+			weight: saved.weight,
+			restingHr: saved.restingHr,
+			units: prefs.units,
+			reading: synced,
+		}),
+	);
 
 	let saving = $state(false);
 
