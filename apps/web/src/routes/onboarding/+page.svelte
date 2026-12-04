@@ -970,10 +970,10 @@
 					></path>
 				</svg>
 			</div>
-			<p class="sg-done-item tabular mt-6 text-xs uppercase tracking-widest text-steel" style="--i: 0">
+			<p class="sg-done-item mt-6 eyebrow" style="--i: 0">
 				{draft.weeks.length} weeks ready
 			</p>
-			<h1 class="sg-done-item font-display mt-2 text-3xl font-bold tracking-tight" style="--i: 1">
+			<h1 class="sg-done-item page-title mt-2" style="--i: 1">
 				Your plan is built
 			</h1>
 			<p class="sg-done-item mt-3 text-sm leading-relaxed text-steel" style="--i: 2">
@@ -991,8 +991,8 @@
 		</section>
 	{:else if showConnect}
 		<section class="mx-auto max-w-xl">
-			<p class="tabular text-xs uppercase tracking-widest text-steel">One last thing</p>
-			<h1 class="font-display mt-1 text-2xl font-bold">Your plan is ready</h1>
+			<p class="eyebrow">One last thing</p>
+			<h1 class="page-title mt-1">Your plan is ready</h1>
 			<p class="mt-2 text-sm leading-relaxed text-steel">
 				Link Google Health to pull in the runs and rides you do outside the plan, so your real work counts and the plan stays honest. It opens Google in a new tab, so this page stays put.
 			</p>
@@ -1052,7 +1052,7 @@
 				<h1
 					bind:this={stepHeading}
 					tabindex="-1"
-					class="font-display min-w-0 flex-1 text-2xl font-bold outline-none"
+					class="page-title min-w-0 flex-1 outline-none"
 				>
 					{step.title}
 				</h1>
@@ -1096,7 +1096,7 @@
 						</label>
 						<div class="grid gap-3">
 							<div class="flex items-center justify-between gap-2">
-								<p class="tabular text-xs uppercase tracking-widest text-steel">Vitals, optional</p>
+								<p class="eyebrow">Vitals, optional</p>
 								<InfoButton
 									term="Vitals"
 									definition="Stored to tune the plan by pace and heart-rate zones. Never shown to anyone else."
@@ -1386,7 +1386,7 @@
 				{:else if step.id === 'days'}
 					<div class="grid gap-4">
 						<div class="rounded-xl border border-hairline bg-paper p-4">
-							<p class="tabular text-xs uppercase tracking-widest text-steel">Days you can train</p>
+							<p class="eyebrow">Days you can train</p>
 							<div class="mt-2 flex flex-wrap justify-between gap-0.5">
 								{#each DAY_INITIALS as initial, d (d)}
 									<button
@@ -1406,7 +1406,7 @@
 
 						<div class="rounded-xl border border-hairline bg-paper p-4">
 							<div class="flex items-start justify-between gap-2">
-								<p class="tabular text-xs uppercase tracking-widest text-steel">Block out time</p>
+								<p class="eyebrow">Block out time</p>
 								<InfoButton
 									term="Block out time"
 									definition="Optional. Block the hours you are usually free: unpicked days are dimmed, and a training day with no window counts as any time. Skip it entirely and any time on a training day is open."
@@ -1427,7 +1427,7 @@
 						</div>
 					</div>
 				{:else if step.id === 'equipment'}
-					<p class="tabular text-xs uppercase tracking-widest text-steel">Your setup</p>
+					<p class="eyebrow">Your setup</p>
 					<p class="mt-1 text-xs text-steel">Pick the kind of strength work you want. This shapes each session.</p>
 					<div class="mt-2 grid gap-2">
 						{#each EQUIPMENT as opt (opt.v)}
@@ -1445,7 +1445,7 @@
 						{/each}
 					</div>
 					{#if equipment !== 'bodyweight'}
-						<p class="tabular mt-5 text-xs uppercase tracking-widest text-steel">What you have</p>
+						<p class="mt-5 eyebrow">What you have</p>
 						<p class="mt-1 text-xs text-steel">Now tick the kit that is really there when you train. Leave it blank to use everything the setup allows.</p>
 						<div class="mt-2 flex flex-wrap gap-2">
 							{#each EQUIPMENT_ITEMS as item (item.v)}
@@ -1466,7 +1466,7 @@
 						</div>
 					{/if}
 					{#if equipment === 'machines' || equipment === 'both' || equipment === 'full-gym'}
-						<p class="tabular mt-5 text-xs uppercase tracking-widest text-steel">Your gym</p>
+						<p class="mt-5 eyebrow">Your gym</p>
 						<p class="mt-1 text-xs text-steel">Optional. Pick your gym chain and we match your setup. Change it any time in Settings.</p>
 						<div class="mt-2 flex flex-wrap gap-2">
 							{#each GYM_PRESETS as gym (gym.id)}
@@ -1491,14 +1491,14 @@
 						</div>
 					{/if}
 				{:else if step.id === 'strength'}
-					<p class="tabular text-xs uppercase tracking-widest text-steel">Sessions a week</p>
+					<p class="eyebrow">Sessions a week</p>
 					<div class="mt-2 flex gap-2">
 						{#each [1, 2, 3] as n (n)}
 							<button type="button" aria-pressed={strengthDays === n} onclick={() => { strengthDays = n; tunedStrength = true; }} class="tabular flex h-12 flex-1 items-center justify-center rounded-lg text-sm transition-colors {strengthDays === n ? 'bg-ink font-bold text-paper' : 'border border-hairline text-steel hover:border-steel'}">{n}</button>
 						{/each}
 					</div>
 					<p class="mt-3 rounded-lg bg-sunken p-3 text-sm leading-relaxed text-steel">{recStrength.reason}</p>
-					<p class="tabular mt-5 text-xs uppercase tracking-widest text-steel">Time you can train in a day</p>
+					<p class="mt-5 eyebrow">Time you can train in a day</p>
 					<div class="mt-2 flex gap-2">
 						{#each [30, 45, 60] as n (n)}
 							<button type="button" aria-pressed={sessionMinutes === n} onclick={() => { sessionMinutes = n; tunedMinutes = true; }} class="tabular flex h-12 flex-1 items-center justify-center rounded-lg text-sm transition-colors {sessionMinutes === n ? 'bg-ink font-bold text-paper' : 'border border-hairline text-steel hover:border-steel'}">{n} min</button>
@@ -1512,14 +1512,14 @@
 				{:else if step.id === 'flexibility'}
 					<div class="grid gap-4">
 						<div class="rounded-xl border border-hairline bg-paper p-4">
-							<p class="tabular text-xs uppercase tracking-widest text-steel">Flexibility today</p>
+							<p class="eyebrow">Flexibility today</p>
 							<div class="mt-2 flex gap-2">
 								{#each [1, 2, 3, 4, 5] as n (n)}
 									<button type="button" aria-pressed={flexCurrent === n} onclick={() => (flexCurrent = n)} class="tabular flex h-12 flex-1 items-center justify-center rounded-lg text-sm transition-colors {flexCurrent === n ? 'bg-ink font-bold text-paper' : 'border border-hairline text-steel hover:border-steel'}">{n}</button>
 								{/each}
 							</div>
 							<p class="mt-1 text-xs text-steel">1 is tight, 5 is very flexible.</p>
-							<p class="tabular mt-4 text-xs uppercase tracking-widest text-steel">Goal flexibility</p>
+							<p class="mt-4 eyebrow">Goal flexibility</p>
 							<div class="mt-2 flex gap-2">
 								{#each [1, 2, 3, 4, 5] as n (n)}
 									<button type="button" aria-pressed={flexGoal === n} onclick={() => (flexGoal = n)} class="tabular flex h-12 flex-1 items-center justify-center rounded-lg text-sm transition-colors {flexGoal === n ? 'bg-ink font-bold text-paper' : 'border border-hairline text-steel hover:border-steel'}">{n}</button>
@@ -1530,7 +1530,7 @@
 
 						<div>
 							<div class="flex items-start justify-between gap-2">
-								<p class="tabular text-xs uppercase tracking-widest text-steel">Areas to cover</p>
+								<p class="eyebrow">Areas to cover</p>
 								<InfoButton
 									term="Areas to cover"
 									definition="Pick the areas you want mobility to reach, all that apply. The focus rotates across your picks, session to session, and a session covers more of them on weeks with fewer mobility sessions. Leave them off and we choose from your niggles, terrain and sports."
@@ -1580,7 +1580,7 @@
 					</label>
 					{#if crossTraining.length || customActivity.trim()}
 						<div class="mt-5 grid gap-4">
-							<p class="tabular text-xs uppercase tracking-widest text-steel">Which days?</p>
+							<p class="eyebrow">Which days?</p>
 							{#each [...crossTraining, ...(customActivity.trim() ? ['custom'] : [])] as key (key)}
 								<div>
 									<p class="text-sm font-medium">{crossLabel(key)}</p>

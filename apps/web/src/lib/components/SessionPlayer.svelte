@@ -360,7 +360,7 @@
 		</div>
 		{/if}
 		<h1 id={titleId} class="font-display mt-1 text-xl font-bold">{sessionLabel(session)}</h1>
-		<p class="tabular mt-1 text-xs uppercase tracking-widest text-steel">{eyebrow}</p>
+		<p class="mt-1 eyebrow">{eyebrow}</p>
 		<div class="mt-2 flex flex-wrap items-center gap-2">
 			<button
 				type="button"
@@ -408,7 +408,7 @@
 			</div>
 		{:else if isRestCard}
 			<div class="mt-6 rounded-xl border border-hairline bg-sunken p-6 text-center">
-				<p class="text-xs uppercase tracking-widest text-steel">
+				<p class="eyebrow">
 					Rest{current.rep ? ` · round ${current.rep}/${current.totalReps}` : ''}
 				</p>
 				<p class="tabular mt-1 text-4xl font-medium">{formatClock(remaining ?? 0)}</p>
@@ -429,7 +429,7 @@
 			<div class="relative mt-6 overflow-hidden rounded-xl border border-hairline bg-paper p-4">
 				<div class="absolute right-0 top-0 h-full w-1.5 bg-signal" aria-hidden="true"></div>
 				<div class="flex items-baseline justify-between">
-					<span class="tabular text-xs uppercase tracking-widest text-steel">
+					<span class="eyebrow">
 						{current.blockLabel ?? ''}{current.setNo ? ` · ${holdStep ? 'round' : 'set'} ${current.setNo}/${current.totalSets}` : ''}{current.rep ? ` · rep ${current.rep}/${current.totalReps}` : ''}
 					</span>
 					<span class="tabular text-xs uppercase tracking-widest text-signal-ink">{current.step.kind}</span>
@@ -525,7 +525,7 @@
 
 		<details class="mt-4">
 			<summary class="flex cursor-pointer list-none items-center justify-between">
-				<span class="tabular text-xs uppercase tracking-widest text-steel">Workout stages</span>
+				<span class="eyebrow">Workout stages</span>
 				<span class="tabular text-xs text-steel">{progress}</span>
 			</summary>
 			<ul class="mt-2 divide-y divide-hairline border-y border-hairline">

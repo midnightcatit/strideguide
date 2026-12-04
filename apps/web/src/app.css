@@ -490,6 +490,57 @@ summary,
 	background: var(--sunken);
 }
 
+/*
+ * Type roles. One definition per role, so a title or an eyebrow renders the
+ * same on every page instead of being re-typed inline. Sizes, weights and
+ * line heights match the Tailwind utilities they replace exactly, so swapping
+ * a call site over changes nothing visual. Plain classes (like .tabular above,
+ * not @utility), which means they win over any Tailwind class on the same
+ * element: a call site replaces its type classes rather than stacking them.
+ * Colour stays a separate decision, so a status-coloured eyebrow can keep its
+ * own colour class.
+ */
+/* The page's own name: the largest heading inside the app shell. */
+.page-title {
+	font-family: var(--font-display);
+	font-size: 1.5rem;
+	line-height: calc(2 / 1.5);
+	font-weight: 700;
+}
+/* A titled block inside a page: dialogs, admin panels, legal sections. */
+.section-title {
+	font-family: var(--font-display);
+	font-size: 1.125rem;
+	line-height: calc(1.75 / 1.125);
+	font-weight: 600;
+}
+/* A titled block small enough to sit inside a card or a sheet. */
+.card-title {
+	font-family: var(--font-display);
+	font-size: 1rem;
+	line-height: calc(1.5 / 1);
+	font-weight: 600;
+}
+/* The small caps label above a title or heading. Mono, like any data label. */
+.eyebrow {
+	font-family: var(--font-data);
+	font-variant-numeric: tabular-nums slashed-zero;
+	font-size: 0.75rem;
+	line-height: calc(1 / 0.75);
+	text-transform: uppercase;
+	letter-spacing: 0.1em;
+	color: var(--steel);
+}
+/*
+ * A rule between prose sections: hairline top border with the space-6 margins
+ * from docs/design-spacing.md on both sides. For list rows, divide-y is the
+ * idiom instead; a card that owns its own rhythm keeps its inline border.
+ */
+.divider {
+	border-top: 1px solid var(--hairline);
+	margin-block: 1.5rem;
+}
+
 :focus-visible {
 	outline: 2px solid var(--signal-ink);
 	outline-offset: 2px;
