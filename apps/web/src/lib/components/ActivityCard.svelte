@@ -39,7 +39,7 @@
 </script>
 
 <article
-	class="stage-card lift relative overflow-hidden rounded-xl border border-hairline bg-cool-wash p-4 sm:p-5 {onOpen
+	class="stage-card lift relative h-full overflow-hidden rounded-xl border border-hairline bg-cool-wash p-4 sm:p-5 {onOpen
 		? 'shadow-[0_1px_3px_rgba(25,28,34,0.06)]'
 		: ''}"
 >

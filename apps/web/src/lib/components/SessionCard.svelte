@@ -9,6 +9,7 @@
 	import { isSkipped } from '$lib/skipped.svelte';
 	import ModalityMark from '$lib/components/ModalityMark.svelte';
 	import { sessionWhyLine } from '$lib/sessionWhy';
+	import { sessionMoveLine } from '$lib/sessionMoves';
 	import { strengthPills } from '$lib/sessionPills';
 	import { sessionScheduleLabel } from '$lib/sessionSchedule';
 	import { categoryImage } from '$lib/categoryImage';
@@ -112,7 +113,10 @@
 				return 'Run';
 		}
 	});
-	const machines = $derived(p.blocks ?? []);
+	// The moves the session covers, as the card's one subtitle line on every
+	// modality. It falls back to the focus, then the category, so the line is
+	// never empty and every card carries it.
+	const moveLine = $derived(sessionMoveLine(session, p.focus ?? category));
 	// Facts that fit, as pills, so the card reads at a glance.
 	const pills = $derived.by(() => {
 		const out: { text: string }[] = [];
@@ -141,7 +145,8 @@
 	// The day and time the runner's preferences plan this for: the engine's own
 	// assigned start, or the window they saved for the day.
 	const when = $derived(sessionScheduleLabel(session.day, p.timeStart, prefs.schedule));
-	// One line for every card, so run and strength cards stay the same height.
+	// One subtitle line for every card, the session's moves, so every modality
+	// reads the same and the cards stay the same height.
 	const metaLine = $derived.by(() => {
 		if (logged) {
 			const sync = logged.pending ? ' · syncing' : '';
@@ -155,7 +160,7 @@
 		}
 		const parts: string[] = [];
 		if (when) parts.push(when);
-		if (isStrength && machines.length) parts.push(machines.map((m) => m.machine).join(' · '));
+		parts.push(moveLine);
 		return parts.join(' · ');
 	});
 	// One clause for the card, from the shared reason: the plan's own reason with
@@ -168,7 +173,7 @@
 </script>
 
 <article
-	class="stage-card lift relative overflow-hidden rounded-xl border p-4 sm:p-5 {logged
+	class="stage-card lift relative h-full overflow-hidden rounded-xl border p-4 sm:p-5 {logged
 		? 'bg-ok-wash'
 		: skipped
 			? 'bg-sunken'
@@ -254,7 +259,7 @@
 
 		<div class="mt-auto flex items-center gap-2 pt-3">
 			<span class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide {statusClass}">{statusLabel}</span>
-			{#if metaLine}<p class="tabular min-w-0 line-clamp-2 text-sm {logged ? 'text-ink' : 'text-steel'} sm:line-clamp-1">{metaLine}</p>{/if}
+			{#if metaLine}<p class="tabular min-h-10 min-w-0 line-clamp-2 text-sm {logged ? 'text-ink' : 'text-steel'} sm:min-h-5 sm:line-clamp-1">{metaLine}</p>{/if}
 		</div>
 	</div>
 
