@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
+	import CheckIcon from 'phosphor-svelte/lib/CheckIcon';
+	import ClockIcon from 'phosphor-svelte/lib/ClockIcon';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SettingsSaveBar from '$lib/components/SettingsSaveBar.svelte';
 	import SettingsDraftGuard from '$lib/components/SettingsDraftGuard.svelte';
@@ -306,9 +308,7 @@
 		{#if deviceConnected}
 			<div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-hairline px-4 py-2.5">
 				<span class="flex items-center gap-2 text-sm">
-					<svg class="h-4 w-4 text-signal-ink" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-						<path d="M5 10.5l3 3 7-7" />
-					</svg>
+					<CheckIcon class="h-4 w-4 text-signal-ink" weight="bold" aria-hidden="true" />
 					{device?.label ?? 'Google Health'} linked
 				</span>
 				<a href="/settings/connections" class="text-sm text-signal-ink hover:underline">Manage</a>
@@ -319,10 +319,7 @@
 				onclick={linkDevice}
 				class="mt-4 flex w-full items-center justify-center gap-2 rounded-md border border-hairline px-4 py-2.5 text-sm hover:border-signal hover:text-signal-ink"
 			>
-				<svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
-					<circle cx="10" cy="10" r="7" />
-					<path d="M10 6.5v3.5l2.5 1.5" />
-				</svg>
+				<ClockIcon class="h-4 w-4" aria-hidden="true" />
 				Link a device
 			</button>
 		{:else}

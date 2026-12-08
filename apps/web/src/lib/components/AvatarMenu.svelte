@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
+	import UserIcon from 'phosphor-svelte/lib/UserIcon';
 	import { avatarColorFor, initialFor } from '$lib/avatar';
 	import { menuPanel } from '$lib/motion';
 
@@ -78,10 +79,7 @@
 			{#if initial}
 				{initial}
 			{:else}
-				<svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-					<circle cx="10" cy="7.5" r="3" />
-					<path d="M4.5 16.5a5.5 5.5 0 0 1 11 0" />
-				</svg>
+				<UserIcon class="h-5 w-5" />
 			{/if}
 		</span>
 	</button>

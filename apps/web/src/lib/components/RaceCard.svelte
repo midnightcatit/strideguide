@@ -1,4 +1,7 @@
 <script lang="ts">
+	import FlagIcon from 'phosphor-svelte/lib/FlagIcon';
+	import CheckIcon from 'phosphor-svelte/lib/CheckIcon';
+
 	/**
 	 * The goal race day. Shown in place of the normal workout card, so the day
 	 * reads as the point the whole plan was built for.
@@ -24,10 +27,7 @@
 	<div class="relative">
 		<div class="flex items-center gap-2">
 			<span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-signal-ink text-paper" aria-hidden="true">
-				<svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-					<path d="M5 3v14" />
-					<path d="M5 4h9l-2 3 2 3H5" />
-				</svg>
+				<FlagIcon class="h-4 w-4" />
 			</span>
 			<p class="tabular text-xs uppercase tracking-widest text-signal-ink">Race day</p>
 		</div>
@@ -48,9 +48,7 @@
 	{:else if logged}
 		<p class="relative mt-4 flex items-center gap-2 text-sm font-medium text-signal-ink">
 			<span class="flex h-5 w-5 items-center justify-center rounded-full bg-signal-ink text-paper" aria-hidden="true">
-				<svg class="h-3 w-3" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-					<path d="M4 10.5l4 4 8-9" />
-				</svg>
+				<CheckIcon class="h-3 w-3" weight="bold" />
 			</span>
 			Result logged
 		</p>

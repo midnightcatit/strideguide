@@ -1,71 +1,51 @@
 <script lang="ts">
+	import type { Component } from 'svelte';
+	import WaveSineIcon from 'phosphor-svelte/lib/WaveSineIcon';
+	import RoadHorizonIcon from 'phosphor-svelte/lib/RoadHorizonIcon';
+	import GaugeIcon from 'phosphor-svelte/lib/GaugeIcon';
+	import PulseIcon from 'phosphor-svelte/lib/PulseIcon';
+	import ChartBarIcon from 'phosphor-svelte/lib/ChartBarIcon';
+	import MountainsIcon from 'phosphor-svelte/lib/MountainsIcon';
+	import WaveTriangleIcon from 'phosphor-svelte/lib/WaveTriangleIcon';
+	import TrendUpIcon from 'phosphor-svelte/lib/TrendUpIcon';
+	import BarbellIcon from 'phosphor-svelte/lib/BarbellIcon';
+	import PersonSimpleTaiChiIcon from 'phosphor-svelte/lib/PersonSimpleTaiChiIcon';
+	import LeafIcon from 'phosphor-svelte/lib/LeafIcon';
+	import PersonSimpleBikeIcon from 'phosphor-svelte/lib/PersonSimpleBikeIcon';
+	import PersonSimpleWalkIcon from 'phosphor-svelte/lib/PersonSimpleWalkIcon';
+	import CircleIcon from 'phosphor-svelte/lib/CircleIcon';
+
+	/**
+	 * The glyph a session draws for its type, so a card and its detail page read
+	 * the same shape. Each type takes the Phosphor icon that fits it best, and a
+	 * type with no entry falls back to a plain circle. The glyph is presentational
+	 * and hidden from assistive tech.
+	 */
 	let { type, size = 'h-4 w-4' }: { type: string; size?: string } = $props();
+
+	const ICONS: Record<string, Component> = {
+		easy: WaveSineIcon,
+		steady: WaveSineIcon,
+		progression: WaveSineIcon,
+		long: RoadHorizonIcon,
+		tempo: GaugeIcon,
+		threshold: PulseIcon,
+		interval: ChartBarIcon,
+		'race-pace': ChartBarIcon,
+		race: ChartBarIcon,
+		hills: MountainsIcon,
+		fartlek: WaveTriangleIcon,
+		strides: TrendUpIcon,
+		'machine-circuit': BarbellIcon,
+		'full-body-strength': BarbellIcon,
+		mobility: PersonSimpleTaiChiIcon,
+		recovery: LeafIcon,
+		'cross-train': PersonSimpleBikeIcon,
+		walk: PersonSimpleWalkIcon,
+		'walk-run': PersonSimpleWalkIcon,
+	};
+
+	const Icon = $derived(ICONS[type] ?? CircleIcon);
 </script>
 
-<svg
-	class={size}
-	viewBox="0 0 20 20"
-	fill="none"
-	stroke="currentColor"
-	stroke-width="1.6"
-	stroke-linecap="round"
-	stroke-linejoin="round"
-	aria-hidden="true"
->
-	{#if type === 'easy' || type === 'steady' || type === 'progression'}
-		<path d="M2.5 12q1.75-3.5 3.5 0t3.5 0t3.5 0t3.5 0" />
-	{:else if type === 'long'}
-		<path d="M3 15h14" />
-		<path d="M6.5 15a3.5 3.5 0 0 1 7 0" />
-	{:else if type === 'tempo'}
-		<path d="M3 12h3l1.5-5 2.5 9 2-6 1.5 2H17" />
-	{:else if type === 'threshold'}
-		<path d="M3 6c3.5 0 4 7 7 7" />
-		<path d="M3 13h3" />
-		<path d="M8 13h3" />
-		<path d="M13 13h4" />
-	{:else if type === 'interval' || type === 'race-pace' || type === 'race'}
-		<path d="M4 14V8" />
-		<path d="M7.5 14V5" />
-		<path d="M11 14V8" />
-		<path d="M14.5 14V5" />
-		<path d="M3 16h14" />
-	{:else if type === 'hills'}
-		<path d="M2.5 15l5-8 3.5 5 2-3 4.5 6z" />
-	{:else if type === 'fartlek'}
-		<path d="M3 12c1.5-4.5 2.5 3 4-1s2 3.5 3.5-2 2.5 2.5 3-1 1.5 1.5 3-1" />
-	{:else if type === 'strides'}
-		<path d="M4.5 14l2.5-3.5" />
-		<path d="M8.5 14l3.5-5" />
-		<path d="M12.5 14l4.5-6.5" />
-	{:else if type === 'machine-circuit' || type === 'full-body-strength'}
-		<path d="M4 8v4" />
-		<path d="M6.5 6.5v7" />
-		<path d="M13.5 6.5v7" />
-		<path d="M16 8v4" />
-		<path d="M6.5 10h7" />
-	{:else if type === 'mobility'}
-		<path d="M10 3.5v13" />
-		<path d="M7.5 6 10 3.5 12.5 6" />
-		<path d="M7.5 14 10 16.5 12.5 14" />
-		<path d="M3.5 10h2.5" />
-		<path d="M14 10h2.5" />
-	{:else if type === 'recovery'}
-		<path d="M5 15C5 8.5 10.5 4 16 4c0 5.5-4.5 11-11 11z" />
-		<path d="M5 15c2.5-3.5 5.5-6.5 9-9" />
-	{:else if type === 'cross-train'}
-		<circle cx="5.5" cy="14" r="2.8" />
-		<circle cx="14.5" cy="14" r="2.8" />
-		<path d="M5.5 14 9.5 8h4" />
-		<path d="M9.5 8 12 14" />
-		<path d="M13 8h2" />
-	{:else if type === 'walk' || type === 'walk-run'}
-		<circle cx="11" cy="4" r="1.6" />
-		<path d="M11 6.5v3.5l2.5 2.5" />
-		<path d="M11 10 8.5 13" />
-		<path d="M8.5 13l-1.5 4" />
-		<path d="M13.5 12.5 14 16" />
-	{:else}
-		<circle cx="10" cy="10" r="6.5" />
-	{/if}
-</svg>
+<Icon class={size} aria-hidden="true" />

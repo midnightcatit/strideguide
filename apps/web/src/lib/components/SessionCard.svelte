@@ -1,4 +1,6 @@
 <script lang="ts">
+	import CheckIcon from 'phosphor-svelte/lib/CheckIcon';
+	import SkipForwardIcon from 'phosphor-svelte/lib/SkipForwardIcon';
 	import type { ClientLog, ClientSession } from '$lib/plan';
 	import { formatDuration } from '$lib/plan';
 	import { fmtDistance, fmtPace, prefs, repSchemeLabel, sessionLabel } from '$lib/prefs.svelte';
@@ -209,16 +211,11 @@
 				</span>
 				{#if logged}
 					<span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ok text-paper" aria-label="Completed">
-						<svg class="h-3 w-3" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-							<path d="M4 10.5l4 4 8-9" />
-						</svg>
+						<CheckIcon class="h-3 w-3" weight="bold" aria-hidden="true" />
 					</span>
 				{:else if skipped}
 					<span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-steel text-paper" aria-label="Skipped">
-						<svg class="h-3 w-3" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-							<path d="M6 5l6 5-6 5z" />
-							<path d="M14 5v10" />
-						</svg>
+						<SkipForwardIcon class="h-3 w-3" weight="fill" aria-hidden="true" />
 					</span>
 				{/if}
 			</span>

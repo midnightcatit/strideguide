@@ -1,4 +1,6 @@
 <script lang="ts">
+	import CheckIcon from 'phosphor-svelte/lib/CheckIcon';
+
 	/**
 	 * The last day of a plan with no race, so the plan's end reads as the finish
 	 * line it is. It sits after the day's workouts and can be logged, the same as
@@ -38,9 +40,7 @@
 	<div class="relative">
 		<div class="flex items-center gap-2">
 			<span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ok text-paper" aria-hidden="true">
-				<svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-					<path d="M4 10.5l4 4 8-9" />
-				</svg>
+				<CheckIcon class="h-4 w-4" weight="bold" />
 			</span>
 			<p class="tabular text-xs uppercase tracking-widest text-ok-ink">Plan complete</p>
 		</div>
@@ -69,9 +69,7 @@
 	{:else if logged}
 		<p class="relative mt-4 flex items-center gap-2 text-sm font-medium text-ok-ink">
 			<span class="flex h-5 w-5 items-center justify-center rounded-full bg-ok text-paper" aria-hidden="true">
-				<svg class="h-3 w-3" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-					<path d="M4 10.5l4 4 8-9" />
-				</svg>
+				<CheckIcon class="h-3 w-3" weight="bold" />
 			</span>
 			Logged
 		</p>

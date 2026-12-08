@@ -4,6 +4,10 @@
 	import type { SessionWhy } from '@strideguide/shared';
 	import { SHORT_WHY, findDrill, findMove, mediaForMove, exerciseImageForName, withRestCards, type MachineExercise } from '@strideguide/shared/plan';
 	import { api } from '$lib/api';
+	import EyeIcon from 'phosphor-svelte/lib/EyeIcon';
+	import NotePencilIcon from 'phosphor-svelte/lib/NotePencilIcon';
+	import ArrowCounterClockwiseIcon from 'phosphor-svelte/lib/ArrowCounterClockwiseIcon';
+	import SkipForwardIcon from 'phosphor-svelte/lib/SkipForwardIcon';
 	import { collapseRests, type ClientBlock, type ClientLog, type ClientSession, type ClientStep } from '$lib/plan';
 	import { fmtDistance, fmtPaceBand, fmtStepDistance, sessionLabel } from '$lib/prefs.svelte';
 	import IntensityLadder from '$lib/components/IntensityLadder.svelte';
@@ -371,34 +375,21 @@
 			<!-- Controls -->
 			<div class="mt-4 flex gap-2">
 				<button type="button" aria-haspopup="dialog" onclick={() => (showPreview = true)} class="flex flex-1 flex-col items-center gap-1 rounded-xl border border-paper/15 px-1 py-2 text-paper/85 hover:border-paper hover:text-paper">
-					<svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-						<path d="M2.5 10S5 5.5 10 5.5 17.5 10 17.5 10 15 14.5 10 14.5 2.5 10 2.5 10z" />
-						<circle cx="10" cy="10" r="2.2" />
-					</svg>
+					<EyeIcon class="h-4 w-4" aria-hidden="true" />
 					<span class="text-[10px] uppercase tracking-wide">Preview</span>
 				</button>
 				<button type="button" aria-haspopup={asPage ? undefined : 'dialog'} onclick={openNotes} class="flex flex-1 flex-col items-center gap-1 rounded-xl border border-paper/15 px-1 py-2 text-paper/85 hover:border-paper hover:text-paper">
-					<svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-						<path d="M5 3.5h7l3 3v10H5z" />
-						<path d="M8 9h4" />
-						<path d="M8 12h4" />
-					</svg>
+					<NotePencilIcon class="h-4 w-4" aria-hidden="true" />
 					<span class="text-[10px] uppercase tracking-wide">Notes</span>
 				</button>
 				{#if !readOnly && skipped && onUnskip}
 					<button type="button" onclick={onUnskip} class="flex flex-1 flex-col items-center gap-1 rounded-xl border border-paper/15 px-1 py-2 text-paper/85 hover:border-paper hover:text-paper">
-						<svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-							<path d="M4 10a6 6 0 1 0 2-4.5" />
-							<path d="M4 4v3h3" />
-						</svg>
+						<ArrowCounterClockwiseIcon class="h-4 w-4" aria-hidden="true" />
 						<span class="text-[10px] uppercase tracking-wide">Un-skip</span>
 					</button>
 				{:else if !readOnly && !logged && onSkip}
 					<button type="button" onclick={onSkip} class="flex flex-1 flex-col items-center gap-1 rounded-xl border border-paper/15 px-1 py-2 text-paper/85 hover:border-paper hover:text-paper">
-						<svg class="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-							<path d="M5 5l6 5-6 5z" />
-							<path d="M13 5v10" />
-						</svg>
+						<SkipForwardIcon class="h-4 w-4" aria-hidden="true" />
 						<span class="text-[10px] uppercase tracking-wide">Skip</span>
 					</button>
 				{/if}

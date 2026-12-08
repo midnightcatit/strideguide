@@ -9,6 +9,20 @@ import type { Modality } from '$lib/plan';
 export type ModalityMarkKind = 'run' | 'walk' | 'strength' | 'stretch' | 'recovery' | 'cross-train';
 
 /**
+ * The Phosphor icon each mark draws, by the name of the component under
+ * `phosphor-svelte/lib`. Kept here as plain data so the mapping is the single
+ * source of truth and can be asserted without pulling Svelte into the tests.
+ */
+export const MODALITY_MARK_ICON: Record<ModalityMarkKind, string> = {
+	run: 'PersonSimpleRun',
+	walk: 'PersonSimpleWalk',
+	strength: 'Barbell',
+	stretch: 'PersonSimpleTaiChi',
+	recovery: 'Heartbeat',
+	'cross-train': 'PersonSimpleBike',
+};
+
+/**
  * The mark for a session, from its modality.
  *
  * Cross-training is stored under the recovery modality on the plan side, with

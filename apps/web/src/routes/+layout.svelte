@@ -1,8 +1,14 @@
 <script lang="ts">
 	import '../app.css';
 	import { onMount } from 'svelte';
+	import type { Component } from 'svelte';
 	import { page } from '$app/state';
 	import { goto, onNavigate } from '$app/navigation';
+	import SunHorizonIcon from 'phosphor-svelte/lib/SunHorizonIcon';
+	import CalendarBlankIcon from 'phosphor-svelte/lib/CalendarBlankIcon';
+	import ChartBarIcon from 'phosphor-svelte/lib/ChartBarIcon';
+	import SparkleIcon from 'phosphor-svelte/lib/SparkleIcon';
+	import CircleIcon from 'phosphor-svelte/lib/CircleIcon';
 	import { api } from '$lib/api';
 	import { loadPrefs, prefs, prefsState } from '$lib/prefs.svelte';
 	import { ensurePlan, reloadPlan } from '$lib/planStore.svelte';
@@ -58,6 +64,14 @@
 		{ href: '/progress', key: 'progress', label: 'Progress', active: page.url.pathname.startsWith('/progress') },
 		{ href: '/coach', key: 'coach', label: 'Coach', active: page.url.pathname.startsWith('/coach') },
 	]);
+
+	// The glyph for each tab key. A key with no entry falls back to a plain circle.
+	const TAB_ICONS: Record<string, Component> = {
+		today: SunHorizonIcon,
+		calendar: CalendarBlankIcon,
+		progress: ChartBarIcon,
+		coach: SparkleIcon,
+	};
 	// Empty on a top-level page (the header shows the mark); the trail otherwise.
 	const crumbs = $derived(
 		breadcrumbFor(page.url.pathname, page.url.searchParams.get('from')),
@@ -183,27 +197,8 @@
 </script>
 
 {#snippet tabIcon(key: string, size: string)}
-	<svg class={size} viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-		{#if key === 'today'}
-			<path d="M10 2.5a7.5 7.5 0 1 0 7.5 7.5" />
-			<circle cx="10" cy="10" r="2" fill="currentColor" stroke="none" />
-		{:else if key === 'calendar'}
-			<rect x="3" y="4.5" width="14" height="12" rx="1.5" />
-			<line x1="3" y1="8.5" x2="17" y2="8.5" />
-			<line x1="7" y1="3" x2="7" y2="6" />
-			<line x1="13" y1="3" x2="13" y2="6" />
-		{:else if key === 'coach'}
-			<circle cx="10" cy="10" r="7" />
-			<line x1="10" y1="3.5" x2="10" y2="7" />
-			<line x1="10" y1="13" x2="10" y2="16.5" />
-			<line x1="3.5" y1="10" x2="7" y2="10" />
-			<line x1="13" y1="10" x2="16.5" y2="10" />
-		{:else}
-			<rect x="3" y="12" width="3" height="5" />
-			<rect x="8.5" y="8" width="3" height="9" />
-			<rect x="14" y="4" width="3" height="13" />
-		{/if}
-	</svg>
+	{@const Icon = TAB_ICONS[key] ?? CircleIcon}
+	<Icon class={size} aria-hidden="true" />
 {/snippet}
 
 {#if isPublic}
