@@ -23,7 +23,6 @@
 	import StreakPreviewCard from '$lib/components/StreakPreviewCard.svelte';
 	import VolumePreviewCard from '$lib/components/VolumePreviewCard.svelte';
 	import HealthSummary from '$lib/components/HealthSummary.svelte';
-	import AdjustmentsCard from '$lib/components/AdjustmentsCard.svelte';
 	import PlanError from '$lib/components/PlanError.svelte';
 	import ProportionBar from '$lib/components/charts/ProportionBar.svelte';
 	import DrillCard from '$lib/components/DrillCard.svelte';
@@ -45,9 +44,10 @@
 	// uses, so opening Progress does not bypass it with its own fetch.
 	const health = $derived(healthFor(auth.user?.id ?? null, 30));
 
-	// The pace trend is the only chart on this page, and the only reason the chart
-	// library would be pulled into this route. It is loaded on demand, and only
-	// once there are enough points to draw, so the route's own chunk stays small.
+	// The pace trend is the only chart-library-backed chart in this route, and the
+	// only reason that library would be pulled in. It is loaded on demand, and
+	// only once there are enough points to draw, so the route's own chunk stays
+	// small. The volume preview draws its own SVG, so it needs no library.
 	type TrendComponent = (typeof import('$lib/components/charts/TimeSeriesCard.svelte'))['default'];
 	let Trend = $state<TrendComponent | null>(null);
 
@@ -351,23 +351,6 @@
 		</a>
 	</section>
 
-	<!-- The metric pages. Each card opens its full page. -->
-	<section aria-labelledby="p-pages">
-		<SectionHeader id="p-pages" eyebrow="Metric pages" />
-		<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-			<WeekPreviewCard
-				done={week.done}
-				planned={week.planned}
-				skipped={week.skipped}
-				percent={week.percent}
-				segments={week.segments}
-				from="/progress"
-			/>
-			<StreakPreviewCard {streak} trainedDays={logDays} skippedDays={skippedDaySet} {todayIso} from="/progress" />
-			<VolumePreviewCard current={volume.current} recent={volume.recent} upcoming={volume.upcoming} from="/progress" />
-		</div>
-	</section>
-
 	<!-- The drill-in surfaces. Each card opens its own page: the personal
 	     records, the all-time stats, and the achievements. Each shows a
 	     three-item preview, so the hub stays a hub rather than a full grid. -->
@@ -445,6 +428,23 @@
 			</Card>
 		</section>
 	{/if}
+
+	<!-- The metric pages. Each card opens its full page. -->
+	<section aria-labelledby="p-pages">
+		<SectionHeader id="p-pages" eyebrow="Metric pages" />
+		<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+			<WeekPreviewCard
+				done={week.done}
+				planned={week.planned}
+				skipped={week.skipped}
+				percent={week.percent}
+				segments={week.segments}
+				from="/progress"
+			/>
+			<StreakPreviewCard {streak} trainedDays={logDays} skippedDays={skippedDaySet} {todayIso} from="/progress" />
+			<VolumePreviewCard current={volume.current} recent={volume.recent} upcoming={volume.upcoming} from="/progress" />
+		</div>
+	</section>
 
 	{#if !hasLogs}
 		<Card class="mt-7">
@@ -579,6 +579,4 @@
 			{/if}
 		</Card>
 	</section>
-
-	<AdjustmentsCard />
 {/if}

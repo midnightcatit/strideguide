@@ -1,14 +1,15 @@
 <script lang="ts">
 	import DrillCard from './DrillCard.svelte';
-	import MiniBarStrip from '$lib/components/MiniBarStrip.svelte';
+	import VolumeLineChart from '$lib/components/charts/VolumeLineChart.svelte';
 	import ProportionBar from '$lib/components/charts/ProportionBar.svelte';
 	import { TRAINING_PROGRESS } from '$lib/chartPalette';
 	import { fmtDistance } from '$lib/prefs.svelte';
 	import { volumeStanding, volumeTrend, type WeekVolume } from '$lib/volume';
+	import type { VolumePoint } from '$lib/volumeSeries';
 
 	/**
 	 * Volume at a glance. The headline is this week's running distance read
-	 * against the plan's own target, with the week's phase beside it; the strip
+	 * against the plan's own target, with the week's phase beside it; the line
 	 * below is the shape of the recent completed weeks. Tapping opens the volume
 	 * page, which names the weeks, the target and the phase, and what is coming.
 	 * The number is planned running only, so a week with no target says so rather
@@ -34,6 +35,14 @@
 		const word = trend.direction === 'up' ? 'rising' : trend.direction === 'down' ? 'falling' : '';
 		return word ? `${span}, ${word}` : span;
 	});
+	// The recent completed weeks as the line's points. The plan's own week number
+	// is the tick, so the preview reads left to right as the block fills in.
+	const points = $derived<VolumePoint[]>(
+		recent.map((w) => ({ key: w.id, label: String(w.weekNumber), km: w.doneKm })),
+	);
+	const chartLabel = $derived(
+		`${recent.length === 1 ? 'Last week' : `Last ${recent.length} weeks`} of distance`,
+	);
 </script>
 
 <DrillCard href="/progress/volume" title="Volume" {from}>
@@ -67,8 +76,14 @@
 	{/if}
 
 	{#if recent.length}
-		<div class="mt-2.5" aria-hidden="true">
-			<MiniBarStrip values={recent.map((w) => w.doneKm)} color={TRAINING_PROGRESS} height={22} minBarRatio={0.14} />
+		<div class="mt-2">
+			<VolumeLineChart
+				points={points}
+				color={TRAINING_PROGRESS}
+				height={64}
+				formatY={(n) => fmtDistance(n)}
+				ariaLabel={chartLabel}
+			/>
 		</div>
 		<p class="tabular mt-1 text-[10px] text-steel">{trendCaption}</p>
 	{/if}
