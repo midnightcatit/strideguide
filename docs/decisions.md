@@ -60,6 +60,75 @@ See `packages/shared/src/prompt.ts` (the builder and the gate) and
 
 ---
 
+## The coach answers in scope, from the runner's own data, and cites what it used
+
+2026-12-08
+
+Decided: the coach becomes a focused feature rather than a general chat. The
+composer is pinned to the bottom of the viewport, the scope is stated and
+enforced in the API, every answer is grounded in real sources the app returns
+and shows, the prompt is hardened to the chore/prompt-hardening standard, and
+the page handles its real states.
+
+- **The composer is pinned to the bottom, the way a chat app holds it.** The
+  message list scrolls in the document above it, and the input and send button
+  are `position: fixed` to the viewport: above the phone tab bar and the home
+  indicator on a phone (`bottom: calc(3.5rem + env(safe-area-inset-bottom))`),
+  and at the screen edge from `sm` up, where the tab bar is gone. It is fixed
+  rather than sticky for the same reason the onboarding action bar is: the page
+  is a normal scrolling document, where sticky only pins while its container
+  reaches below the viewport, so it rode up on any scrolling step. A measured
+  spacer holds the composer's place in the flow so the last message never hides
+  under it (`apps/web/src/routes/coach/+page.svelte`).
+- **The scope lives in the API, not only the UI.** A new typed read,
+  `classifyScope` in `apps/api/src/lib/coach.ts`, asks Jev whether a message is a
+  running or training question about the runner's own plan and data. A confident
+  off-topic read returns a plain decline (`SCOPE_REPLY`) before the model is
+  called, so the model never sees an off-topic question. Like the safety read it
+  only acts when confident, so an unsure or unavailable read answers as usual.
+  The prompt also names the scope, as a second layer.
+- **Every answer is grounded and cites what it used.** `buildCoachContext`
+  shapes a fact block from data the app already holds: the goal and target date,
+  the plan's week count, current week and phase arc, the current week's sessions
+  with distance and intensity, recent logged runs and strength sessions,
+  imported activities, a short trend read (7-day volume against the 7 before,
+  recent pace and effort), and knowledge-base summaries for the plan's session
+  types. The route returns a `sources` list beside the reply, and the page shows
+  the sources under the answer ("Used: Your plan, week 5; Your last 8 logged
+  sessions; ..."). The prompt forbids any number the facts did not carry, so the
+  model narrates figures and never invents one.
+- **The prompt is hardened.** The system prompt now states the role (Stride, a
+  running and strength coach for one runner), the scope, the grounding contract
+  (facts only, name what is missing), an explicit output shape (two to four
+  short sentences, plain prose, no markdown), the runner's units, and the
+  writing rules through `WRITING_RULES`, with the reply run through
+  `sanitizeText`.
+- **The real states are handled, and the chat is explicitly session-only.** The
+  page has an empty state (starters and the scope note), a loading line, a
+  distinct rate-limited message, an error with a retry that re-sends the last
+  question in place, and a labeled decline and safety redirect. The conversation
+  is kept in `sessionStorage` for the life of the tab and the page says so ("This
+  chat is session-only. It clears when you close the app."), so nothing is
+  written to the server and no new table is needed.
+
+Why: the coach read as a gimmick because it pinned nothing, answered anything,
+grounded loosely, and showed no sources. A first-class chat needs the composer
+held at the bottom, a stated limit, answers tied to the runner's own plan and
+logs and the knowledge base with the sources visible, a prompt held to the same
+bar as the other AI paths, and honest handling of every state it can be in.
+
+Rules out: a composer that scrolls away with the content; an off-topic question
+reaching the model; an answer with a number the facts did not carry; an answer
+that does not name what it used; and a server-stored transcript the runner did
+not ask for.
+
+See `apps/api/src/lib/coach.ts`, `apps/api/src/routes/ai.ts`,
+`apps/web/src/routes/coach/+page.svelte` and `apps/web/src/lib/api.ts`. Tests:
+`apps/api/src/lib/coach.test.ts` (the scope read, the decline rule, the fact
+block and its figures, the empty case, and the prompt).
+
+---
+
 ## The product is renamed Stride, with the Spine S mark
 
 2026-12-08

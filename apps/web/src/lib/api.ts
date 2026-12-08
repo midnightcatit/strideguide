@@ -345,6 +345,28 @@ export interface AdminLoadShadow {
 	decisions: AdminLoadShadowDecision[];
 }
 
+/** One thing a coach answer leaned on, named for the runner. */
+export interface CoachSource {
+	kind: 'plan' | 'logs' | 'activities' | 'trends' | 'knowledge';
+	label: string;
+}
+
+/**
+ * The coach's answer for one message. `kind` is `answer` for a grounded reply,
+ * `declined` when the question was out of scope, and `safety` when it was
+ * redirected to a professional. A failed call resolves `ok: false` so the page
+ * can show a rate limit apart from a plain failure.
+ */
+export type CoachReply =
+	| {
+			ok: true;
+			reply: string;
+			kind: 'answer' | 'declined' | 'safety';
+			sources: CoachSource[];
+			model?: string;
+	  }
+	| { ok: false; reason: 'rate_limited' | 'unavailable' };
+
 export interface GeneratePlanInput {
 	goalProfileSlug: string;
 	targetDate?: string;
@@ -719,9 +741,24 @@ export const api = {
 	/** Delete the account and everything in it, then sign out on the server. */
 	deleteAccount: () => req<{ ok: boolean }>('/me', { method: 'DELETE' }),
 
-	chat: (message: string) =>
-		req<{ reply: string; model?: string }>('/ai/chat', {
-			method: 'POST',
-			body: JSON.stringify({ message }),
-		}),
+	/**
+	 * Ask the coach. Resolves a typed result rather than throwing, so the page
+	 * can tell a rate limit apart from a real failure: `kind` says whether the
+	 * reply is a grounded answer, an out-of-scope decline, or a safety redirect,
+	 * and `sources` names what the answer leaned on.
+	 */
+	chat: async (message: string): Promise<CoachReply> => {
+		try {
+			const r = await req<{
+				reply: string;
+				kind?: 'answer' | 'declined' | 'safety';
+				sources?: CoachSource[];
+				model?: string;
+			}>('/ai/chat', { method: 'POST', body: JSON.stringify({ message }) });
+			return { ok: true, reply: r.reply, kind: r.kind ?? 'answer', sources: r.sources ?? [], model: r.model };
+		} catch (e) {
+			if (e instanceof Error && e.message === 'rate_limited') return { ok: false, reason: 'rate_limited' };
+			return { ok: false, reason: 'unavailable' };
+		}
+	},
 };
