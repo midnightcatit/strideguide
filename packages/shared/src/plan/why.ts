@@ -3,12 +3,18 @@
  *
  * A session should be able to say why it is this workout, why it sits on this
  * day, and how it fits the runner's plan and goal. Every sentence here follows
- * from something the engine actually decided: the phase and week focus, the goal
- * and how far the race is, the session's role in the week, where the week sits
- * on the long-run arc, the week's volume intent, the sessions on the days either
- * side, and the runner's saved windows when one set a start time. Nothing is
- * invented. A part with nothing true to say is left out, so the interface can
- * fall back to the plain one-line purpose instead.
+ * from something the engine actually decided: the phase and week focus, the
+ * session's role in the week, where the week sits on the long-run arc, the
+ * week's volume intent, the sessions on the days either side, and the runner's
+ * saved windows when one set a start time. Nothing is invented. A part with
+ * nothing true to say is left out, so the interface can fall back to the plain
+ * one-line purpose instead.
+ *
+ * The race line is the one part the engine does NOT store. "Your Half Marathon
+ * is N weeks away" is phrased at render time by `raceLine` from the goal's name
+ * and target date, exactly as `ageFromBirthYear` derives an age from a stored
+ * birth year. The stored facts are the name and the date; the number is derived,
+ * so the sentence never freezes and every producer counts the same weeks.
  *
  * The week's own reason (composeWeekWhy) works the same way: what its phase is
  * for, how its volume moves, where its long run sits on the arc, and what comes
@@ -23,7 +29,7 @@
  * durations are time.
  */
 import type { PlannedSession } from './types';
-import type { SessionWhy, SessionWeekContext, SessionGoalContext } from '../types';
+import type { SessionWhy, SessionWeekContext } from '../types';
 
 /** The role a session plays in the week, from its type alone. */
 export type SessionRole =
@@ -89,8 +95,6 @@ export interface SessionWhyInput {
 	weekSessions?: PlannedSession[];
 	/** The week's shape, phase and long-run arc. Omit when there is none. */
 	week?: SessionWeekContext;
-	/** The goal and how far the race is. Omit for a goal with no race. */
-	goal?: SessionGoalContext;
 }
 
 /* ------------------------------- role line -------------------------------- */
@@ -283,12 +287,59 @@ function weekShapeText(week: SessionWeekContext): string | undefined {
 	return undefined;
 }
 
-function raceText(goal: SessionGoalContext): string | undefined {
-	if (goal.weeksToRace === undefined) return undefined;
-	if (goal.weeksToRace === 0) return 'This is race week.';
-	if (goal.weeksToRace > 0)
-		return `Your ${goal.name} is ${goal.weeksToRace} week${goal.weeksToRace === 1 ? '' : 's'} away.`;
-	return `Your ${goal.name} is behind you, so this week is easy.`;
+/**
+ * The whole completed weeks from `from` to the race day, or undefined when the
+ * goal has no usable target date. This is the one rounding every race line uses:
+ * completed weeks, so a race inside the week reads as race week and a race at
+ * the start of the next week reads as one week away (rounding would call a race
+ * six days out a week away). The day difference is the same one the live "days
+ * to race" count is built from, so the two never disagree.
+ */
+export function weeksToRace(from: string, targetDate?: string | null): number | undefined {
+	if (!targetDate) return undefined;
+	const fromMs = Date.parse(`${from}T00:00:00Z`);
+	const targetMs = Date.parse(`${targetDate}T00:00:00Z`);
+	if (!Number.isFinite(fromMs) || !Number.isFinite(targetMs)) return undefined;
+	return Math.floor(Math.round((targetMs - fromMs) / 86400000) / 7);
+}
+
+/**
+ * The race sentence, phrased from the stored goal facts at render time. The
+ * goal's name and target date are the stored facts; the week count is derived
+ * here (via `weeksToRace`), so the sentence never goes stale the way a stored
+ * number would. This is the same shape as `ageFromBirthYear` in units.ts: store
+ * the date, derive the number on read.
+ *
+ * `from` is the day the sentence is measured from. Callers pass the week's own
+ * start, so each week's sentence is right for that week and the goal's name and
+ * target date are the only stored facts. The race-week and behind-you branches
+ * are kept, phrased live.
+ */
+export function raceLine(
+	goal: { name: string; targetDate?: string | null },
+	from: string,
+): string | undefined {
+	const weeks = weeksToRace(from, goal.targetDate);
+	if (weeks === undefined) return undefined;
+	if (weeks === 0) return `This is race week for your ${goal.name}.`;
+	if (weeks > 0) return `Your ${goal.name} is ${weeks} week${weeks === 1 ? '' : 's'} away.`;
+	return `Your ${goal.name} is behind you, so the week stays easy.`;
+}
+
+/**
+ * Remove a race sentence that a plan built before the live line stored, so the
+ * same plan is never shown the sentence twice. It matches the forms the engine
+ * and the week template produced (the engine's `raceText` and the template's
+ * `raceClause`), and touches nothing else in the text.
+ */
+export function stripRaceLine(text: string): string {
+	return text
+		.replace(
+			/\s*(?:This is race week[^.]*\.|Your [^.]*? is \d+ weeks? away\.|Your [^.]*? is behind you, so [^.]*\.)\s*/g,
+			' ',
+		)
+		.replace(/\s{2,}/g, ' ')
+		.trim();
 }
 
 /**
@@ -307,19 +358,11 @@ function longRunArcText(session: PlannedSession, week: SessionWeekContext): stri
 	return isLong ? 'The long run is building toward its peak.' : undefined;
 }
 
-function planContext(
-	session: PlannedSession,
-	week?: SessionWeekContext,
-	goal?: SessionGoalContext,
-): string | undefined {
+function planContext(session: PlannedSession, week?: SessionWeekContext): string | undefined {
 	const parts: string[] = [];
 	if (week) {
 		const focus = week.focus ? ` ${week.focus}.` : '';
 		parts.push(`Week ${week.weekNumber} of ${week.totalWeeks}.${focus}`);
-	}
-	if (goal) {
-		const race = raceText(goal);
-		if (race) parts.push(race);
 	}
 	if (week) {
 		const shape = weekShapeText(week);
@@ -351,7 +394,7 @@ export function composeSessionWhy(input: SessionWhyInput): SessionWhy | undefine
 	const dayLine = start
 		? [dayBase, `It starts at ${start}, inside the window you saved.`].filter(Boolean).join(' ')
 		: dayBase;
-	const planLine = planContext(input.session, input.week, input.goal);
+	const planLine = planContext(input.session, input.week);
 	const out: SessionWhy = {};
 	if (roleLine) out.role = roleLine;
 	if (dayLine) out.dayReason = dayLine;

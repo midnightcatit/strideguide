@@ -318,13 +318,6 @@ export interface SessionWeekContext {
 	loadNote?: string;
 }
 
-/** The goal facts a session's reason is composed from. */
-export interface SessionGoalContext {
-	name: string;
-	/** Whole weeks from this week's start to race day. 0 is race week. */
-	weeksToRace?: number;
-}
-
 export interface SessionPrescription {
 	summary: string;
 	/** Easy / steady / hard band (drives the intensity ladder in the UI). */

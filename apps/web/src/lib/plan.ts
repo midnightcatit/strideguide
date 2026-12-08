@@ -167,6 +167,10 @@ export interface CurrentPlan {
 	} | null;
 	plan: {
 		id: string;
+		/** The plan row's version, bumped on each rebuild. */
+		version?: number;
+		/** When the plan row was generated. Used to stamp and check the plan cache. */
+		generatedAt?: string | null;
 		/**
 		 * The generation params. The engine's own warnings about how the plan was
 		 * shaped ride here when it left any, so a plan surface can show them.

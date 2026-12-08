@@ -4,7 +4,15 @@
  * as `narrationText`); while it is absent the page falls back to the short
  * stored summary, and then to the deterministic week reason composed from the
  * plan's own shape. A week is never blank: there is always a fallback.
+ *
+ * The race line ("Your Half Marathon is 6 weeks away") is not part of the stored
+ * text. It is phrased live from the goal's stored name and target date, and any
+ * race sentence an older plan stored is dropped first, so the counter moves with
+ * the calendar instead of freezing at generation.
  */
+
+import { raceLine, stripRaceLine } from '@strideguide/shared/plan';
+import type { RaceLineContext } from './sessionWhy';
 
 /** The week fields the blurb rule reads. */
 export interface NarrationWeekLike {
@@ -18,17 +26,23 @@ export interface NarrationWeekLike {
  * The paragraph to show for a week: the model's paragraph when it is there,
  * else the deterministic week reason composed from the plan's own shape (the
  * richer fallback), else the short stored summary with its leading "Week N:"
- * label stripped (the heading right above it already carries the number). Null
- * only when there is genuinely nothing to show.
+ * label stripped (the heading right above it already carries the number). When a
+ * goal and a `from` day are given, the live race line is appended. Null only
+ * when there is genuinely nothing to show.
  */
-export function weekBlurb(week: NarrationWeekLike, deterministic?: string | null): string | null {
+export function weekBlurb(
+	week: NarrationWeekLike,
+	deterministic?: string | null,
+	race?: RaceLineContext | null,
+): string | null {
 	const model = week.narrationText?.trim();
-	if (model) return model;
 	const fallback = deterministic?.trim();
-	if (fallback) return fallback;
 	const summary = week.summaryText?.trim();
-	if (summary) return summary.replace(/^Week\s+\d+\s*:\s*/i, '');
-	return null;
+	const raw = model || fallback || (summary ? summary.replace(/^Week\s+\d+\s*:\s*/i, '') : null);
+	const live = race?.goal && race.from ? raceLine(race.goal, race.from) : undefined;
+	const cleaned = raw ? stripRaceLine(raw) : undefined;
+	const out = [cleaned, live].filter((s): s is string => !!s).join(' ');
+	return out || null;
 }
 
 /**

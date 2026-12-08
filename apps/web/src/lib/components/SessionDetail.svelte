@@ -18,7 +18,7 @@
 	import { mergeSessionWhy } from '$lib/sessionWhy';
 	import { loadAdviceNote } from '$lib/strengthLoad';
 	import { isStarted } from '$lib/started.svelte';
-	import { store } from '$lib/planStore.svelte';
+	import { store, weekForSession, planProfileName } from '$lib/planStore.svelte';
 	import { prefs } from '$lib/prefs.svelte';
 	import { modal } from '$lib/actions';
 
@@ -54,6 +54,16 @@
 	} = $props();
 
 	const p = $derived(session.prescription ?? {});
+	// The race line is phrased live from the plan's stored goal and the session's
+	// own week start, so the count is never a frozen snapshot. Null when the plan
+	// has no race or the session is not on a stored week.
+	const raceContext = $derived.by(() => {
+		const goal = store.plan?.goal;
+		const name = planProfileName();
+		const from = weekForSession(session)?.startDate ?? null;
+		if (!goal?.targetDate || !name || !from) return null;
+		return { goal: { name, targetDate: goal.targetDate }, from };
+	});
 	/** The workout with rest cards explicit, so one shape reaches every view. */
 	const workout = $derived(withRestCards(p.workout));
 	const band = $derived(fmtPaceBand(p.targetPaceSecPerKm));
@@ -194,7 +204,7 @@
 	// on demand when the session is first opened, then cached on the server. The
 	// engine's structural reason shows instantly and stays as the fallback, so
 	// nothing ever blocks or shows an empty why.
-	const baseWhy = $derived(mergeSessionWhy(p));
+	const baseWhy = $derived(mergeSessionWhy(p, raceContext));
 	let serverWhy = $state<SessionWhy | null>(null);
 	let whyAskedFor = $state<string | null>(null);
 	$effect(() => {
@@ -431,6 +441,9 @@
 					<span class="rounded-full border border-hairline bg-sunken px-2.5 py-1 text-xs font-medium text-steel">{p.focus}</span>
 				{/if}
 			</div>
+			{#if p.targetPaceSecPerKm || p.targetZone}
+				<p class="mt-2 text-xs text-steel">Paces and zones are set when your plan is built, so they hold until the plan is rebuilt.</p>
+			{/if}
 			{#if p.summary}<p class="mt-3 text-sm text-steel">{p.summary}</p>{/if}
 			{#if p.why}
 				<p class="mt-3 rounded-lg bg-signal-wash p-3 text-sm leading-relaxed text-signal-ink">{p.why}</p>

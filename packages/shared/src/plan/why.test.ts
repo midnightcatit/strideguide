@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { composeSessionWhy, composeWeekWhy, sessionRole } from './why';
+import { composeSessionWhy, composeWeekWhy, raceLine, sessionRole, stripRaceLine, weeksToRace } from './why';
 import type { PlannedSession } from './types';
 import type { SessionWeekContext } from '../types';
 
@@ -91,15 +91,11 @@ describe('composeSessionWhy', () => {
 		expect(plain?.planContext).toBeUndefined();
 	});
 
-	it('names the goal and how far the race is', () => {
+	it('leaves the race line to the live render, never the stored reason', () => {
 		const easy = session({ type: 'easy', day: 1 });
-		const why = composeSessionWhy({
-			session: easy,
-			weekSessions: [easy],
-			week: buildWeek,
-			goal: { name: 'Half Marathon', weeksToRace: 7 },
-		});
-		expect(why?.planContext).toContain('Your Half Marathon is 7 weeks away.');
+		const why = composeSessionWhy({ session: easy, weekSessions: [easy], week: buildWeek });
+		expect(why?.planContext).toContain('Week 5 of 12');
+		expect(why?.planContext).not.toContain('weeks away');
 	});
 
 	it('says a start time came from the runner, when one was set', () => {
@@ -142,6 +138,58 @@ describe('composeSessionWhy', () => {
 		const why = composeSessionWhy({ session: mobility, weekSessions: [easy, mobility] });
 		expect(why?.role).toContain('hamstrings and calves');
 		expect(why?.dayReason).toBe('It pairs with the easy run you already have that day.');
+	});
+});
+
+describe('raceLine', () => {
+	// The audit's own example: 2026-12-08 to 2027-04-04 is 117 days, and the
+	// stored engine line used to read 17 while the week template read 16.
+	it('phrases the weeks live from the goal name and target date', () => {
+		expect(raceLine({ name: 'Half Marathon', targetDate: '2027-04-04' }, '2026-12-08')).toBe(
+			'Your Half Marathon is 16 weeks away.',
+		);
+	});
+
+	it('keeps the race-week and behind-you branches, phrased live', () => {
+		expect(raceLine({ name: 'Half Marathon', targetDate: '2026-12-14' }, '2026-12-08')).toBe(
+			'This is race week for your Half Marathon.',
+		);
+		expect(raceLine({ name: 'Half Marathon', targetDate: '2026-12-14' }, '2026-12-15')).toBe(
+			'Your Half Marathon is behind you, so the week stays easy.',
+		);
+	});
+
+	it('says nothing when the goal has no target date', () => {
+		expect(raceLine({ name: 'Half Marathon' }, '2026-12-08')).toBeUndefined();
+		expect(raceLine({ name: 'Half Marathon', targetDate: null }, '2026-12-08')).toBeUndefined();
+	});
+
+	it('counts completed weeks, the one rounding every race line uses', () => {
+		expect(weeksToRace('2026-12-08', '2026-12-14')).toBe(0); // 6 days out, race week
+		expect(weeksToRace('2026-12-08', '2026-12-15')).toBe(1); // 7 days out
+		expect(weeksToRace('2026-12-08', '2026-12-21')).toBe(1); // 13 days out
+		expect(weeksToRace('2026-12-08', '2026-12-22')).toBe(2); // 14 days out
+		expect(weeksToRace('2026-12-08')).toBeUndefined(); // no target date
+	});
+});
+
+describe('stripRaceLine', () => {
+	it('drops a race sentence an older plan stored, and keeps the rest', () => {
+		expect(
+			stripRaceLine('Week 1 of 19. Base: build aerobic volume. Your Half Marathon is 17 weeks away.'),
+		).toBe('Week 1 of 19. Base: build aerobic volume.');
+		expect(
+			stripRaceLine('This is a base week. This is race week for your Half Marathon. Keep it easy.'),
+		).toBe('This is a base week. Keep it easy.');
+		expect(
+			stripRaceLine('The weeks after the race stay easy. Your Half Marathon is behind you, so the week stays easy.'),
+		).toBe('The weeks after the race stay easy.');
+	});
+
+	it('touches nothing when there is no race sentence', () => {
+		expect(stripRaceLine('Week 1 of 19. Base: build aerobic volume.')).toBe(
+			'Week 1 of 19. Base: build aerobic volume.',
+		);
 	});
 });
 

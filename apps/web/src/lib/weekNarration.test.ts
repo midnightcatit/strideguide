@@ -26,6 +26,32 @@ describe('the week blurb rule', () => {
 	});
 });
 
+describe('the week blurb live race line', () => {
+	const goal = { name: 'Half Marathon', targetDate: '2027-04-04' };
+
+	it('appends the live race line to the stored paragraph', () => {
+		expect(
+			weekBlurb({ narrationText: 'This build week adds a hard session.' }, null, {
+				goal,
+				from: '2026-12-08',
+			}),
+		).toBe('This build week adds a hard session. Your Half Marathon is 16 weeks away.');
+	});
+
+	it('replaces a stored race sentence rather than repeating it', () => {
+		expect(
+			weekBlurb(
+				{
+					narrationText:
+						'This build week adds a hard session. Your Half Marathon is 17 weeks away.',
+				},
+				null,
+				{ goal, from: '2026-12-08' },
+			),
+		).toBe('This build week adds a hard session. Your Half Marathon is 16 weeks away.');
+	});
+});
+
 describe('the finalise state rule', () => {
 	it('is true only while the plan is pending', () => {
 		expect(isFinalising({ narrationState: 'pending' })).toBe(true);
