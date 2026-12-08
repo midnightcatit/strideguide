@@ -2,10 +2,8 @@
 	import { type ClientLog, type ClientSession, formatDuration, sessionTypeLabel } from '$lib/plan';
 	import { fmtDistance, sessionLabel } from '$lib/prefs.svelte';
 	import ModalityMark from '$lib/components/ModalityMark.svelte';
-	import ExerciseThumb from '$lib/components/ExerciseThumb.svelte';
 	import { isStarted } from '$lib/started.svelte';
 	import { isSkipped } from '$lib/skipped.svelte';
-	import { categoryImage } from '$lib/categoryImage';
 
 	let {
 		session,
@@ -55,10 +53,6 @@
 		if (!p.timeStart) return base;
 		return base ? `${p.timeStart} · ${base}` : p.timeStart;
 	});
-	// A static mark for the session's category, from the same source as the
-	// badge, so a "Mobility" card shows the stretching figure rather than the
-	// first move's library still. An absent modality shows the placeholder.
-	const image = $derived(categoryImage(session.modality, session.type));
 </script>
 
 <button
@@ -70,14 +64,11 @@
 			? 'bg-sunken'
 			: 'bg-paper'}"
 >
-	<span class="flex items-center gap-1.5 text-signal-ink">
-		<ModalityMark modality={session.modality} type={session.type} size="h-3.5 w-3.5" />
+	<span class="flex items-center text-signal-ink">
 		<span class="tabular truncate text-[10px] uppercase tracking-wide">{sessionTypeLabel(session.type)}</span>
 	</span>
 	<span class="mt-1 flex items-center gap-1.5">
-		{#if image}
-			<ExerciseThumb {image} alt="" size="h-5 w-5" rounded="rounded" />
-		{/if}
+		<ModalityMark modality={session.modality} type={session.type} size="h-5 w-5" />
 		<span class="font-display min-w-0 truncate text-sm font-semibold {skipped
 			? 'text-steel line-through decoration-2 decoration-steel/50'
 			: ''}">{sessionLabel(session)}</span>

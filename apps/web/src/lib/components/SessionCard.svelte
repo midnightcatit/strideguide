@@ -12,8 +12,6 @@
 	import { sessionMoveLine } from '$lib/sessionMoves';
 	import { strengthPills } from '$lib/sessionPills';
 	import { sessionScheduleLabel } from '$lib/sessionSchedule';
-	import { categoryImage } from '$lib/categoryImage';
-	import ExerciseThumb from '$lib/components/ExerciseThumb.svelte';
 
 	let {
 		session,
@@ -166,10 +164,6 @@
 	// One clause for the card, from the shared reason: the plan's own reason with
 	// the model's rewording where it passed the gate, the static amount note last.
 	const whyLine = $derived(sessionWhyLine(p));
-	// A static mark for the session's category, from the same source as the
-	// badge, so a "Mobility" card shows the stretching figure rather than the
-	// first move's library still. An absent modality shows the placeholder.
-	const image = $derived(categoryImage(session.modality, session.type));
 </script>
 
 <article
@@ -210,8 +204,7 @@
 				<IntensityLadder intensity={p.intensity} label={false} />
 			</span>
 			<span class="flex shrink-0 items-center gap-2">
-				<span class="flex items-center gap-1 rounded-full border border-badge bg-badge-wash px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-badge">
-					<ModalityMark modality={session.modality} type={session.type} size="h-3 w-3" />
+				<span class="flex items-center rounded-full border border-badge bg-badge-wash px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-badge">
 					{category}
 				</span>
 				{#if logged}
@@ -227,9 +220,7 @@
 		</div>
 
 		<div class="mt-1.5 flex items-center gap-2.5">
-			{#if image}
-				<ExerciseThumb {image} alt="" size="h-6 w-6" />
-			{/if}
+			<ModalityMark modality={session.modality} type={session.type} size="h-6 w-6" />
 			<h2 class="font-display min-w-0 truncate text-xl font-semibold leading-tight {skipped
 				? 'text-steel line-through decoration-2 decoration-steel/50'
 				: ''}">{sessionLabel(session)}</h2>

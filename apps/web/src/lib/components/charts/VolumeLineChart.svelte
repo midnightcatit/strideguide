@@ -23,7 +23,9 @@
 	} = $props();
 
 	const PAD = { top: 14, right: 10, bottom: 26, left: 44 };
-	const GRID_STEPS = 4;
+	// A compact chart (the volume preview, around 64px) draws fewer gridlines so
+	// the 10px axis labels never overlap; a full-height chart keeps four steps.
+	const gridSteps = $derived(height < 100 ? 2 : 4);
 	let width = $state(288);
 
 	const geom = $derived.by(() => {
@@ -61,9 +63,9 @@
 				? `${line} L${coords[coords.length - 1]!.x},${baseline} L${coords[0]!.x},${baseline} Z`
 				: '';
 
-		const grid = Array.from({ length: GRID_STEPS + 1 }, (_, k) => {
-			const gy = PAD.top + (k / GRID_STEPS) * plotH;
-			const value = yMax * (1 - k / GRID_STEPS);
+		const grid = Array.from({ length: gridSteps + 1 }, (_, k) => {
+			const gy = PAD.top + (k / gridSteps) * plotH;
+			const value = yMax * (1 - k / gridSteps);
 			return { y: gy, label: formatY(value) };
 		});
 
