@@ -3,6 +3,7 @@
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
+	import CalendarBlankIcon from 'phosphor-svelte/lib/CalendarBlankIcon';
 	import { VDOT_MAX, VDOT_MIN, pacesFromVdot, vdotFromRace } from '@strideguide/shared/plan';
 	import TimeInput from '$lib/components/TimeInput.svelte';
 	import ScheduleGrid from '$lib/components/ScheduleGrid.svelte';
@@ -1279,19 +1280,7 @@
 									aria-label="Pick the start date from a calendar"
 									class="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg bg-paper text-steel hover:bg-sunken hover:text-ink"
 								>
-									<svg
-										viewBox="0 0 24 24"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="2"
-										stroke-linecap="round"
-										stroke-linejoin="round"
-										class="h-5 w-5"
-										aria-hidden="true"
-									>
-										<rect x="3" y="5" width="18" height="16" rx="2"></rect>
-										<path d="M8 3v4M16 3v4M3 11h18"></path>
-									</svg>
+									<CalendarBlankIcon class="h-5 w-5" aria-hidden="true" />
 								</button>
 							</div>
 							<p class="text-xs text-steel">Up to {fmtShortDate(maxStartIso)}. Past dates are not allowed.</p>
@@ -1312,19 +1301,7 @@
 							aria-label="Pick the race date from a calendar"
 							class="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg bg-paper text-steel hover:bg-sunken hover:text-ink"
 						>
-							<svg
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								class="h-5 w-5"
-								aria-hidden="true"
-							>
-								<rect x="3" y="5" width="18" height="16" rx="2"></rect>
-								<path d="M8 3v4M16 3v4M3 11h18"></path>
-							</svg>
+							<CalendarBlankIcon class="h-5 w-5" aria-hidden="true" />
 						</button>
 					</div>
 				{:else if step.id === 'race'}

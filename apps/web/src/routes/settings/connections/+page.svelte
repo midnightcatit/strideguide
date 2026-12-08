@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import CircleNotchIcon from 'phosphor-svelte/lib/CircleNotchIcon';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import ConfirmSheet from '$lib/components/ConfirmSheet.svelte';
 	import { api, type ConnectionStatus } from '$lib/api';
@@ -170,10 +171,7 @@
 								class="flex items-center gap-2 rounded-md border border-hairline px-4 py-2.5 text-sm hover:border-signal hover:text-signal-ink disabled:opacity-60"
 							>
 								{#if syncingId === provider.id}
-									<svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-										<circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity="0.25"></circle>
-										<path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path>
-									</svg>
+									<CircleNotchIcon class="h-4 w-4 animate-spin" aria-hidden="true" />
 									Syncing
 								{:else}
 									Sync now

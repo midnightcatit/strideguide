@@ -1,4 +1,8 @@
 <script lang="ts">
+	import CaretUpIcon from 'phosphor-svelte/lib/CaretUpIcon';
+	import CaretDownIcon from 'phosphor-svelte/lib/CaretDownIcon';
+	import XIcon from 'phosphor-svelte/lib/XIcon';
+
 	/**
 	 * A weekly training-window grid: seven day columns, quarter-hour rows.
 	 *
@@ -750,18 +754,7 @@
 											: 'md:cursor-grab'}"
 										style="height: {strip}px"
 									>
-										<svg
-											viewBox="0 0 24 24"
-											fill="none"
-											stroke="currentColor"
-											stroke-width="2.5"
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											class="h-3 w-3"
-											aria-hidden="true"
-										>
-											<path d="M6 15l6-6 6 6" />
-										</svg>
+										<CaretUpIcon class="h-3 w-3" weight="bold" aria-hidden="true" />
 									</button>
 									<button
 										type="button"
@@ -796,18 +789,7 @@
 											: 'md:cursor-grab'}"
 										style="height: {strip}px"
 									>
-										<svg
-											viewBox="0 0 24 24"
-											fill="none"
-											stroke="currentColor"
-											stroke-width="2.5"
-											stroke-linecap="round"
-											stroke-linejoin="round"
-											class="h-3 w-3"
-											aria-hidden="true"
-										>
-											<path d="M6 9l6 6 6-6" />
-										</svg>
+										<CaretDownIcon class="h-3 w-3" weight="bold" aria-hidden="true" />
 									</button>
 								</div>
 							{/each}
@@ -872,18 +854,7 @@
 								aria-label={`Remove ${row.label}`}
 								class="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-steel hover:bg-danger/10 hover:text-danger focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal-ink"
 							>
-								<svg
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="2"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									class="h-4 w-4"
-									aria-hidden="true"
-								>
-									<path d="M18 6L6 18M6 6l12 12" />
-								</svg>
+								<XIcon class="h-4 w-4" aria-hidden="true" />
 							</button>
 						</div>
 					</li>

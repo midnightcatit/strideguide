@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { countdownEnabledFor, countdownSeconds, formatClock } from '@strideguide/shared/units';
 	import { goto } from '$app/navigation';
+	import PauseIcon from 'phosphor-svelte/lib/PauseIcon';
+	import PlayIcon from 'phosphor-svelte/lib/PlayIcon';
 	import { findDrill, findMove, mediaForMove, withRestCards } from '@strideguide/shared/plan';
 	import { onMount, onDestroy } from 'svelte';
 	import { expandSteps, type ClientSession, type ClientStep } from '$lib/plan';
@@ -465,10 +467,10 @@
 							class="flex flex-1 items-center justify-center gap-2 rounded-md bg-ink px-4 py-3 text-sm font-medium text-paper hover:opacity-90 disabled:opacity-60"
 						>
 							{#if running}
-								<svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="3" height="10" rx="1" /><rect x="11" y="5" width="3" height="10" rx="1" /></svg>
+								<PauseIcon class="h-4 w-4" weight="fill" aria-hidden="true" />
 								Pause
 							{:else}
-								<svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M7 5.5v9l8-4.5z" /></svg>
+								<PlayIcon class="h-4 w-4" weight="fill" aria-hidden="true" />
 								{elapsed > 0 ? 'Resume' : 'Start'}
 							{/if}
 						</button>

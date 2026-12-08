@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CheckIcon from 'phosphor-svelte/lib/CheckIcon';
 	import type { ClientActivity } from '$lib/plan';
 	import { activityModalityLabel, activityTitle, formatDurationSeconds } from '$lib/plan';
 	import { fmtDistance, fmtPace } from '$lib/prefs.svelte';
@@ -59,9 +60,7 @@
 			<span class="flex shrink-0 items-center gap-2">
 				<span class="rounded-full border border-badge bg-badge-wash px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-badge">{category}</span>
 				<span class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-ok text-paper" aria-label="Completed">
-					<svg class="h-3 w-3" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-						<path d="M4 10.5l4 4 8-9" />
-					</svg>
+					<CheckIcon class="h-3 w-3" weight="bold" aria-hidden="true" />
 				</span>
 			</span>
 		</div>

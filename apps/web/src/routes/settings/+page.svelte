@@ -1,6 +1,17 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import type { Component } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
+	import UserIcon from 'phosphor-svelte/lib/UserIcon';
+	import ChartBarIcon from 'phosphor-svelte/lib/ChartBarIcon';
+	import TargetIcon from 'phosphor-svelte/lib/TargetIcon';
+	import StarIcon from 'phosphor-svelte/lib/StarIcon';
+	import LinkIcon from 'phosphor-svelte/lib/LinkIcon';
+	import PaletteIcon from 'phosphor-svelte/lib/PaletteIcon';
+	import HouseIcon from 'phosphor-svelte/lib/HouseIcon';
+	import ShieldIcon from 'phosphor-svelte/lib/ShieldIcon';
+	import ShieldCheckIcon from 'phosphor-svelte/lib/ShieldCheckIcon';
+	import InfoIcon from 'phosphor-svelte/lib/InfoIcon';
 	import { getLandingTab, LANDING_TABS, prefs, type LandingTab } from '$lib/prefs.svelte';
 	import { GOAL_DEFAULTS } from '$lib/chartTheme';
 	import { auth, forgetUser } from '$lib/auth.svelte';
@@ -93,56 +104,56 @@
 			label: 'You',
 			value: youValue,
 			edit: true,
-			icon: 'M10 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 17c0-3 2.7-5 6-5s6 2 6 5',
+			icon: UserIcon,
 		},
 		{
 			href: '/settings/training',
 			label: 'Training',
 			value: trainingValue,
 			edit: true,
-			icon: 'M4 14V6M7.5 14V4M11 14v-8M14.5 14V4M3 16h12',
+			icon: ChartBarIcon,
 		},
 		{
 			href: '/settings/goals',
 			label: 'Daily goals',
 			value: goalsValue,
 			edit: true,
-			icon: 'M10 3.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM10 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+			icon: TargetIcon,
 		},
 		{
 			href: '/settings/favorites',
 			label: 'Favorites',
 			value: favoritesValue,
 			edit: true,
-			icon: 'M10 3.5l1.9 3.9 4.3.6-3.1 3 .7 4.3-3.8-2-3.8 2 .7-4.3-3.1-3 4.3-.6z',
+			icon: StarIcon,
 		},
 		{
 			href: '/settings/connections',
 			label: 'Connections',
 			value: connectionValue,
 			edit: true,
-			icon: 'M8 12a3 3 0 0 1 0-4l1.5-1.5a3 3 0 0 1 4.2 4.2L12.5 12M12 8a3 3 0 0 1 0 4l-1.5 1.5a3 3 0 0 1-4.2-4.2L7.5 8',
+			icon: LinkIcon,
 		},
 		{
 			href: '/settings/appearance',
 			label: 'Appearance',
 			value: THEME_LABEL[theme],
 			edit: true,
-			icon: 'M10 3.5a6.5 6.5 0 1 0 0 13c1 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1-.3-.3-.4-.6-.4-1 0-.8.7-1.5 1.5-1.5h.8a2.5 2.5 0 0 0 2.5-2.5C15.5 6 13 3.5 10 3.5z',
+			icon: PaletteIcon,
 		},
 		{
 			href: '/settings/landing',
 			label: 'Start tab',
 			value: landingLabel,
 			edit: true,
-			icon: 'M3.5 9.5 10 3.5l6.5 6M5.5 9v7.5h9V9',
+			icon: HouseIcon,
 		},
 		{
 			href: '/settings/account',
 			label: 'Account',
 			value: auth.user?.email ?? 'Not signed in',
 			edit: true,
-			icon: 'M10 3.5l6 2.5v4c0 3.5-2.5 6.2-6 7-3.5-.8-6-3.5-6-7v-4z',
+			icon: ShieldIcon,
 		},
 		...(isAdmin
 			? [
@@ -151,7 +162,7 @@
 						label: 'Admin',
 						value: 'Users and system status',
 						edit: false,
-						icon: 'M10 3.5l5.5 2.2v4.3c0 3.2-2.3 5.6-5.5 6.5-3.2-.9-5.5-3.3-5.5-6.5V5.7zM7.6 10l1.8 1.8 3.2-3.6',
+						icon: ShieldCheckIcon,
 					},
 				]
 			: []),
@@ -160,7 +171,7 @@
 			label: 'About',
 			value: 'What this is and the version',
 			edit: false,
-			icon: 'M10 4.5v.5M10 8.5v7',
+			icon: InfoIcon,
 		},
 	]);
 
@@ -179,11 +190,10 @@
 
 <nav class="divide-y divide-hairline border-y border-hairline" aria-label="Settings sections">
 	{#each rows as row (row.href)}
+		{@const Icon = row.icon}
 		<a href={row.href} class="flex items-center gap-4 py-4">
 			<span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sunken text-ink" aria-hidden="true">
-				<svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-					<path d={row.icon} />
-				</svg>
+				<Icon class="h-5 w-5" />
 			</span>
 			<span class="min-w-0 flex-1">
 				<span class="font-display block font-medium">{row.label}</span>
