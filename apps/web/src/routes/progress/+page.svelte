@@ -22,11 +22,24 @@
 	import WeekPreviewCard from '$lib/components/WeekPreviewCard.svelte';
 	import StreakPreviewCard from '$lib/components/StreakPreviewCard.svelte';
 	import VolumePreviewCard from '$lib/components/VolumePreviewCard.svelte';
-	import CalendarPreviewCard from '$lib/components/CalendarPreviewCard.svelte';
 	import HealthSummary from '$lib/components/HealthSummary.svelte';
 	import AdjustmentsCard from '$lib/components/AdjustmentsCard.svelte';
 	import PlanError from '$lib/components/PlanError.svelte';
 	import ProportionBar from '$lib/components/charts/ProportionBar.svelte';
+	import DrillCard from '$lib/components/DrillCard.svelte';
+	import Badge from '$lib/components/Badge.svelte';
+	import { badgeIcon } from '$lib/badgeIcons';
+	import { buildLedger, planCounts } from '$lib/progressLedger';
+	import { personalRecords, type DistanceRecord } from '@strideguide/shared/records';
+	import { computeStats } from '@strideguide/shared/stats';
+	import {
+		computeAchievements,
+		type Achievement,
+		type AchievementCategory,
+	} from '@strideguide/shared/achievements';
+	import { formatClock } from '@strideguide/shared/units';
+	import { formatDurationSeconds, formatIsoDay } from '$lib/plan';
+	import MedalIcon from 'phosphor-svelte/lib/MedalIcon';
 
 	// The health summary reads from the shared cache, the same one the drill-down
 	// uses, so opening Progress does not bypass it with its own fetch.
@@ -201,6 +214,91 @@
 				});
 		}
 	});
+
+	// The three drill-in surfaces read the same ledger: the runner's own logs and
+	// the plan's sessions, turned into plain entries the shared modules read.
+	// Everything is derived, so an empty account opens on quiet, well-formed
+	// previews rather than a broken one.
+	const ledger = $derived(buildLedger(store.logs, store.plan?.weeks ?? []));
+	const records = $derived(
+		personalRecords(ledger.map((e) => ({ id: e.id, distanceKm: e.distanceKm, durationSec: e.durationSec }))),
+	);
+	const recordsEarned = $derived(records.filter((r) => r.earned).length);
+	// The preview shows the marquee distances, whether or not they are earned, so
+	// the card reads the same on a first visit and a hundred runs in.
+	const recordsPreview = $derived(
+		['5k', '10k', 'half']
+			.map((k) => records.find((r) => r.key === k))
+			.filter((r): r is DistanceRecord => !!r),
+	);
+	const stats = $derived(computeStats(ledger));
+	const statsPreview = $derived([
+		{ key: 'activities', icon: 'activities', label: 'Activities', value: String(stats.activities), earned: stats.activities > 0 },
+		{ key: 'distance', icon: 'distance', label: 'Distance', value: fmtDistance(stats.totalDistanceKm), earned: stats.totalDistanceKm > 0 },
+		{ key: 'time', icon: 'time', label: 'Time', value: formatDurationSeconds(stats.totalTimeSec), earned: stats.totalTimeSec > 0 },
+	]);
+	const planProgressCounts = $derived(planCounts(store.plan?.weeks ?? [], todayIso));
+	const achievements = $derived(
+		computeAchievements({
+			entries: ledger,
+			plansCompleted: planProgressCounts.plansCompleted,
+			planCompleteDate: planProgressCounts.planCompleteDate,
+			planProgress: planProgressCounts.planProgress,
+		}),
+	);
+	const achievementsEarned = $derived(
+		achievements.reduce((n, c) => n + c.achievements.filter((a) => a.earned).length, 0),
+	);
+
+	interface AchievementPreview {
+		key: string;
+		icon: string;
+		label: string;
+		earned: boolean;
+		dateLabel: string | null;
+		progress: number | null;
+		progressText: string | null;
+	}
+
+	function progressText(category: AchievementCategory, a: Achievement): string {
+		if (category.unit === 'km') return `${fmtDistance(a.progress)} of ${fmtDistance(a.target)}`;
+		return `${a.progress} of ${a.target}`;
+	}
+
+	// The preview leans on what the runner has just earned, newest first, and
+	// tops up with the next tier in each category so the card is never empty.
+	function achievementsPreview(n: number): AchievementPreview[] {
+		const out: AchievementPreview[] = [];
+		const seen = new Set<string>();
+		const push = (category: AchievementCategory, a: Achievement) => {
+			if (out.length >= n || seen.has(a.id)) return;
+			seen.add(a.id);
+			out.push({
+				key: a.id,
+				icon: category.icon,
+				label: a.label,
+				earned: a.earned,
+				dateLabel:
+					a.earned && a.unlockDate
+						? formatIsoDay(a.unlockDate, { month: 'short', day: 'numeric', year: 'numeric' })
+						: null,
+				progress: a.earned ? null : a.fraction,
+				progressText: a.earned ? null : progressText(category, a),
+			});
+		};
+		const earnedAll = achievements
+			.flatMap((category) => category.achievements.filter((a) => a.earned && a.unlockDate).map((a) => ({ category, a })))
+			.sort((x, y) => (x.a.unlockDate! < y.a.unlockDate! ? 1 : -1));
+		for (const { category, a } of earnedAll) push(category, a);
+		for (const category of achievements) {
+			if (out.length >= n) break;
+			const next = category.achievements.find((a) => !a.earned);
+			if (next) push(category, next);
+		}
+		return out;
+	}
+
+	const achievementsPreviewItems = $derived(achievementsPreview(3));
 </script>
 
 {#if store.error}
@@ -249,7 +347,6 @@
 					</div>
 					<p class="mt-1.5 text-xs text-steel">Base, build, peak, taper, then recovery.</p>
 				{/if}
-				<p class="mt-auto pt-3 text-[11px] text-signal-ink">See the whole plan →</p>
 			</Card>
 		</a>
 	</section>
@@ -271,13 +368,73 @@
 		</div>
 	</section>
 
+	<!-- The drill-in surfaces. Each card opens its own page: the personal
+	     records, the all-time stats, and the achievements. Each shows a
+	     three-item preview, so the hub stays a hub rather than a full grid. -->
+	<section aria-labelledby="p-drill">
+		<SectionHeader id="p-drill" eyebrow="Records and achievements" />
+		<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+			<DrillCard href="/progress/records" title="Personal records" from="/progress">
+				<div class="grid grid-cols-3 gap-x-2 gap-y-3">
+					{#each recordsPreview as r (r.key)}
+						<Badge
+							shape="hexagon"
+							earned={r.earned}
+							label={r.label}
+							value={r.earned ? (r.timeSec == null ? '-' : formatClock(r.timeSec)) : null}
+							ariaLabel="{r.label}: {r.earned ? (r.timeSec == null ? 'logged, no time' : formatClock(r.timeSec)) : 'not yet'}"
+						>
+							{#snippet children()}
+								<MedalIcon class="h-6 w-6" aria-hidden="true" />
+							{/snippet}
+						</Badge>
+					{/each}
+				</div>
+				<p class="mt-2 text-[11px] text-steel">{recordsEarned} of {records.length} earned.</p>
+			</DrillCard>
+
+			<DrillCard href="/progress/stats" title="All time stats" from="/progress">
+				<div class="grid grid-cols-3 gap-x-2 gap-y-3">
+					{#each statsPreview as s (s.key)}
+						{@const Icon = badgeIcon(s.icon)}
+						<Badge shape="hexagon" earned={s.earned} label={s.label} value={s.value} ariaLabel="{s.label}: {s.value}">
+							{#snippet children()}
+								<Icon class="h-6 w-6" aria-hidden="true" />
+							{/snippet}
+						</Badge>
+					{/each}
+				</div>
+				<p class="mt-2 text-[11px] text-steel">{stats.activities} logged.</p>
+			</DrillCard>
+
+			<DrillCard href="/progress/achievements" title="Achievements" from="/progress">
+				<div class="grid grid-cols-3 gap-x-2 gap-y-3">
+					{#each achievementsPreviewItems as a (a.key)}
+						{@const Icon = badgeIcon(a.icon)}
+						<Badge
+							shape="shield"
+							earned={a.earned}
+							label={a.label}
+							dateLabel={a.dateLabel}
+							progress={a.progress}
+							progressText={a.progressText}
+							ariaLabel={a.label}
+						>
+							{#snippet children()}
+								<Icon class="h-6 w-6" aria-hidden="true" />
+							{/snippet}
+						</Badge>
+					{/each}
+				</div>
+				<p class="mt-2 text-[11px] text-steel">{achievementsEarned} unlocked.</p>
+			</DrillCard>
+		</div>
+	</section>
+
 	{#if health?.available && (Object.keys(health.metrics).length || Object.keys(health.samples).length)}
 		<!-- The single health entry point. The full numbers live on the health page. -->
 		<section aria-labelledby="p-health">
-			<div class="mt-7 flex items-baseline justify-between gap-3">
-				<SectionHeader id="p-health" eyebrow="Health" meta="Last 30 days" topGap={false} />
-				<a href="/progress/health?from=/progress" class="shrink-0 text-xs font-medium text-signal-ink hover:underline">See all →</a>
-			</div>
+			<SectionHeader id="p-health" eyebrow="Health" meta="Last 30 days" />
 			<Card>
 				<a
 					href="/progress/health?from=/progress"
@@ -422,10 +579,6 @@
 			{/if}
 		</Card>
 	</section>
-
-	<div class="mt-7">
-		<CalendarPreviewCard />
-	</div>
 
 	<AdjustmentsCard />
 {/if}

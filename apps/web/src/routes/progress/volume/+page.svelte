@@ -3,25 +3,40 @@
 	import { page } from '$app/state';
 	import { store, ensurePlan } from '$lib/planStore.svelte';
 	import { fmtDistance, prefs } from '$lib/prefs.svelte';
-	import { volumeBuckets, weeklyKmSeries, metricOrigin } from '$lib/metrics';
+	import { metricOrigin, volumeBuckets } from '$lib/metrics';
+	import { volumeSeries, VOLUME_RANGES, type VolumeRange } from '$lib/volumeSeries';
+	import { formatDurationSeconds } from '$lib/plan';
 	import { today } from '$lib/today.svelte';
 	import { volumeComparisons } from '@strideguide/shared/comparisons';
+	import { TRAINING_PROGRESS } from '$lib/chartPalette';
 	import Card from '$lib/components/Card.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SectionHeader from '$lib/components/SectionHeader.svelte';
-	import BarsCard from '$lib/components/charts/BarsCard.svelte';
+	import VolumeLineChart from '$lib/components/charts/VolumeLineChart.svelte';
 	import PlanError from '$lib/components/PlanError.svelte';
-	import { TRAINING_PROGRESS } from '$lib/chartPalette';
 
+	/**
+	 * Distance: one smooth line over the chosen range, with the range's own
+	 * distance, time and activity count beneath it. The W, M, Y and All toggle
+	 * re-reads the same logs, so switching a range needs no fetch. The line fills
+	 * its card at any width and stays flat at zero rather than breaking when a
+	 * range holds no running.
+	 */
 	onMount(() => void ensurePlan());
 
 	const from = $derived(metricOrigin(page.url.searchParams.get('from')));
 	const todayIso = $derived(today.iso);
+	let range = $state<VolumeRange>('M');
+	const series = $derived(volumeSeries(store.logs, range, todayIso, prefs.weekStart));
 	const buckets = $derived(volumeBuckets(store.logs, todayIso, prefs.weekStart));
-	const weekly = $derived(weeklyKmSeries(store.logs, todayIso, 12, prefs.weekStart));
-	const weeklyPoints = $derived(weekly.map((w) => ({ date: w.startIso, value: w.km })));
-	const weeklyTotal = $derived(weekly.reduce((sum, w) => sum + w.km, 0));
 	const comparisons = $derived(volumeComparisons(buckets.allTimeKm));
+
+	const RANGE_LABEL: Record<VolumeRange, string> = {
+		W: 'Last 7 days',
+		M: 'Last 30 days',
+		Y: 'Last 12 months',
+		All: 'All time',
+	};
 
 	const tiles = $derived([
 		{ key: 'today', label: 'Today', km: buckets.todayKm },
@@ -44,30 +59,69 @@
 	</Card>
 {:else}
 	<Card>
-		<p class="eyebrow">Distance logged</p>
-		<div class="mt-3 grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-5">
-			{#each tiles as tile (tile.key)}
-				<div>
-					<p class="text-xs text-steel">{tile.label}</p>
-					<p class="tabular mt-0.5 text-lg font-semibold">{fmtDistance(tile.km)}</p>
-				</div>
-			{/each}
+		<div class="flex items-start justify-between gap-3">
+			<div class="min-w-0">
+				<p class="eyebrow">Distance</p>
+				<p class="tabular mt-1 text-3xl font-semibold">{fmtDistance(series.totalKm)}</p>
+				<p class="mt-0.5 text-xs text-steel">{RANGE_LABEL[range]}</p>
+			</div>
+			<div class="flex shrink-0 gap-1" role="group" aria-label="Range">
+				{#each VOLUME_RANGES as r (r.key)}
+					<button
+						type="button"
+						aria-pressed={range === r.key}
+						onclick={() => (range = r.key)}
+						class="rounded-md border px-2.5 py-1.5 text-xs font-medium {range === r.key
+							? 'border-signal bg-signal-wash text-signal-ink'
+							: 'border-hairline text-steel hover:border-signal'}"
+					>
+						{r.label}
+					</button>
+				{/each}
+			</div>
 		</div>
+
+		<div class="mt-4">
+			<VolumeLineChart
+				points={series.points}
+				color={TRAINING_PROGRESS}
+				formatY={(n) => fmtDistance(n)}
+				ariaLabel="Distance logged, {RANGE_LABEL[range]}: {fmtDistance(series.totalKm)} across {series.activities} {series.activities === 1 ? 'activity' : 'activities'}."
+			/>
+		</div>
+
+		<div class="mt-4 grid grid-cols-3 gap-x-3 gap-y-2 border-t border-hairline pt-4">
+			<div>
+				<p class="text-xs text-steel">Distance</p>
+				<p class="tabular mt-0.5 text-base font-semibold">{fmtDistance(series.totalKm)}</p>
+			</div>
+			<div>
+				<p class="text-xs text-steel">Time</p>
+				<p class="tabular mt-0.5 text-base font-semibold">{formatDurationSeconds(series.totalSec)}</p>
+			</div>
+			<div>
+				<p class="text-xs text-steel">Activities</p>
+				<p class="tabular mt-0.5 text-base font-semibold">{series.activities}</p>
+			</div>
+		</div>
+
+		<p class="mt-3 text-xs text-steel">
+			Each point is the distance logged that day or month. Switch the range with W, M, Y or All.
+		</p>
 	</Card>
 
-	<section aria-labelledby="v-weeks">
-		<SectionHeader id="v-weeks" eyebrow="Last 12 weeks" />
-		<BarsCard
-			title="Weekly distance"
-			value={fmtDistance(weeklyTotal)}
-			unit="last 12 weeks"
-			color={TRAINING_PROGRESS}
-			points={weeklyPoints}
-			format={(n) => fmtDistance(n)}
-			minBarRatio={0.04}
-			scaleFloor={1}
-			note="Each bar is one week of distance logged. The axis tops out just above your heaviest week and its labels show the scale, so empty weeks stay flat and a light week keeps a small visible bar."
-		/>
+	<section aria-labelledby="v-where">
+		<SectionHeader id="v-where" eyebrow="Distance logged" />
+		<Card tone="sunken">
+			<div class="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-5">
+				{#each tiles as tile (tile.key)}
+					<div>
+						<p class="text-xs text-steel">{tile.label}</p>
+						<p class="tabular mt-0.5 text-lg font-semibold">{fmtDistance(tile.km)}</p>
+					</div>
+				{/each}
+			</div>
+		</Card>
 	</section>
 
 	{#if comparisons.length}
