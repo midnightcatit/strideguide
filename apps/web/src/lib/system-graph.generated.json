@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-02T15:20:15.995Z",
-  "fingerprint": "148e5e07d1460857",
+  "generatedAt": "2026-12-08T18:48:23.937Z",
+  "fingerprint": "a50242959cf9b5d1",
   "views": [
     {
       "id": "pipeline",
@@ -774,6 +774,19 @@
           ]
         },
         {
+          "id": "boundary:the-coach-is-scoped-and-grounded",
+          "label": "The coach is scoped and grounded",
+          "kind": "boundary",
+          "note": "A coach answer must be a running or training question answered from the runner's own plan and data. The scope is stated in the API (`apps/api/src/lib/coach.ts`): a typed read (`classifyScope`, Jev) turns an off-topic question away with a plain decline before the model is called, and only a confident read declines, so an unsure read answers as usual. Every answer is grounded in facts the app already holds: the plan and its phases, the runner's logs and imported activities, a short trend read, and the knowledge-base summaries. The sources it used are returned with the answer and shown to the runner, the prompt forbids any figure the facts did not carry, and it carries `WRITING_RULES`, with the reply run through `sanitizeText`.",
+          "links": [
+            {
+              "kind": "doc",
+              "label": "SYSTEM.md",
+              "href": "SYSTEM.md#boundaries-everyone-must-hold"
+            }
+          ]
+        },
+        {
           "id": "boundary:prefer-data-over-code",
           "label": "Prefer data over code",
           "kind": "boundary",
@@ -935,6 +948,42 @@
           "label": "keeps the long run under the goal ceiling",
           "kind": "test",
           "note": "Guards the invariant \"long-run-absolute-ceiling\".",
+          "links": [
+            {
+              "kind": "test",
+              "label": "plan-quality.test.ts",
+              "href": "packages/shared/src/plan/plan-quality.test.ts"
+            }
+          ]
+        },
+        {
+          "id": "inv:long-run-day-placement",
+          "label": "The long run sits on a day the runner offered, about a week after the last one",
+          "kind": "boundary",
+          "note": "Enforced by: keeps the long run on an offered day and about a week apart (hard).",
+          "links": [
+            {
+              "kind": "doc",
+              "label": "SYSTEM.md",
+              "href": "SYSTEM.md#invariants"
+            },
+            {
+              "kind": "test",
+              "label": "plan-quality.test.ts",
+              "href": "packages/shared/src/plan/plan-quality.test.ts"
+            },
+            {
+              "kind": "test",
+              "label": "keeps the long run on an offered day and about a week apart",
+              "href": "packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-on-an-offered-day-and-about-a-week-apart"
+            }
+          ]
+        },
+        {
+          "id": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-on-an-offered-day-and-about-a-week-apart",
+          "label": "keeps the long run on an offered day and about a week apart",
+          "kind": "test",
+          "note": "Guards the invariant \"long-run-day-placement\".",
           "links": [
             {
               "kind": "test",
@@ -1736,6 +1785,78 @@
           ]
         },
         {
+          "id": "inv:coach-scope",
+          "label": "The coach turns an off-topic question away in the API, only on a confident read",
+          "kind": "boundary",
+          "note": "Enforced by: declines only when an off-topic read is confident (hard).",
+          "links": [
+            {
+              "kind": "doc",
+              "label": "SYSTEM.md",
+              "href": "SYSTEM.md#invariants"
+            },
+            {
+              "kind": "test",
+              "label": "coach.test.ts",
+              "href": "apps/api/src/lib/coach.test.ts"
+            },
+            {
+              "kind": "test",
+              "label": "declines only when an off-topic read is confident",
+              "href": "apps/api/src/lib/coach.test.ts#declines-only-when-an-off-topic-read-is-confident"
+            }
+          ]
+        },
+        {
+          "id": "test:apps/api/src/lib/coach.test.ts#declines-only-when-an-off-topic-read-is-confident",
+          "label": "declines only when an off-topic read is confident",
+          "kind": "test",
+          "note": "Guards the invariant \"coach-scope\".",
+          "links": [
+            {
+              "kind": "test",
+              "label": "coach.test.ts",
+              "href": "apps/api/src/lib/coach.test.ts"
+            }
+          ]
+        },
+        {
+          "id": "inv:coach-grounded-facts",
+          "label": "The coach prompt carries the writing rules, the scope and forbids figures the facts did not carry",
+          "kind": "boundary",
+          "note": "Enforced by: builds a grounded prompt with the writing rules, scope and the runner units (hard).",
+          "links": [
+            {
+              "kind": "doc",
+              "label": "SYSTEM.md",
+              "href": "SYSTEM.md#invariants"
+            },
+            {
+              "kind": "test",
+              "label": "coach.test.ts",
+              "href": "apps/api/src/lib/coach.test.ts"
+            },
+            {
+              "kind": "test",
+              "label": "builds a grounded prompt with the writing rules, scope and the runner units",
+              "href": "apps/api/src/lib/coach.test.ts#builds-a-grounded-prompt-with-the-writing-rules-scope-and-the-runner-units"
+            }
+          ]
+        },
+        {
+          "id": "test:apps/api/src/lib/coach.test.ts#builds-a-grounded-prompt-with-the-writing-rules-scope-and-the-runner-units",
+          "label": "builds a grounded prompt with the writing rules, scope and the runner units",
+          "kind": "test",
+          "note": "Guards the invariant \"coach-grounded-facts\".",
+          "links": [
+            {
+              "kind": "test",
+              "label": "coach.test.ts",
+              "href": "apps/api/src/lib/coach.test.ts"
+            }
+          ]
+        },
+        {
           "id": "inv:writing-rules-in-prompts",
           "label": "Every prose model path carries the writing rules in its prompt and runs the reply through the sanitizer",
           "kind": "boundary",
@@ -1794,6 +1915,12 @@
         {
           "from": "inv:long-run-absolute-ceiling",
           "to": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-under-the-goal-ceiling",
+          "kind": "enforced",
+          "label": "enforced by"
+        },
+        {
+          "from": "inv:long-run-day-placement",
+          "to": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-on-an-offered-day-and-about-a-week-apart",
           "kind": "enforced",
           "label": "enforced by"
         },
@@ -1930,6 +2057,18 @@
           "label": "enforced by"
         },
         {
+          "from": "inv:coach-scope",
+          "to": "test:apps/api/src/lib/coach.test.ts#declines-only-when-an-off-topic-read-is-confident",
+          "kind": "enforced",
+          "label": "enforced by"
+        },
+        {
+          "from": "inv:coach-grounded-facts",
+          "to": "test:apps/api/src/lib/coach.test.ts#builds-a-grounded-prompt-with-the-writing-rules-scope-and-the-runner-units",
+          "kind": "enforced",
+          "label": "enforced by"
+        },
+        {
           "from": "inv:writing-rules-in-prompts",
           "to": "test:packages/shared/src/writing-guard.test.ts#fails-a-prose-path-whose-prompt-omits-the-writing-rules-or-the-sanitizer",
           "kind": "enforced",
@@ -1958,6 +2097,84 @@
               "kind": "doc",
               "label": "decisions.md",
               "href": "docs/decisions.md"
+            }
+          ]
+        },
+        {
+          "id": "decision:the-coach-answers-in-scope-from-the-runners-own-data-and-cites-what-it-used",
+          "label": "The coach answers in scope, from the runner's own data, and cites what it used",
+          "kind": "decision",
+          "note": "2026-12-08. the coach becomes a focused feature rather than a general chat. The composer is pinned to the bottom of the viewport, the scope is stated and enforced in the API, every answer is grounded in real sources the app returns and shows, the prompt is hardened to the chore/prompt-hardening standard, and the page handles its real states.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "The coach answers in scope, from the runner's own data, and cites what it used",
+              "href": "docs/decisions.md#the-coach-answers-in-scope-from-the-runners-own-data-and-cites-what-it-used"
+            }
+          ]
+        },
+        {
+          "id": "decision:the-product-is-renamed-stride-with-the-spine-s-mark",
+          "label": "The product is renamed Stride, with the Spine S mark",
+          "kind": "decision",
+          "note": "2026-12-08. the app is called Stride, not Stride Guide, and it carries one new mark, the Spine S.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "The product is renamed Stride, with the Spine S mark",
+              "href": "docs/decisions.md#the-product-is-renamed-stride-with-the-spine-s-mark"
+            }
+          ]
+        },
+        {
+          "id": "decision:one-type-scale-and-one-page-header-replace-per-page-typography",
+          "label": "One type scale and one page header replace per-page typography",
+          "kind": "decision",
+          "note": "2026-12-03. `apps/web/src/app.css` gains one named type scale and one divider primitive, and the app migrates onto them. The two overlapping header components collapse into one `PageHeader`.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "One type scale and one page header replace per-page typography",
+              "href": "docs/decisions.md#one-type-scale-and-one-page-header-replace-per-page-typography"
+            }
+          ]
+        },
+        {
+          "id": "decision:strength-logging-recommends-a-starting-load-remembers-it-nudges-it-up-and-lets-the-move-change",
+          "label": "Strength logging recommends a starting load, remembers it, nudges it up, and lets the move change",
+          "kind": "decision",
+          "note": "2026-12-02. the strength log now seeds a starting weight, remembers what the runner lifted, nudges the load up on a 2-for-2 read, and lets the runner swap a move.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "Strength logging recommends a starting load, remembers it, nudges it up, and lets the move change",
+              "href": "docs/decisions.md#strength-logging-recommends-a-starting-load-remembers-it-nudges-it-up-and-lets-the-move-change"
+            }
+          ]
+        },
+        {
+          "id": "decision:the-long-run-and-the-weeks-sessions-rotate-across-the-runners-available-days",
+          "label": "The long run and the week's sessions rotate across the runner's available days",
+          "kind": "decision",
+          "note": "2026-12-02. the long run no longer sits on the runner's last available day for the whole plan, and the quality, easy and strength days move with it. The anchor walks one calendar day at a time across the runner's offered days, seeded off the plan seed so the same plan replays, and the rest of the week is rebuilt around it each week. This is a deliberate exception to the corpus, which anchors the long run to the weekend (research/wave-6, section 3; research/wave-12, section 1; research/wave-13, section 1). The owner chose it: a long run on one weekday for the whole plan read as rigid, and they wanted the days to move.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "The long run and the week's sessions rotate across the runner's available days",
+              "href": "docs/decisions.md#the-long-run-and-the-weeks-sessions-rotate-across-the-runners-available-days"
+            }
+          ]
+        },
+        {
+          "id": "decision:runner-strength-moved-heavy-and-brief-and-the-ripped-goal-is-its-own-goal",
+          "label": "Runner strength moved heavy and brief, and the ripped goal is its own goal",
+          "kind": "decision",
+          "note": "2026-12-02. the runner strength prescription goes heavy and brief, and a muscle or body-composition goal is a separate goal, not a bend of the runner plan.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "Runner strength moved heavy and brief, and the ripped goal is its own goal",
+              "href": "docs/decisions.md#runner-strength-moved-heavy-and-brief-and-the-ripped-goal-is-its-own-goal"
             }
           ]
         },
@@ -2619,6 +2836,42 @@
         }
       ],
       "edges": [
+        {
+          "from": "decision:log",
+          "to": "decision:the-coach-answers-in-scope-from-the-runners-own-data-and-cites-what-it-used",
+          "kind": "decision",
+          "label": "2026-12-08"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:the-product-is-renamed-stride-with-the-spine-s-mark",
+          "kind": "decision",
+          "label": "2026-12-08"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:one-type-scale-and-one-page-header-replace-per-page-typography",
+          "kind": "decision",
+          "label": "2026-12-03"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:strength-logging-recommends-a-starting-load-remembers-it-nudges-it-up-and-lets-the-move-change",
+          "kind": "decision",
+          "label": "2026-12-02"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:the-long-run-and-the-weeks-sessions-rotate-across-the-runners-available-days",
+          "kind": "decision",
+          "label": "2026-12-02"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:runner-strength-moved-heavy-and-brief-and-the-ripped-goal-is-its-own-goal",
+          "kind": "decision",
+          "label": "2026-12-02"
+        },
         {
           "from": "decision:log",
           "to": "decision:post-race-recovery-windows-widen-to-the-owners-spec-and-the-window-carries-recovery-strength",
@@ -3912,6 +4165,42 @@
           ]
         },
         {
+          "id": "inv:long-run-day-placement",
+          "label": "The long run sits on a day the runner offered, about a week after the last one",
+          "kind": "boundary",
+          "note": "Enforced by: keeps the long run on an offered day and about a week apart (hard).",
+          "links": [
+            {
+              "kind": "doc",
+              "label": "SYSTEM.md",
+              "href": "SYSTEM.md#invariants"
+            },
+            {
+              "kind": "test",
+              "label": "plan-quality.test.ts",
+              "href": "packages/shared/src/plan/plan-quality.test.ts"
+            },
+            {
+              "kind": "test",
+              "label": "keeps the long run on an offered day and about a week apart",
+              "href": "packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-on-an-offered-day-and-about-a-week-apart"
+            }
+          ]
+        },
+        {
+          "id": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-on-an-offered-day-and-about-a-week-apart",
+          "label": "keeps the long run on an offered day and about a week apart",
+          "kind": "test",
+          "note": "Guards the invariant \"long-run-day-placement\".",
+          "links": [
+            {
+              "kind": "test",
+              "label": "plan-quality.test.ts",
+              "href": "packages/shared/src/plan/plan-quality.test.ts"
+            }
+          ]
+        },
+        {
           "id": "inv:quality-count-cap",
           "label": "A week carries at most two hard sessions, one for a beginner, none in recovery",
           "kind": "boundary",
@@ -4704,6 +4993,78 @@
           ]
         },
         {
+          "id": "inv:coach-scope",
+          "label": "The coach turns an off-topic question away in the API, only on a confident read",
+          "kind": "boundary",
+          "note": "Enforced by: declines only when an off-topic read is confident (hard).",
+          "links": [
+            {
+              "kind": "doc",
+              "label": "SYSTEM.md",
+              "href": "SYSTEM.md#invariants"
+            },
+            {
+              "kind": "test",
+              "label": "coach.test.ts",
+              "href": "apps/api/src/lib/coach.test.ts"
+            },
+            {
+              "kind": "test",
+              "label": "declines only when an off-topic read is confident",
+              "href": "apps/api/src/lib/coach.test.ts#declines-only-when-an-off-topic-read-is-confident"
+            }
+          ]
+        },
+        {
+          "id": "test:apps/api/src/lib/coach.test.ts#declines-only-when-an-off-topic-read-is-confident",
+          "label": "declines only when an off-topic read is confident",
+          "kind": "test",
+          "note": "Guards the invariant \"coach-scope\".",
+          "links": [
+            {
+              "kind": "test",
+              "label": "coach.test.ts",
+              "href": "apps/api/src/lib/coach.test.ts"
+            }
+          ]
+        },
+        {
+          "id": "inv:coach-grounded-facts",
+          "label": "The coach prompt carries the writing rules, the scope and forbids figures the facts did not carry",
+          "kind": "boundary",
+          "note": "Enforced by: builds a grounded prompt with the writing rules, scope and the runner units (hard).",
+          "links": [
+            {
+              "kind": "doc",
+              "label": "SYSTEM.md",
+              "href": "SYSTEM.md#invariants"
+            },
+            {
+              "kind": "test",
+              "label": "coach.test.ts",
+              "href": "apps/api/src/lib/coach.test.ts"
+            },
+            {
+              "kind": "test",
+              "label": "builds a grounded prompt with the writing rules, scope and the runner units",
+              "href": "apps/api/src/lib/coach.test.ts#builds-a-grounded-prompt-with-the-writing-rules-scope-and-the-runner-units"
+            }
+          ]
+        },
+        {
+          "id": "test:apps/api/src/lib/coach.test.ts#builds-a-grounded-prompt-with-the-writing-rules-scope-and-the-runner-units",
+          "label": "builds a grounded prompt with the writing rules, scope and the runner units",
+          "kind": "test",
+          "note": "Guards the invariant \"coach-grounded-facts\".",
+          "links": [
+            {
+              "kind": "test",
+              "label": "coach.test.ts",
+              "href": "apps/api/src/lib/coach.test.ts"
+            }
+          ]
+        },
+        {
           "id": "inv:writing-rules-in-prompts",
           "label": "Every prose model path carries the writing rules in its prompt and runs the reply through the sanitizer",
           "kind": "boundary",
@@ -4762,6 +5123,12 @@
         {
           "from": "inv:long-run-absolute-ceiling",
           "to": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-under-the-goal-ceiling",
+          "kind": "enforced",
+          "label": "enforced by"
+        },
+        {
+          "from": "inv:long-run-day-placement",
+          "to": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-on-an-offered-day-and-about-a-week-apart",
           "kind": "enforced",
           "label": "enforced by"
         },
@@ -4898,6 +5265,18 @@
           "label": "enforced by"
         },
         {
+          "from": "inv:coach-scope",
+          "to": "test:apps/api/src/lib/coach.test.ts#declines-only-when-an-off-topic-read-is-confident",
+          "kind": "enforced",
+          "label": "enforced by"
+        },
+        {
+          "from": "inv:coach-grounded-facts",
+          "to": "test:apps/api/src/lib/coach.test.ts#builds-a-grounded-prompt-with-the-writing-rules-scope-and-the-runner-units",
+          "kind": "enforced",
+          "label": "enforced by"
+        },
+        {
           "from": "inv:writing-rules-in-prompts",
           "to": "test:packages/shared/src/writing-guard.test.ts#fails-a-prose-path-whose-prompt-omits-the-writing-rules-or-the-sanitizer",
           "kind": "enforced",
@@ -4924,6 +5303,12 @@
         {
           "from": "module:engine",
           "to": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-under-the-goal-ceiling",
+          "kind": "guarded",
+          "label": "guarded by"
+        },
+        {
+          "from": "module:engine",
+          "to": "test:packages/shared/src/plan/plan-quality.test.ts#keeps-the-long-run-on-an-offered-day-and-about-a-week-apart",
           "kind": "guarded",
           "label": "guarded by"
         },

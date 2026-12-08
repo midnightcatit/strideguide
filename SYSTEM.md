@@ -91,6 +91,15 @@ records.
 - **A week's prescribed total must not exceed the week's own target.**
 - **No ACWR threshold.** Load is read as a trend; there is no ratio to cross.
 - **No medical diagnosis.** A health risk is redirected, never diagnosed (`coach-safety`).
+- **The coach is scoped and grounded.** A coach answer must be a running or training question
+  answered from the runner's own plan and data. The scope is stated in the API
+  (`apps/api/src/lib/coach.ts`): a typed read (`classifyScope`, Jev) turns an off-topic question away
+  with a plain decline before the model is called, and only a confident read declines, so an unsure
+  read answers as usual. Every answer is grounded in facts the app already holds: the plan and its
+  phases, the runner's logs and imported activities, a short trend read, and the knowledge-base
+  summaries. The sources it used are returned with the answer and shown to the runner, the prompt
+  forbids any figure the facts did not carry, and it carries `WRITING_RULES`, with the reply run
+  through `sanitizeText`.
 - **Prefer data over code.** A new goal or machine is data, not new logic. User preferences (units,
   week start) live in the `settings.prefs` JSON, not in new columns or branches.
 - **Writing is a boundary too.** Every user-facing string follows the human-writing rules (no em
@@ -141,4 +150,6 @@ this table and fails if a listed test is gone, skipped, or turned into an expect
 | why-no-invented-numbers | A reworded reason never adds a number the deterministic reason did not have | rejects a line that adds a number the reason did not have | packages/shared/src/plan/why-rephrase.test.ts | hard |
 | session-why-no-invented-numbers | A session why line never adds a number the reason did not have | drops a line that adds a number the reason did not have | apps/api/src/lib/session-why.test.ts | hard |
 | coach-no-diagnosis | The coach redirects only on a confident, non-none health risk, never diagnosing | redirects only when a non-none risk is confident | apps/api/src/lib/coach-safety.test.ts | hard |
+| coach-scope | The coach turns an off-topic question away in the API, only on a confident read | declines only when an off-topic read is confident | apps/api/src/lib/coach.test.ts | hard |
+| coach-grounded-facts | The coach prompt carries the writing rules, the scope and forbids figures the facts did not carry | builds a grounded prompt with the writing rules, scope and the runner units | apps/api/src/lib/coach.test.ts | hard |
 | writing-rules-in-prompts | Every prose model path carries the writing rules in its prompt and runs the reply through the sanitizer | fails a prose path whose prompt omits the writing rules or the sanitizer | packages/shared/src/writing-guard.test.ts | hard |

@@ -1,23 +1,32 @@
 import { Hono } from 'hono';
 import { zValidator } from '@hono/zod-validator';
 import { z } from 'zod';
-import { desc, eq } from 'drizzle-orm';
+import { desc, eq, inArray } from 'drizzle-orm';
 import { explanationRefFor } from '@strideguide/shared/plan';
-import { DEFAULT_PREFS, formatDistance, type Units } from '@strideguide/shared/units';
+import { DEFAULT_PREFS, type Units } from '@strideguide/shared/units';
 import { schema } from '../db';
 import { runAi } from '../lib/ai';
 import { classifyRisk, SAFETY_REPLY, shouldRedirect } from '../lib/coach-safety';
-import { sanitizeText, WRITING_RULES } from '@strideguide/shared/writing';
+import {
+	buildCoachContext,
+	buildCoachMessages,
+	classifyScope,
+	SCOPE_REPLY,
+	shouldDecline,
+	type CoachInput,
+	type CoachSource,
+} from '../lib/coach';
+import { sanitizeText } from '@strideguide/shared/writing';
 import { checkRateLimit } from '../lib/rate-limit';
 import type { AppBindings } from '../types';
 
 const ai = new Hono<AppBindings>();
 
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-/** 0 = Monday … 6 = Sunday for an ISO date. */
-function weekdayOf(iso: string): number {
-	return (new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7;
+/** An ISO date (yyyy-mm-dd) from a stored timestamp, or null when there is none. */
+function isoDay(value: Date | number | null | undefined): string | null {
+	if (value == null) return null;
+	const d = value instanceof Date ? value : new Date(value * 1000);
+	return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
 }
 
 ai.post(
@@ -29,14 +38,14 @@ ai.post(
 		if (!rl.ok) return c.json({ error: 'rate_limited' }, 429, { 'Retry-After': '600' });
 
 		const db = c.get('db');
-		const lines: string[] = [];
+		const message = c.req.valid('json').message;
 		const today = new Date().toISOString().slice(0, 10);
 
 		// A typed safety read on the message, decided by Jev. Best-effort and
 		// bounded: no key, a timeout or an invalid answer returns null, so the
 		// coach answers as usual. Only a confident risk read replaces the reply,
 		// and it is a plain line that points to a professional, not a diagnosis.
-		const risk = await classifyRisk(c.env, c.req.valid('json').message, {
+		const risk = await classifyRisk(c.env, message, {
 			rateLimit: { db: c.env.DB, key: `jev:${user.id}`, limit: 40, windowSec: 3600 },
 		});
 		if (shouldRedirect(risk)) {
@@ -47,17 +56,49 @@ ai.post(
 				modelUsed: 'safety-classifier',
 				latencyMs: 0,
 			});
-			return c.json({ reply: SAFETY_REPLY, model: 'safety-classifier', provider: 'typesafe' });
+			return c.json({
+				reply: SAFETY_REPLY,
+				kind: 'safety',
+				sources: [] as CoachSource[],
+				model: 'safety-classifier',
+				provider: 'typesafe',
+			});
 		}
 
-		// The coach speaks in the runner's own units, so the context below is
-		// formatted the same way the app shows it.
+		// A typed scope read: the coach answers running and training questions
+		// about the runner's own plan and data, and turns anything else away here,
+		// in the API, rather than leaving the model to police itself. Same
+		// fallback rule as safety, so an unsure or unavailable read answers as usual.
+		const scope = await classifyScope(c.env, message, {
+			rateLimit: { db: c.env.DB, key: `jev:${user.id}`, limit: 40, windowSec: 3600 },
+		});
+		if (shouldDecline(scope)) {
+			await db.insert(schema.aiJobs).values({
+				id: crypto.randomUUID(),
+				type: 'coach_chat',
+				status: 'ok',
+				modelUsed: 'scope-classifier',
+				latencyMs: 0,
+			});
+			return c.json({
+				reply: SCOPE_REPLY,
+				kind: 'declined',
+				sources: [] as CoachSource[],
+				model: 'scope-classifier',
+				provider: 'typesafe',
+			});
+		}
+
+		// The coach speaks in the runner's own units, so the facts below are
+		// formatted the same way the app shows them.
 		const settingRows = await db
 			.select()
 			.from(schema.settings)
 			.where(eq(schema.settings.userId, user.id))
 			.limit(1);
 		const units: Units = { ...DEFAULT_PREFS, ...(settingRows[0]?.prefs ?? {}) }.units;
+
+		const input: CoachInput = { weeks: [], logs: [], activities: [], knowledge: [], today };
 
 		const goals = await db
 			.select()
@@ -67,9 +108,7 @@ ai.post(
 			.limit(1);
 		const goal = goals[0];
 		if (goal) {
-			lines.push(
-				`Goal: ${goal.goalProfileSlug}${goal.targetDate ? `, race on ${goal.targetDate}` : ''}.`,
-			);
+			input.goal = { profileSlug: goal.goalProfileSlug, targetDate: goal.targetDate };
 			const plans = await db
 				.select()
 				.from(schema.plans)
@@ -81,79 +120,112 @@ ai.post(
 				const weeks = await db
 					.select()
 					.from(schema.planWeeks)
-					.where(eq(schema.planWeeks.planId, plan.id));
-				const current =
-					weeks.find(
-						(w) => w.startDate && w.endDate && today >= w.startDate && today <= w.endDate,
-					) ?? weeks.sort((a, b) => a.weekNumber - b.weekNumber)[0];
-				if (current) {
-					const sessions = await db
+					.where(eq(schema.planWeeks.planId, plan.id))
+					.orderBy(schema.planWeeks.weekNumber);
+				const weekIds = weeks.map((w) => w.id);
+				const sessions = weekIds.length
+					? await db
+							.select()
+							.from(schema.sessionsPlan)
+							.where(inArray(schema.sessionsPlan.planWeekId, weekIds))
+					: [];
+				input.weeks = weeks.map((w) => {
+					const mapped = sessions
+						.filter((s) => s.planWeekId === w.id)
+						.map((s) => ({
+							day: s.day,
+							modality: s.modality,
+							type: s.type,
+							distanceKm: s.prescription?.targetDistanceKm ?? null,
+							intensity: s.prescription?.intensity ?? null,
+						}));
+					const plannedKm = mapped.reduce((n, s) => n + (s.distanceKm ?? 0), 0);
+					return {
+						weekNumber: w.weekNumber,
+						phase: w.phase,
+						focus: w.focus,
+						startDate: w.startDate,
+						endDate: w.endDate,
+						targetVolumeKm: plannedKm > 0 ? plannedKm : null,
+						sessions: mapped,
+					};
+				});
+				// One knowledge-base reference per distinct running session type in
+				// the plan, capped so the fact block stays small and the prompt cheap.
+				// Two types can share a reference, so keep the first type per ref.
+				const types = [...new Set(sessions.filter((s) => s.modality === 'running').map((s) => s.type))];
+				const byRef = new Map<string, string>();
+				for (const t of types) {
+					const ref = explanationRefFor(t);
+					if (ref && !byRef.has(ref)) byRef.set(ref, t);
+				}
+				const refs = [...byRef.entries()].slice(0, 3);
+				if (refs.length) {
+					const rows = await db
 						.select()
-						.from(schema.sessionsPlan)
-						.where(eq(schema.sessionsPlan.planWeekId, current.id));
-					lines.push(
-						`This week (W${current.weekNumber}, ${current.focus ?? ''}): ` +
-							sessions
-								.map((s) => {
-									const p = s.prescription;
-									// The day is an offset into the week, so name the real
-									// weekday from the week's own start (a plan can start mid-week).
-									const wd = current.startDate ? (weekdayOf(current.startDate) + s.day) % 7 : s.day;
-									return `${DAYS[wd]} ${s.type}${p?.targetDistanceKm ? ` ${formatDistance(p.targetDistanceKm, units)}` : ''}`;
-								})
-								.join('; ') +
-							'.',
-					);
-					const primary = sessions.find((s) => s.modality === 'running') ?? sessions[0];
-					if (primary) {
-						const ref = explanationRefFor(primary.type);
-						if (ref) {
-							const rows = await db
-								.select()
-								.from(schema.explanations)
-								.where(eq(schema.explanations.refId, ref))
-								.limit(1);
-							if (rows[0]?.summary) {
-								lines.push(`Reference (knowledge base, ${primary.type}): ${rows[0].summary}`);
-							}
-						}
-					}
+						.from(schema.explanations)
+						.where(
+							inArray(
+								schema.explanations.refId,
+								refs.map(([ref]) => ref),
+							),
+						);
+					input.knowledge = refs
+						.map(([ref, type]) => {
+							const row = rows.find((x) => x.refId === ref);
+							return row?.summary ? { type, summary: row.summary } : null;
+						})
+						.filter((x): x is { type: string; summary: string } => !!x);
 				}
 			}
 		}
 
-		const logs = await db
+		const logRows = await db
 			.select()
 			.from(schema.logs)
 			.where(eq(schema.logs.userId, user.id))
 			.orderBy(desc(schema.logs.createdAt))
-			.limit(8);
-		if (logs.length) {
-			lines.push(
-				'Recent logs: ' +
-					logs
-						.map((l) => {
-							const rs = l.runStats;
-							const day = l.createdAt instanceof Date ? l.createdAt.toISOString().slice(0, 10) : '';
-							return `${day} ${rs?.distanceKm ? formatDistance(rs.distanceKm, units) : 'strength'}${l.rpe ? ` RPE ${l.rpe}` : ''}`;
-						})
-						.join('; ') +
-					'.',
-			);
-		}
+			.limit(12);
+		input.logs = logRows
+			.map((l) => {
+				const day = isoDay(l.startedAt ?? l.createdAt);
+				if (!day) return null;
+				const rs = l.runStats;
+				const strength = !rs?.distanceKm && Array.isArray(l.strengthSets) && l.strengthSets.length > 0;
+				return {
+					date: day,
+					distanceKm: rs?.distanceKm ?? null,
+					durationSec: rs?.durationSec ?? null,
+					paceSecPerKm: rs?.avgPaceSecPerKm ?? null,
+					rpe: l.rpe ?? null,
+					strength: !!strength,
+				};
+			})
+			.filter((x): x is NonNullable<typeof x> => !!x);
 
-		const messages = [
-			{
-				role: 'system' as const,
-				content: `${WRITING_RULES}
+		const activityRows = await db
+			.select()
+			.from(schema.activities)
+			.where(eq(schema.activities.userId, user.id))
+			.orderBy(desc(schema.activities.startedAt))
+			.limit(10);
+		input.activities = activityRows
+			.map((a) => {
+				const day = isoDay(a.startedAt);
+				if (!day) return null;
+				return {
+					date: day,
+					modality: a.modality,
+					type: a.type,
+					distanceKm: a.distanceM != null ? a.distanceM / 1000 : null,
+					paceSecPerKm: a.avgPaceSecPerKm,
+				};
+			})
+			.filter((x): x is NonNullable<typeof x> => !!x);
 
-You are Stride, a running and strength coach. Be concise and practical. Ground every answer in the user context and the knowledge-base reference below; if they do not cover it, say plainly what you would need to know. If the evidence is weak, say so. The runner uses ${units === 'imperial' ? 'miles, with pace per mile' : 'kilometres, with pace per kilometre'}. Give every distance and pace in those units, and restate in those units any figure you quote from the knowledge base or the user context.`,
-			},
-			...(lines.length
-				? [{ role: 'system' as const, content: `User context:\n${lines.join('\n')}` }]
-				: []),
-			{ role: 'user' as const, content: c.req.valid('json').message },
-		];
+		const context = buildCoachContext(input, units);
+		const messages = buildCoachMessages(context.lines, units);
+		messages.push({ role: 'user', content: message });
 
 		try {
 			const result = await runAi(c.env, messages, { maxTokens: 600 });
@@ -166,6 +238,8 @@ You are Stride, a running and strength coach. Be concise and practical. Ground e
 			});
 			return c.json({
 				reply: sanitizeText(result.text),
+				kind: 'answer',
+				sources: context.sources,
 				model: result.model,
 				provider: result.provider,
 			});
