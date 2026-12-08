@@ -5,15 +5,23 @@ import { desc, eq } from 'drizzle-orm';
 import { explanationRefFor } from '@strideguide/shared/plan';
 import { DEFAULT_PREFS, formatDistance, type Units } from '@strideguide/shared/units';
 import { schema } from '../db';
-import { runAi } from '../lib/ai';
+import { runAi, type AiMessage } from '../lib/ai';
 import { classifyRisk, SAFETY_REPLY, shouldRedirect } from '../lib/coach-safety';
-import { sanitizeText, WRITING_RULES } from '@strideguide/shared/writing';
+import { sanitizeText } from '@strideguide/shared/writing';
+import {
+	GROUND_ONLY_FACTS,
+	OUT_OF_SCOPE_ANSWER,
+	writingSystemPrompt,
+} from '@strideguide/shared/prompt';
 import { checkRateLimit } from '../lib/rate-limit';
 import type { AppBindings } from '../types';
 
 const ai = new Hono<AppBindings>();
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/** The most a coach reply may hold: a long one is trimmed to fit the card. */
+const MAX_REPLY = 1500;
 
 /** 0 = Monday … 6 = Sunday for an ISO date. */
 function weekdayOf(iso: string): number {
@@ -142,12 +150,26 @@ ai.post(
 			);
 		}
 
-		const messages = [
+		const messages: AiMessage[] = [
 			{
 				role: 'system' as const,
-				content: `${WRITING_RULES}
-
-You are Stride, a running and strength coach. Be concise and practical. Ground every answer in the user context and the knowledge-base reference below; if they do not cover it, say plainly what you would need to know. If the evidence is weak, say so. The runner uses ${units === 'imperial' ? 'miles, with pace per mile' : 'kilometres, with pace per kilometre'}. Give every distance and pace in those units, and restate in those units any figure you quote from the knowledge base or the user context.`,
+				content: writingSystemPrompt({
+					role: 'Stride, a running and strength coach',
+					job: "Answer the runner's question directly and practically.",
+					grounded: [
+						'Ground every answer in the user context and the knowledge-base reference below. If they do not cover it, say plainly what you would need to know.',
+						GROUND_ONLY_FACTS,
+						OUT_OF_SCOPE_ANSWER,
+					],
+					contract: [
+						'Reply with only your answer, as plain prose. No headings and no lists, and keep it to a few short sentences unless the question needs steps.',
+						`The runner uses ${units === 'imperial' ? 'miles, with pace per mile' : 'kilometres, with pace per kilometre'}. Give every distance and pace in those units, and restate in those units any figure you quote from the knowledge base or the user context.`,
+					],
+					scope: [
+						'This is training guidance, not medical advice. For pain, injury or illness, tell the runner to see a professional.',
+					],
+					rules: ['If the evidence is weak, say so.'],
+				}),
 			},
 			...(lines.length
 				? [{ role: 'system' as const, content: `User context:\n${lines.join('\n')}` }]
@@ -155,29 +177,41 @@ You are Stride, a running and strength coach. Be concise and practical. Ground e
 			{ role: 'user' as const, content: c.req.valid('json').message },
 		];
 
-		try {
-			const result = await runAi(c.env, messages, { maxTokens: 600 });
-			await db.insert(schema.aiJobs).values({
-				id: crypto.randomUUID(),
-				type: 'coach_chat',
-				status: 'ok',
-				modelUsed: result.model,
-				latencyMs: 0,
-			});
-			return c.json({
-				reply: sanitizeText(result.text),
-				model: result.model,
-				provider: result.provider,
-			});
-		} catch {
-			await db.insert(schema.aiJobs).values({
-				id: crypto.randomUUID(),
-				type: 'coach_chat',
-				status: 'error',
-				error: 'ai_unavailable',
-			});
-			return c.json({ error: 'ai_unavailable' }, 503);
+		// One retry on a dropped call, then a plain failure. A reply longer than the
+		// card can hold is trimmed rather than shown running off the screen.
+		let sawEmpty = false;
+		for (let attempt = 0; attempt < 2; attempt++) {
+			try {
+				const result = await runAi(c.env, messages, { maxTokens: 600 });
+				const text = sanitizeText(result.text).slice(0, MAX_REPLY).trim();
+				if (!text) {
+					sawEmpty = true;
+					continue;
+				}
+				await db.insert(schema.aiJobs).values({
+					id: crypto.randomUUID(),
+					type: 'coach_chat',
+					status: 'ok',
+					modelUsed: result.model,
+					latencyMs: 0,
+				});
+				return c.json({
+					reply: text,
+					model: result.model,
+					provider: result.provider,
+				});
+			} catch {
+				// Retry once; fall through to the failure reply after that.
+			}
 		}
+
+		await db.insert(schema.aiJobs).values({
+			id: crypto.randomUUID(),
+			type: 'coach_chat',
+			status: 'error',
+			error: sawEmpty ? 'empty_reply' : 'ai_unavailable',
+		});
+		return c.json({ error: 'ai_unavailable' }, 503);
 	},
 );
 

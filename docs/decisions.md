@@ -10,6 +10,56 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## Every model prompt follows one standard, with a shared grounding gate and a retry
+
+2026-12-08
+
+Decided: every generation prompt the app sends a model is assembled from the same
+parts (role and single job, grounded facts only, an explicit output contract the
+caller validates, scope and out-of-scope handling, the writing rules), and every
+reply is validated by one shared grounding gate before a person reads it. The
+standard lives in `packages/shared/src/prompt.ts` and is recorded in
+`docs/prompt-standard.md`.
+
+- **One builder.** `writingSystemPrompt(spec)` assembles the prompt and embeds
+  `WRITING_RULES`, so a prompt cannot omit the writing rules. The name is the one
+  the writing guard already looked for.
+- **One gate.** `gateGroundedText` holds the number and distance checks that the
+  session why, the week paragraph, the day insight and the plan review each used
+  to carry a copy of. A fix or a stricter rule now lands everywhere at once. It
+  returns the cleaned text or the rule that rejected it, so a caller can keep its
+  fallback and record why.
+- **The gaps closed.** The plan review gained the grounding gate and a retry it
+  did not have; the coach reply gained a length cap and a retry; the training note
+  gained a number and distance gate and a retry; the day insight gained a retry.
+  The plan shaping and the week and session passes already batched.
+- **Batching is the plan shaping's fix too.** A plan past about twenty weeks ran
+  its shaping in one call, the reply truncated past the output cap, and the
+  shaping silently did nothing. It now sends bounded batches, so a single dropped
+  call costs one batch, not the whole plan.
+
+Why: the prompts had grown unevenly. Some carried the grounding and distance gates
+and a retry, others did not, and the same checks were written four times with small
+differences. One standard, built in one place and gated in one place, is what keeps
+a new prompt from drifting, and the SYSTEM.md writing boundary already asked every
+prompt to embed the writing rules.
+
+Rules out: a prompt built inline without the writing rules; a path that trusts the
+model to write no number without the gate that proves it; one call for a plan of
+any length; a dropped call with no retry; and a fallback that leaves no record of
+why it fell back.
+
+See `packages/shared/src/prompt.ts` (the builder and the gate) and
+`docs/prompt-standard.md` (the standard), and the callers:
+`apps/api/src/lib/plan-shape.ts`, `packages/shared/src/plan/why-rephrase.ts`,
+`apps/api/src/lib/week-narration.ts`, `apps/api/src/lib/narration.ts`,
+`apps/api/src/lib/insights.ts`, `apps/api/src/routes/ai.ts` and
+`apps/api/src/cron.ts`. Tests: `packages/shared/src/prompt.test.ts`,
+`apps/api/src/lib/plan-shape.test.ts`, `apps/api/src/lib/narration.test.ts` and
+`apps/api/src/cron.test.ts`.
+
+---
+
 ## The product is renamed Stride, with the Spine S mark
 
 2026-12-08
