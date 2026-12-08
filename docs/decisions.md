@@ -10,6 +10,38 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## The product is renamed Stride, with the Spine S mark
+
+2026-12-08
+
+Decided: the app is called Stride, not Stride Guide, and it carries one new mark,
+the Spine S.
+
+- **The name.** Stride Guide is descriptive but generic and long; Stride is
+  short, warm and ownable in this space. The rename lands in
+  apps/web/static/manifest.webmanifest, the wordmark in
+  apps/web/src/routes/+layout.svelte and apps/web/src/lib/components/SignIn.svelte,
+  and the copy across the legal pages, about, onboarding and the coach persona.
+- **The mark.** A geometric S built from three flat segments of rising weight,
+  ending in a dot at the race. It is the plan spine the app already draws, the
+  phase bar that deepens from base to peak and tapers into the race, turned into
+  a letter, so the brand says what the product is instead of borrowing the
+  generic running silhouette. Flat, two colours (ink and the app's signal
+  purple), no gradient or 3D, legible at 16px. See
+  apps/web/src/lib/components/StrideMark.svelte and apps/web/static/icon.svg.
+- **The coach persona.** The AI paths name the coach Stride, so the model's
+  user-facing lines match the brand: apps/api/src/lib/ai.ts and
+  apps/api/src/cron.ts.
+
+Why: the old mark was an analytics-style line on an amber the app does not use,
+so the brand and the product disagreed. The Spine S is drawn from the app's own
+visual language, so the mark, the plan view and the app icon agree.
+
+Rules out: a gradient, 3D or silhouette logo; a second mark; and keeping the
+two-word name in user-facing copy.
+
+---
+
 ## One type scale and one page header replace per-page typography
 
 2026-12-03

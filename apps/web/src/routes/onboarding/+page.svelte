@@ -1013,7 +1013,7 @@
 				class="sg-done-item mt-8 w-full rounded-md bg-ink px-5 py-3 text-sm font-medium text-paper hover:opacity-90 disabled:opacity-60"
 				style="--i: 3"
 			>
-				Enter Stride Guide
+				Enter Stride
 			</button>
 		</section>
 	{:else if showConnect}

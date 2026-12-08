@@ -13,7 +13,7 @@ import type { PlanParams, SessionPrescription, StoredRunStats, StrengthSet } fro
 import type { Prefs } from '../units';
 
 /**
- * Stride Guide data model (D1 / SQLite via Drizzle).
+ * Stride data model (D1 / SQLite via Drizzle).
  * Mirrors PLAN.md section 8. JSON columns are stored as TEXT containing JSON.
  */
 

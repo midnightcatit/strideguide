@@ -356,7 +356,7 @@
 		<div class="flex items-center justify-between">
 			<button type="button" onclick={close} class="-ml-2 flex h-11 items-center px-2 text-sm text-steel hover:text-ink">‹ Back</button>
 			<div class="flex items-center gap-1">
-				<button type="button" onclick={goHome} class="flex h-11 items-center px-2 text-sm text-steel hover:text-ink">Stride Guide</button>
+				<button type="button" onclick={goHome} class="flex h-11 items-center px-2 text-sm text-steel hover:text-ink">Stride</button>
 				<button type="button" onclick={close} class="tap-target rounded-md text-steel hover:text-ink" aria-label="Close">✕</button>
 			</div>
 		</div>

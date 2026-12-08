@@ -58,7 +58,7 @@ async function runSummary(env: Env, kind: 'nightly' | 'weekly'): Promise<void> {
 							role: 'system',
 							content: `${WRITING_RULES}
 
-You are Stride Guide. Write one or two plain sentences as a short training note. Do not mention distances or units.`,
+You are Stride. Write one or two plain sentences as a short training note. Do not mention distances or units.`,
 						},
 						{
 							role: 'user',

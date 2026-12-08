@@ -1,4 +1,4 @@
--- Stride Guide seed data.
+-- Stride seed data.
 -- Built-in goal profiles live in code (@strideguide/shared/profiles); this file seeds
 -- reference rows. The research program (M3) will populate `exercises`, `explanations`,
 -- and `research_sources` from the consolidated knowledge base.
