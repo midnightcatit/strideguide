@@ -27,6 +27,7 @@ import {
 	thresholdPaceFromVdot,
 	weekChangeNote,
 	weekOnePattern,
+	weeksToRace,
 	recoverySignal,
 	REST_CARD_NOTE,
 } from '@strideguide/shared/plan';
@@ -1454,11 +1455,9 @@ plans.post('/adapt', zValidator('json', adaptBodySchema), async (c) => {
 			name: profile.name,
 			...(goal.targetDate
 				? {
-						weeksToRace: Math.round(
-							(Date.parse(`${goal.targetDate}T00:00:00Z`) - Date.parse(`${todayIso}T00:00:00Z`)) /
-								86400000 /
-								7,
-						),
+						// The same completed-week count as the live race line, so the change
+						// context and the runner's own sentence never differ.
+						weeksToRace: weeksToRace(todayIso, goal.targetDate),
 					}
 				: {}),
 		},

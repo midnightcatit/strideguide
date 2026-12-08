@@ -121,7 +121,12 @@ records.
   a short note grounded in the engine's structural reason and closed with one practical focus, gated
   the same way, with the structural reason kept as the fallback). The week paragraphs are
   written after the plan is saved; the session whys are written for the opening weeks at creation
-  and the rest on demand, so the plan page and a session never wait on the model.
+  and the rest on demand, so the plan page and a session never wait on the model. The race line is
+  the one part that is not stored prose: the goal's name and target date are the stored facts, and
+  `raceLine` in `packages/shared/src/plan/why.ts` phrases "N weeks away", race week or behind-you
+  at render from the week's own start, so the count never freezes and the week paragraph and the
+  session reason never disagree by a week. A plan built before that line went live has its stored
+  race sentence dropped on read, so it is never shown twice.
 
 ## Invariants
 

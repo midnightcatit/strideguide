@@ -4,7 +4,16 @@ import type { Prefs } from '@strideguide/shared/units';
 import type { RecoverySignal, HealthDay, StretchPart } from '@strideguide/shared/plan';
 import type { SessionWhy } from '@strideguide/shared';
 import type { ClientActivity, ClientLog, CurrentPlan } from './plan';
-import { cachePlan, cachedPlan, isOnline, outbox, queueLog, removeFromOutbox } from './offline';
+import {
+	cachePlan,
+	cachedPlan,
+	clearCachedPlan,
+	isOnline,
+	outbox,
+	planCacheStamp,
+	queueLog,
+	removeFromOutbox,
+} from './offline';
 import { reportClientError } from './clientErrors';
 
 /** True when a failure looks like a lost connection rather than a server
@@ -420,6 +429,13 @@ export interface CustomWorkoutInput {
 	notes?: string;
 }
 
+/**
+ * The plan the server last reported, so an offline read only serves a cache that
+ * is still that plan. Set on every successful `/plans/current` read and cleared
+ * when a new plan is generated, so a stale countdown can never come back.
+ */
+let lastReportedPlan: { planId: string | null; generatedAt: string | null } | null = null;
+
 export const api = {
 	me: async (): Promise<ApiUser | null> => {
 		const res = await fetch('/auth/me', { credentials: 'include' });
@@ -454,20 +470,31 @@ export const api = {
 	currentPlan: async (userId: string | null): Promise<CurrentPlan> => {
 		try {
 			const plan = await req<CurrentPlan>('/plans/current');
+			lastReportedPlan = planCacheStamp(plan);
 			cachePlan(userId, plan);
 			return plan;
 		} catch (e) {
-			const cached = cachedPlan<CurrentPlan>(userId);
+			// Offline: serve the cache only when it is the plan the server last
+			// reported, not an older one left behind by a rebuild.
+			const cached = cachedPlan<CurrentPlan>(userId, lastReportedPlan);
 			if (cached) return cached;
 			throw e;
 		}
 	},
 
-	generatePlan: (body: GeneratePlanInput) =>
-		req<{ planId: string; goalId: string; weeks: number; usedAi: boolean }>('/plans/generate', {
-			method: 'POST',
-			body: JSON.stringify(body),
-		}),
+	generatePlan: async (body: GeneratePlanInput) => {
+		const res = await req<{ planId: string; goalId: string; weeks: number; usedAi: boolean }>(
+			'/plans/generate',
+			{
+				method: 'POST',
+				body: JSON.stringify(body),
+			},
+		);
+		// A new plan replaces any cached one; drop the old cache and stamp at once.
+		clearCachedPlan();
+		lastReportedPlan = null;
+		return res;
+	},
 
 	/** Rebuild the weeks ahead from the runner's own logs and feedback. Optionally
 	 * change the equipment first, for a strength-equipment change. */
@@ -493,7 +520,12 @@ export const api = {
 			changed: boolean;
 			changedFromWeek: number | null;
 			swapped: { week: number; from: string; to: string }[];
-		}>('/plans/adapt', { method: 'POST', body: JSON.stringify(body ?? {}) }),
+		}>('/plans/adapt', { method: 'POST', body: JSON.stringify(body ?? {}) }).then((res) => {
+			// The rebuild changed the plan, so the cached copy is no longer current.
+			clearCachedPlan();
+			lastReportedPlan = null;
+			return res;
+		}),
 
 	/**
 	 * Write the model's reason for the sessions the runner just opened, in one

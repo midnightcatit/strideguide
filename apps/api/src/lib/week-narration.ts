@@ -1,4 +1,5 @@
 import { and, eq, inArray } from 'drizzle-orm';
+import { weeksToRace as weeksToRaceFrom } from '@strideguide/shared/plan';
 import {
 	gateGroundedText,
 	NO_DISTANCE_OR_PACE,
@@ -111,17 +112,11 @@ export function weekFactsFromPlan(
 			.filter((s) => s.modality === 'running' && !EASY_TYPES.has(s.type))
 			.map((s) => ({ title: s.title, type: s.type, day: s.day }))
 			.sort((a, b) => a.day - b.day);
-		let weeksToRace: number | undefined;
-		if (opts.targetDate) {
-			const days = Math.round(
-				(Date.parse(`${opts.targetDate}T00:00:00Z`) - Date.parse(`${w.startDate}T00:00:00Z`)) /
-					86400000,
-			);
-			// Completed seven-day intervals, so a race inside this week reads as race
-			// week (0) and a race at the start of the next week reads as one week away.
-			// Rounding would call a race six days out a week away.
-			if (Number.isFinite(days)) weeksToRace = Math.floor(days / 7);
-		}
+		// The one race-week count, from the shared helper, so this pass and the live
+		// line agree: completed seven-day intervals, a race inside this week reading
+		// as race week (0). It is kept only as the raw number; the sentence itself is
+		// phrased live at render.
+		const weeksToRace = weeksToRaceFrom(w.startDate, opts.targetDate);
 		return {
 			weekNumber: w.weekNumber,
 			totalWeeks,
@@ -399,20 +394,14 @@ function nextClause(facts: WeekNarrationFacts): string | undefined {
 	return undefined;
 }
 
-/** The race, named by how far away it is, in whole weeks. */
-function raceClause(facts: WeekNarrationFacts): string | undefined {
-	if (facts.weeksToRace === undefined) return undefined;
-	const name = facts.goalName ?? 'race';
-	if (facts.weeksToRace === 0) return `This is race week for your ${name}.`;
-	if (facts.weeksToRace > 0)
-		return `Your ${name} is ${facts.weeksToRace} week${facts.weeksToRace === 1 ? '' : 's'} away.`;
-	return `Your ${name} is behind you, so the week stays easy.`;
-}
-
 /**
  * The deterministic paragraph, used whenever the model is unavailable or its
  * reply is rejected. It reads as a note about the week and never states a
  * distance, since the stored text is read in either unit.
+ *
+ * The race line is deliberately NOT here: "N weeks away" is phrased at render
+ * time by plan/why.ts's `raceLine` from the stored goal name and target date, so
+ * the stored paragraph never freezes a count that goes stale.
  */
 export function templateWeekNarration(facts: WeekNarrationFacts): string {
 	const parts = [
@@ -420,7 +409,6 @@ export function templateWeekNarration(facts: WeekNarrationFacts): string {
 		volumeMoveClause(facts),
 		keySessionsClause(facts),
 		longRunClause(facts),
-		raceClause(facts),
 		nextClause(facts),
 	].filter((p): p is string => !!p);
 	return parts.join(' ');

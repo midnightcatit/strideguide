@@ -2107,3 +2107,31 @@ PLAN.md).
 
 Rules out: unit branches in the engine, and any stored prescription that assumes
 kilometres or miles.
+
+---
+
+## The race line is phrased at render, from the goal's stored date
+
+2026-12-08
+
+Decided: the "N weeks away" line is not stored prose. The engine and the week
+narration template no longer compose it. The goal's name and `target_date` are the
+stored facts, and `raceLine` in `packages/shared/src/plan/why.ts` phrases the
+sentence at render from the week's own start date, keeping the race-week and
+behind-you branches. One rounding everywhere: completed seven-day intervals
+(`Math.floor` on the day difference), so a race inside the week reads as race week
+and a race six days out is race week, not a week away. The two stored-prose
+producers disagreed by one because the engine used `Math.round` and the narration
+`Math.floor`; the single shared helper removes that. The model-facing week facts
+keep the raw `weeksToRace` number. The client plan cache is stamped with the plan
+id and `generatedAt`, dropped when it does not match the plan the server last
+reported, and cleared on generate and adapt, so an old plan cannot render offline.
+
+Why: the sentence froze at generation and the two producers disagreed by a week
+(docs/data-consistency-audit.md rows 1 to 4, 15). Deriving the number from the
+stored date is the same shape as `ageFromBirthYear`: store the date, derive the
+number on read.
+
+Rules out: storing "N weeks away" prose in the engine or the week template, two
+roundings for the same count, and serving a plan cache that is not the plan the
+server last reported.

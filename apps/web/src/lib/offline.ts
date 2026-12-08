@@ -58,23 +58,106 @@ function planKey(userId: string): string {
 	return `${PLAN_KEY}:${userId}`;
 }
 
+/**
+ * The plan cache's format version. Bump it to drop every device's cache, so a
+ * change to the plan shape never renders against an old payload.
+ */
+export const PLAN_CACHE_VERSION = 1;
+
+/** A plan payload plus the facts that tell whether it is still the right plan. */
+export interface PlanCacheEnvelope {
+	v: number;
+	/** The plan row's id, from the server response. */
+	planId: string | null;
+	/** The plan's generated-at stamp, from the server response. */
+	generatedAt: string | null;
+	/** The plan payload as the server returned it. */
+	plan: unknown;
+}
+
+/** The plan id and generation stamp, read off a `/plans/current` payload. */
+export function planCacheStamp(plan: unknown): { planId: string | null; generatedAt: string | null } {
+	const row = (plan as { plan?: { id?: unknown; generatedAt?: unknown } } | null)?.plan;
+	return {
+		planId: typeof row?.id === 'string' ? row.id : null,
+		generatedAt:
+			typeof row?.generatedAt === 'string'
+				? row.generatedAt
+				: row?.generatedAt instanceof Date
+					? row.generatedAt.toISOString()
+					: null,
+	};
+}
+
+/** Wrap a plan payload in the versioned envelope the cache stores. */
+export function planCacheEnvelope(plan: unknown): PlanCacheEnvelope {
+	return { v: PLAN_CACHE_VERSION, ...planCacheStamp(plan), plan };
+}
+
+/**
+ * Read a stored envelope and decide whether it may be rendered. It must be the
+ * current format, and when the caller knows the plan the server last reported,
+ * it must be that same plan: a different plan id or generation stamp is stale,
+ * and is dropped rather than shown. Returns the plan, or null to drop it.
+ */
+export function planCacheUsable<T = unknown>(
+	raw: string | null,
+	expected?: { planId?: string | null; generatedAt?: string | null } | null,
+): T | null {
+	if (!raw) return null;
+	let env: Partial<PlanCacheEnvelope> | null;
+	try {
+		env = JSON.parse(raw) as Partial<PlanCacheEnvelope>;
+	} catch {
+		return null;
+	}
+	if (!env || env.v !== PLAN_CACHE_VERSION || !env.plan) return null;
+	if (expected) {
+		if (expected.planId != null && env.planId !== expected.planId) return null;
+		if (expected.generatedAt != null && env.generatedAt !== expected.generatedAt) return null;
+	}
+	return env.plan as T;
+}
+
 export function cachePlan(userId: string | null, plan: unknown): void {
 	if (!available() || !userId) return;
 	try {
-		localStorage.setItem(planKey(userId), JSON.stringify(plan));
+		localStorage.setItem(planKey(userId), JSON.stringify(planCacheEnvelope(plan)));
 	} catch {
 		// ignore quota errors
 	}
 }
 
-export function cachedPlan<T = unknown>(userId: string | null): T | null {
+/**
+ * The cached plan, or null. Drops a cache that is not the current format, or
+ * that is not the plan the server last reported (a different id or generation),
+ * so a stale plan can never render offline.
+ */
+export function cachedPlan<T = unknown>(
+	userId: string | null,
+	expected?: { planId?: string | null; generatedAt?: string | null } | null,
+): T | null {
 	if (!available() || !userId) return null;
 	try {
-		const raw = localStorage.getItem(planKey(userId));
-		return raw ? (JSON.parse(raw) as T) : null;
+		return planCacheUsable<T>(localStorage.getItem(planKey(userId)), expected);
 	} catch {
 		return null;
 	}
+}
+
+/** Drop one user's cached plan, so a rebuild never leaves the old one behind. */
+export function clearPlanCache(userId: string | null): void {
+	if (!available() || !userId) return;
+	try {
+		localStorage.removeItem(planKey(userId));
+	} catch {
+		// ignore
+	}
+}
+
+/** Drop the signed-in user's cached plan. A no-op when nobody signed in yet. */
+export function clearCachedPlan(): void {
+	clearPlanCache(cachedUserId());
 }
 
 /** Remember the signed-in user, so an offline start can still open the app. */

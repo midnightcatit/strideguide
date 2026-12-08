@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
-	import { store, ensurePlan, refreshPlan } from '$lib/planStore.svelte';
+	import { store, ensurePlan, refreshPlan, planProfileName } from '$lib/planStore.svelte';
 	import { fmtDistance, prefs } from '$lib/prefs.svelte';
 	import { metricOrigin } from '$lib/metrics';
 	import { formatIsoDay, planWeekOpenIso, type ClientWeek } from '$lib/plan';
@@ -158,6 +158,14 @@
 		return out;
 	});
 
+	// The race's stored facts, so each week's "N weeks away" line is phrased live
+	// from the target date rather than frozen into the stored paragraph.
+	const raceGoal = $derived.by(() => {
+		const goal = store.plan?.goal;
+		const name = planProfileName();
+		return goal?.targetDate && name ? { name, targetDate: goal.targetDate } : null;
+	});
+
 	// While the plan is still writing its week paragraphs, the page shows a light
 	// cycling line instead of a bare spinner, and quietly re-reads until the
 	// paragraphs land, or gives up after a few tries so a stuck finalise never
@@ -307,8 +315,8 @@
 							{#if w.focus}
 								<p class="mt-0.5 break-words text-sm text-steel">{w.focus}</p>
 							{/if}
-							{#if weekBlurb(w, weekWhys.get(w.id))}
-								<p class="mt-0.5 break-words text-xs leading-relaxed text-steel">{weekBlurb(w, weekWhys.get(w.id))}</p>
+							{#if weekBlurb(w, weekWhys.get(w.id), { goal: raceGoal, from: w.startDate })}
+								<p class="mt-0.5 break-words text-xs leading-relaxed text-steel">{weekBlurb(w, weekWhys.get(w.id), { goal: raceGoal, from: w.startDate })}</p>
 							{/if}
 							<p class="tabular mt-0.5 text-xs text-steel">
 								{weekRange(w.startDate, w.endDate)}{#if w.phase} · {w.phase}{/if}

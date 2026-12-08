@@ -2,7 +2,6 @@ import type {
 	EquipmentPreference,
 	Intensity,
 	SessionArchetype,
-	SessionGoalContext,
 	SessionWeekContext,
 	StepBlock,
 	StructuredWorkout,
@@ -2806,18 +2805,11 @@ export function generatePlan(input: PlanInput): PlanDraft {
 			volumeIntent: input.weekShapes?.[w]?.volumeIntent,
 			loadNote: input.weekShapes?.[w]?.loadNote,
 		};
-		const goalWhy: SessionGoalContext | undefined = input.targetDate
-			? {
-					name: input.profile.name,
-					weeksToRace: Math.round(daysBetween(weekStart, input.targetDate) / 7),
-				}
-			: undefined;
 		const explained = withIntensity.map((s) => {
 			const whyStructured = composeSessionWhy({
 				session: s,
 				weekSessions: withIntensity,
 				week: weekWhy,
-				goal: goalWhy,
 			});
 			return whyStructured ? { ...s, prescription: { ...s.prescription, whyStructured } } : s;
 		});

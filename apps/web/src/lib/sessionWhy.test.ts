@@ -38,6 +38,36 @@ describe('mergeSessionWhy', () => {
 	});
 });
 
+describe('mergeSessionWhy and the live race line', () => {
+	const goal = { name: 'Half Marathon', targetDate: '2027-04-04' };
+
+	it('phrases the race line at render from the goal and the week start', () => {
+		const merged = mergeSessionWhy(
+			{ whyStructured: { planContext: 'Week 1 of 19. Base: build aerobic volume.' } },
+			{ goal, from: '2026-12-08' },
+		);
+		expect(merged?.planContext).toBe(
+			'Week 1 of 19. Base: build aerobic volume. Your Half Marathon is 16 weeks away.',
+		);
+	});
+
+	it('drops a race sentence an older plan stored before adding the live one', () => {
+		const merged = mergeSessionWhy(
+			{ whyStructured: { planContext: 'Week 1 of 19. Your Half Marathon is 17 weeks away.' } },
+			{ goal, from: '2026-12-08' },
+		);
+		expect(merged?.planContext).toBe('Week 1 of 19. Your Half Marathon is 16 weeks away.');
+	});
+
+	it('leaves the reason alone when there is no race to phrase', () => {
+		const merged = mergeSessionWhy(
+			{ whyStructured: { planContext: 'Week 1 of 19.' } },
+			{ goal: null, from: '2026-12-08' },
+		);
+		expect(merged?.planContext).toBe('Week 1 of 19.');
+	});
+});
+
 describe('sessionWhyLine', () => {
 	it('takes the first structured part, model wording first', () => {
 		expect(

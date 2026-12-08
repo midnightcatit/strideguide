@@ -68,7 +68,9 @@
 			Each row is a week the load model eased or held, or would have eased or held, depending on
 			the mode that produced the record. Shadow and advisory change no plan; apply does. A row
 			with no week means the model ran and found nothing to change. A plan only has a record when
-			it was generated or adapted, so an account that never rebuilds adds nothing new here.
+			it was generated or adapted, so an account that never rebuilds adds nothing new here. The
+			fitness, fatigue and form on each row are the values read at that build, as of the When
+			time, not a live read of the runner's current training.
 		</p>
 
 		{#if view}
@@ -108,15 +110,15 @@
 				<table class="w-full min-w-[52rem] border-collapse text-sm">
 					<thead>
 						<tr class="border-b border-hairline text-left text-xs uppercase tracking-wider text-steel">
-							<th scope="col" class="px-3 py-2 font-medium">When</th>
+							<th scope="col" class="px-3 py-2 font-medium">Build time</th>
 							<th scope="col" class="px-3 py-2 font-medium">Mode</th>
 							<th scope="col" class="px-3 py-2 font-medium">Account</th>
 							<th scope="col" class="px-3 py-2 font-medium">Week</th>
 							<th scope="col" class="px-3 py-2 font-medium">Intent</th>
 							<th scope="col" class="px-3 py-2 font-medium">Volume (km)</th>
-							<th scope="col" class="px-3 py-2 font-medium">Fitness</th>
-							<th scope="col" class="px-3 py-2 font-medium">Fatigue</th>
-							<th scope="col" class="px-3 py-2 font-medium">Form</th>
+							<th scope="col" class="px-3 py-2 font-medium">Fitness (at build)</th>
+							<th scope="col" class="px-3 py-2 font-medium">Fatigue (at build)</th>
+							<th scope="col" class="px-3 py-2 font-medium">Form (at build)</th>
 						</tr>
 					</thead>
 					<tbody>
