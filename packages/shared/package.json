@@ -19,6 +19,7 @@
 		"./achievements": "./src/achievements.ts",
 		"./comparisons": "./src/comparisons.ts",
 		"./writing": "./src/writing.ts",
+		"./prompt": "./src/prompt.ts",
 		"./system-graph": "./src/system-graph.ts"
 	},
 	"scripts": {

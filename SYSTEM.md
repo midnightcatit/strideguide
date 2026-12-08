@@ -98,8 +98,15 @@ records.
   [AGENTS.md](./AGENTS.md) and the `human-writing` skill. Every prose model path carries
   `WRITING_RULES` in the prompt it sends and runs the reply through `sanitizeText` before it is
   stored or shown; the guard in `packages/shared/src/writing-guard.test.ts` finds the prose call
-  sites and fails when one is missing them. The plan's own prose is written the same way: one
-  grounded paragraph per week (`plan_weeks.narration_text`, written from a unit-free view of the
+  sites and fails when one is missing them. Every generation prompt is built to the shared prompt
+  standard (`packages/shared/src/prompt.ts`, [docs/prompt-standard.md](./docs/prompt-standard.md)):
+  a role and single job, grounded facts only with no invented number, distance or pace, an explicit
+  output contract the caller validates, scope and out-of-scope handling, and the writing rules. Its
+  reply is judged by one shared grounding gate (`gateGroundedText`), which keeps no number the facts
+  did not carry and, where the stored text must stay unit-free, no distance or pace; a dropped call
+  is retried once and a failed prompt keeps a deterministic fallback, with the fallback recorded.
+  The plan's own prose is written the same way: one grounded paragraph per week
+  (`plan_weeks.narration_text`, written from a unit-free view of the
   week and gated so a reply states no number that view did not carry and no distance or pace, with
   the gate's reject reasons recorded on the pass's `ai_jobs` row) and a per-session why (`whyText`,
   a short note grounded in the engine's structural reason and closed with one practical focus, gated
@@ -142,3 +149,4 @@ this table and fails if a listed test is gone, skipped, or turned into an expect
 | session-why-no-invented-numbers | A session why line never adds a number the reason did not have | drops a line that adds a number the reason did not have | apps/api/src/lib/session-why.test.ts | hard |
 | coach-no-diagnosis | The coach redirects only on a confident, non-none health risk, never diagnosing | redirects only when a non-none risk is confident | apps/api/src/lib/coach-safety.test.ts | hard |
 | writing-rules-in-prompts | Every prose model path carries the writing rules in its prompt and runs the reply through the sanitizer | fails a prose path whose prompt omits the writing rules or the sanitizer | packages/shared/src/writing-guard.test.ts | hard |
+| prompt-standard | Every generation prompt is built to the shared standard and every reply passes the shared grounding gate | enforces the standard: the builder carries the writing rules and the gate grounds a reply | packages/shared/src/prompt.test.ts | hard |

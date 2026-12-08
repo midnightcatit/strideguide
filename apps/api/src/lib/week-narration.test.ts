@@ -94,9 +94,12 @@ it('counts a race week as week zero and a race at the next week start as one', (
 		return d.toISOString().slice(0, 10);
 	};
 	const at = (offset: number) =>
-		weekFactsFromPlan([week(1, 'peak', [{ type: 'long', title: 'Long run', day: 5, km: 10 }], start)], {
-			targetDate: day(offset),
-		})[0]!.weeksToRace;
+		weekFactsFromPlan(
+			[week(1, 'peak', [{ type: 'long', title: 'Long run', day: 5, km: 10 }], start)],
+			{
+				targetDate: day(offset),
+			},
+		)[0]!.weeksToRace;
 	expect(at(-1)).toBe(-1);
 	expect(at(0)).toBe(0);
 	expect(at(6)).toBe(0);
@@ -167,9 +170,9 @@ it('parses an array reply and marks a missing entry as null', () => {
 
 it('keeps a grounded paragraph and drops one that bakes a unit or a new number', () => {
 	const facts: WeekNarrationFacts = weekFactsFromPlan(plan)[1]!;
-	expect(gateWeekNarration(facts, 'This build week adds a hard session and a longer long run.')).toBe(
-		'This build week adds a hard session and a longer long run.',
-	);
+	expect(
+		gateWeekNarration(facts, 'This build week adds a hard session and a longer long run.'),
+	).toBe('This build week adds a hard session and a longer long run.');
 	// A distance is rejected: the text is stored and read in either unit.
 	expect(gateWeekNarration(facts, 'You will run about 12 km this week.')).toBeUndefined();
 	// The same distance written in words is rejected too.
@@ -197,7 +200,9 @@ it('keeps a gated reply per week and falls back where the model stayed silent', 
 		)!.content;
 		const rows = JSON.parse(user.slice(user.indexOf('['))) as WeekNarrationFacts[];
 		// Echo a grounded paragraph for the first week only; leave the rest absent.
-		const out = rows.map((_, i) => (i === 0 ? 'This week starts the base and keeps every run easy.' : ''));
+		const out = rows.map((_, i) =>
+			i === 0 ? 'This week starts the base and keeps every run easy.' : '',
+		);
 		return { response: JSON.stringify(out) };
 	});
 	const facts = weekFactsFromPlan(plan);
@@ -218,6 +223,24 @@ it('falls back to the template for every week when the model is unavailable', as
 	const result = await generateWeekNarrations(env, facts);
 	expect(result.usedAi).toBe(false);
 	expect(result.narrations).toEqual(facts.map(templateWeekNarration));
+});
+
+it('retries a dropped call once before keeping the paragraphs', async () => {
+	let calls = 0;
+	const env = envWithAi(async (_model, opts) => {
+		calls++;
+		if (calls === 1) throw new Error('rate limited');
+		const user = (opts as { messages: { role: string; content: string }[] }).messages.find(
+			(m) => m.role === 'user',
+		)!.content;
+		const rows = JSON.parse(user.slice(user.indexOf('['))) as unknown[];
+		return { response: JSON.stringify(rows.map(() => 'This base week keeps every run easy.')) };
+	});
+	const facts = weekFactsFromPlan(plan);
+	const result = await generateWeekNarrations(env, facts);
+	expect(calls).toBe(2);
+	expect(result.usedAi).toBe(true);
+	expect(result.narrations[0]).toBe('This base week keeps every run easy.');
 });
 
 it('reports why it fell back to the template, counted by rule', async () => {
@@ -283,7 +306,8 @@ function narrationDb(state: {
 						return [];
 					};
 					return {
-						then: (res: (v: unknown) => unknown, rej: (e: unknown) => unknown) => rows().then(res, rej),
+						then: (res: (v: unknown) => unknown, rej: (e: unknown) => unknown) =>
+							rows().then(res, rej),
 						limit: () => rows(),
 					};
 				},
@@ -294,7 +318,10 @@ function narrationDb(state: {
 				where: async (cond: unknown) => {
 					if (table === schema.planWeeks) {
 						const [id, revision] = sqlParams(cond) as [string, number];
-						if ((state.revisions[id] ?? 0) === revision && typeof values.narrationText === 'string') {
+						if (
+							(state.revisions[id] ?? 0) === revision &&
+							typeof values.narrationText === 'string'
+						) {
 							state.writes[id] = values.narrationText;
 						}
 					} else if (table === schema.plans && values.params) {
@@ -310,27 +337,47 @@ function narrationDb(state: {
 const oneFacts: WeekNarrationFacts = weekFactsFromPlan(plan)[0]!;
 
 it('writes a paragraph and marks the plan ready on a normal pass', async () => {
-	const state = { revisions: { w1: 0 }, params: { narrationState: 'pending', narrationToken: 't1' }, writes: {} as Record<string, string> };
-	const env = envWithAi(async () => ({ response: JSON.stringify(['This base week keeps every run easy.']) }));
-	await narrateAndStoreWeeks(env, narrationDb(state), 'p1', [{ id: 'w1', facts: oneFacts }], { token: 't1' });
+	const state = {
+		revisions: { w1: 0 },
+		params: { narrationState: 'pending', narrationToken: 't1' },
+		writes: {} as Record<string, string>,
+	};
+	const env = envWithAi(async () => ({
+		response: JSON.stringify(['This base week keeps every run easy.']),
+	}));
+	await narrateAndStoreWeeks(env, narrationDb(state), 'p1', [{ id: 'w1', facts: oneFacts }], {
+		token: 't1',
+	});
 	expect(state.writes.w1).toBe('This base week keeps every run easy.');
 	expect(state.params.narrationState).toBe('ready');
 });
 
 it('refuses to write a paragraph over a week that changed after its facts were read', async () => {
-	const state = { revisions: { w1: 0 as number }, params: { narrationState: 'pending', narrationToken: 't1' }, writes: {} as Record<string, string> };
+	const state = {
+		revisions: { w1: 0 as number },
+		params: { narrationState: 'pending', narrationToken: 't1' },
+		writes: {} as Record<string, string>,
+	};
 	// The rebuild lands during the model call: the week's revision moves on.
 	const env = envWithAi(async () => {
 		state.revisions.w1 = 1;
 		return { response: JSON.stringify(['This week eases back after the rebuild.']) };
 	});
-	await narrateAndStoreWeeks(env, narrationDb(state), 'p1', [{ id: 'w1', facts: oneFacts }], { token: 't1' });
+	await narrateAndStoreWeeks(env, narrationDb(state), 'p1', [{ id: 'w1', facts: oneFacts }], {
+		token: 't1',
+	});
 	expect(state.writes.w1).toBeUndefined();
 });
 
 it('does not mark the plan ready when a newer pass owns the token', async () => {
-	const state = { revisions: { w1: 0 }, params: { narrationState: 'pending', narrationToken: 't2' }, writes: {} as Record<string, string> };
+	const state = {
+		revisions: { w1: 0 },
+		params: { narrationState: 'pending', narrationToken: 't2' },
+		writes: {} as Record<string, string>,
+	};
 	const env = envWithAi(async () => ({ response: JSON.stringify(['A base week.']) }));
-	await narrateAndStoreWeeks(env, narrationDb(state), 'p1', [{ id: 'w1', facts: oneFacts }], { token: 't1' });
+	await narrateAndStoreWeeks(env, narrationDb(state), 'p1', [{ id: 'w1', facts: oneFacts }], {
+		token: 't1',
+	});
 	expect(state.params.narrationState).toBe('pending');
 });
