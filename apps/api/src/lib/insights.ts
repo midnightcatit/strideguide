@@ -1,4 +1,10 @@
-import { WRITING_RULES, sanitizeText } from '@strideguide/shared/writing';
+import {
+	gateGroundedText,
+	GROUND_ONLY_FACTS,
+	NO_INVENTED_NUMBER,
+	OUT_OF_SCOPE_ANSWER,
+	writingSystemPrompt,
+} from '@strideguide/shared/prompt';
 import {
 	formatClock,
 	formatDistance,
@@ -21,9 +27,11 @@ import { runAi, type AiMessage } from './ai';
  * the read but can never write a figure the engine or the runner's own logs did
  * not supply. The prompt builder and the gate live here rather than in the plan
  * engine: the facts carry the runner's units, so the formatting is an edge
- * concern. The writing guard (packages/shared/src/writing-guard.test.ts) reads
- * this file, finds the runAi call, and requires WRITING_RULES in the prompt and
- * sanitizeText on the reply, both of which are here.
+ * concern. The prompt is built to the shared prompt standard
+ * (docs/prompt-standard.md) and the reply runs through the shared grounded gate
+ * (packages/shared/src/prompt.ts), so the writing guard
+ * (packages/shared/src/writing-guard.test.ts) finds the rules and the sanitizer
+ * this file reaches.
  *
  * What counts as a useful insight, and what does not (see docs/decisions.md):
  * an insight must change what the runner does next, name something they could
@@ -88,10 +96,7 @@ export interface DayInsightInput {
 
 /** The kinds of thing worth writing about. A restatement of the day is not one. */
 export type InsightFocusKind =
-	| 'key_session_missed'
-	| 'key_session_ahead'
-	| 'session_exceeded'
-	| 'effort_pattern';
+	'key_session_missed' | 'key_session_ahead' | 'session_exceeded' | 'effort_pattern';
 
 /**
  * The one useful thing the read is built around, chosen by the pure selector.
@@ -132,15 +137,7 @@ export interface InsightFacts {
 /** The reply shown when the selector finds nothing worth flagging. */
 export const EMPTY_INSIGHT = 'Nothing worth flagging today';
 
-const WEEKDAYS = [
-	'Sunday',
-	'Monday',
-	'Tuesday',
-	'Wednesday',
-	'Thursday',
-	'Friday',
-	'Saturday',
-];
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /** The weekday name for an ISO date, read in UTC so the plain date is honored. */
 function weekdayName(iso: string): string {
@@ -161,12 +158,14 @@ function plannedLabel(w: InsightWorkoutInput, prefs: Prefs): string | undefined 
 /** What the runner actually did, as display text. */
 function actualLabel(w: InsightWorkoutInput, prefs: Prefs): string | undefined {
 	const bits: string[] = [];
-	const distance = w.actualDistanceKm != null ? formatDistance(w.actualDistanceKm, prefs.units) : null;
+	const distance =
+		w.actualDistanceKm != null ? formatDistance(w.actualDistanceKm, prefs.units) : null;
 	const time = w.actualDurationSec != null ? formatClock(w.actualDurationSec) : null;
 	if (distance && time) bits.push(`${distance} in ${time}`);
 	else if (distance) bits.push(distance);
 	else if (time) bits.push(time);
-	if (w.actualPaceSecPerKm != null) bits.push(`at ${formatPace(w.actualPaceSecPerKm, prefs.units)}`);
+	if (w.actualPaceSecPerKm != null)
+		bits.push(`at ${formatPace(w.actualPaceSecPerKm, prefs.units)}`);
 	if (w.rpe != null) bits.push(`RPE ${w.rpe}`);
 	if (w.feedback === 'up') bits.push('felt good');
 	else if (w.feedback === 'down') bits.push('felt hard');
@@ -221,10 +220,7 @@ const EFFORT_RPE = 7;
  * A day that matches none of them has nothing the runner could not already read
  * off their own log, so it yields no focus and the caller shows the empty state.
  */
-export function selectInsightFocus(
-	input: DayInsightInput,
-	prefs: Prefs,
-): InsightFocus | null {
+export function selectInsightFocus(input: DayInsightInput, prefs: Prefs): InsightFocus | null {
 	const runs = input.week.filter((s) => s.modality === 'running');
 
 	// 1. A key session was skipped this week (today or earlier).
@@ -402,17 +398,27 @@ const FOCUS_HINT: Record<InsightFocusKind, string> = {
  */
 export function buildInsightPrompt(facts: InsightFacts): { system: string; user: string } {
 	const hint = facts.focus ? FOCUS_HINT[facts.focus.kind] : '';
-	const system = `${WRITING_RULES}
-
-You are a running coach writing a short read for one day of a runner's training. The facts carry the plan for the day, the runner's logged workouts, and the rest of their training week.
-- Write two to four plain sentences, as one block of prose. No lists, no headings, no greeting.
-- The "focus" field names the one useful thing to write about. Build the read around it. Do not restate the day's session turn by turn, and do not pad with praise for the obvious.
-- ${hint}
-- End with a concrete next step or a read the runner could not take from the raw log alone.
-- Say only what the facts support. Every distance, pace, time, week number and count you write must already appear in the facts. Never do your own arithmetic, and never estimate or round a figure. If a number is not in the facts, do not state one.
-- Never mention pain, injury or illness, and never give medical advice.
-
-Reply with only the insight text, nothing before or after it.`;
+	const system = writingSystemPrompt({
+		role: "a running coach writing a short read for one day of a runner's training",
+		job: 'Read the day and the week it sits in, and write the one useful thing the runner could not take from the raw log alone, built around the focus field.',
+		grounded: [
+			'The facts carry the plan for the day, the logged workouts, and the rest of the training week.',
+			'Every distance, pace, time, week number and count you write must already appear in the facts. Never estimate or round a figure.',
+			GROUND_ONLY_FACTS,
+			NO_INVENTED_NUMBER,
+			OUT_OF_SCOPE_ANSWER,
+		],
+		contract: [
+			'Reply with only the insight text, nothing before or after it.',
+			'Write two to four plain sentences, as one block of prose. No lists, no headings, no greeting.',
+			'End with a concrete next step or a read the runner could not take from the raw log alone.',
+		],
+		rules: [
+			'The "focus" field names the one useful thing to write about. Build the read around it, and do not restate the sessions turn by turn or pad with praise for the obvious.',
+			hint,
+			'Never mention pain, injury or illness, and never give medical advice.',
+		].filter(Boolean),
+	});
 
 	const user = `Facts: ${JSON.stringify(facts)}`;
 	return { system, user };
@@ -423,50 +429,13 @@ Reply with only the insight text, nothing before or after it.`;
 /** The insight may run a little longer than a session note, but not much. */
 const MAX_LEN = 700;
 
-const NUM_WORDS: Record<string, string> = {
-	one: '1',
-	two: '2',
-	three: '3',
-	four: '4',
-	five: '5',
-	six: '6',
-	seven: '7',
-	eight: '8',
-	nine: '9',
-	ten: '10',
-	eleven: '11',
-	twelve: '12',
-	twenty: '20',
-	thirty: '30',
-	forty: '40',
-	fifty: '50',
-	hundred: '100',
-};
-
-/**
- * Every figure a text carries: clock tokens ("5:30"), decimals ("8.2"), whole
- * numbers, and the number words the prompt allows. Clock tokens and their digit
- * runs are both kept, so a reply that says "45 min" for a logged "45:00" is a
- * restatement, not a new figure.
- */
-function numberSet(text: string): Set<string> {
-	const out = new Set<string>();
-	for (const m of text.match(/\d{1,2}:\d{2}(?::\d{2})?/g) ?? []) out.add(m);
-	for (const m of text.match(/\d+\.\d+/g) ?? []) out.add(m);
-	for (const m of text.match(/\d+/g) ?? []) out.add(m.replace(/^0+(?=\d)/, ''));
-	for (const m of text
-		.toLowerCase()
-		.match(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred)\b/g) ?? []) {
-		out.add(NUM_WORDS[m]!);
-	}
-	return out;
-}
-
 /**
  * Clean the reply and keep it only when it is safe to show: non-empty after
  * sanitizing, within the length bound, and carrying no figure the facts did not
- * already contain. Returns the cleaned text, or undefined so the caller shows an
- * error and stores nothing.
+ * already contain. Runs the shared grounded gate (packages/shared/src/prompt.ts).
+ * Units are not banned here: an insight legitimately restates the runner's own
+ * distances and paces, in their own units. Returns the cleaned text, or undefined
+ * so the caller shows an error and stores nothing.
  *
  * Limit, written down: the figure check allows a clock token and its own digit
  * runs, so a bare integer that a fact happens to contain elsewhere can slip a
@@ -474,19 +443,18 @@ function numberSet(text: string): Set<string> {
  * backstop for the invented number, not a proof of every claim.
  */
 export function gateInsight(facts: InsightFacts, candidate: string): string | undefined {
-	const text = sanitizeText(candidate);
-	if (!text) return undefined;
-	if (text.length > MAX_LEN) return undefined;
-	const allowed = numberSet(JSON.stringify(facts));
-	for (const n of numberSet(text)) if (!allowed.has(n)) return undefined;
-	return text;
+	return gateGroundedText(candidate, {
+		factsText: JSON.stringify(facts),
+		maxLength: MAX_LEN,
+	}).text;
 }
 
 /**
  * Write one day's insight and return it, or null when there is no focus, the
  * model failed, or the reply did not pass the gate. The caller decides whether
  * to store it; nothing is written here. A facts object with no focus is the
- * empty state, so it never reaches the model.
+ * empty state, so it never reaches the model. A dropped call is retried once, so
+ * a transient provider hiccup does not turn into an error the runner sees.
  */
 export async function generateDayInsight(env: Env, facts: InsightFacts): Promise<string | null> {
 	if (!facts.focus) return null;
@@ -495,10 +463,16 @@ export async function generateDayInsight(env: Env, facts: InsightFacts): Promise
 		{ role: 'system', content: system },
 		{ role: 'user', content: user },
 	];
-	try {
-		const res = await runAi(env, messages, { maxTokens: 400, timeoutMs: 15000 });
-		return gateInsight(facts, res.text) ?? null;
-	} catch {
-		return null;
+	for (let attempt = 0; attempt < 2; attempt++) {
+		try {
+			const res = await runAi(env, messages, { maxTokens: 400, timeoutMs: 15000 });
+			const text = gateInsight(facts, res.text);
+			if (text) return text;
+			// The model did reply, so a repeat is unlikely to read any better.
+			break;
+		} catch {
+			// Retry once on a dropped call; fall through to null after that.
+		}
 	}
+	return null;
 }

@@ -1,5 +1,10 @@
 import { and, eq, inArray } from 'drizzle-orm';
-import { WRITING_RULES, sanitizeText } from '@strideguide/shared/writing';
+import {
+	gateGroundedText,
+	NO_DISTANCE_OR_PACE,
+	writingSystemPrompt,
+	type GroundedRejectReason,
+} from '@strideguide/shared/prompt';
 import { schema } from '../db';
 import type { Db } from '../db';
 import type { Env } from '../env';
@@ -20,7 +25,8 @@ import { runAi, type AiMessage } from './ai';
  *
  * The prompt builder and the gate live here rather than in the plan engine: the
  * facts are the plan's own, and the writing guard reads this file for the runAi
- * call, so WRITING_RULES is in the prompt and sanitizeText runs on the reply.
+ * call, so the writing rules are in the prompt and the reply runs through the
+ * shared grounded gate before it is stored.
  */
 
 /** One session that carries a week: the long run or a quality day. */
@@ -192,7 +198,8 @@ function volumeMoveWord(facts: WeekNarrationFacts): string | undefined {
 	if (facts.volumeIntent === 'ease') return 'the volume eases back';
 	if (facts.volumeIntent === 'hold') return 'the volume holds about level';
 	if (facts.prevVolumeKm === undefined) return undefined;
-	if (facts.volumeKm < facts.prevVolumeKm - 0.05) return 'a deliberate stepback, so the work settles in';
+	if (facts.volumeKm < facts.prevVolumeKm - 0.05)
+		return 'a deliberate stepback, so the work settles in';
 	if (facts.volumeKm > facts.prevVolumeKm + 0.05) return 'the volume builds on last week';
 	return 'the volume holds about level';
 }
@@ -232,7 +239,8 @@ const PHASE_PURPOSE: Record<string, string> = {
 	base: 'This is a base week, where the easy running builds the aerobic foundation the rest of the plan rests on.',
 	build: 'This is a build week, pushing on from the base.',
 	peak: 'This is a peak week, sharpening you and rehearsing your goal pace.',
-	taper: 'This is a taper week, cutting the volume so you arrive at the race fresh, with short efforts to keep your legs sharp.',
+	taper:
+		'This is a taper week, cutting the volume so you arrive at the race fresh, with short efforts to keep your legs sharp.',
 	recovery: 'This is a recovery week, kept easy so the race effort settles in.',
 };
 
@@ -243,20 +251,30 @@ const PHASE_PURPOSE: Record<string, string> = {
  * week note useful: what the week is doing, why it sits where it does, how it
  * connects to the goal, and one practical focus.
  */
-export function buildWeekNarrationPrompt(weeks: WeekNarrationFacts[]): { system: string; user: string } {
-	const system = `${WRITING_RULES}
-
-You are a running coach writing one short paragraph for each week of a training plan the runner just built. Each paragraph says what the week is doing, why it sits where it does in the plan, and how it helps the runner reach the goal, and closes with one practical focus for the week.
-- Write two to four plain sentences per week, as one block of prose. No lists, no headings, no greeting.
-- Use the week's own data: its phase, how its volume moves, its key sessions, where its long run sits on the plan, what comes next, and how far the race is.
-- Name the key sessions by the titles given. Do not name a session the data does not list, and do not just restate the week's number or phase.
-- Say only what the data supports. Every number you write must already appear in that week's data. Never do your own arithmetic, and never invent a count, a distance or a pace.
-- Never write a distance in kilometres or miles, or a pace: the runner may read either unit, so describe the shape of the week in plain words instead.
-- Give each week one practical focus that follows from its shape, such as how an easy week should feel or what to watch in the key session.
-- Never mention pain, injury or illness, and never give medical advice.
-- Vary the wording week to week. Do not reuse the same sentence shape for every week.
-
-Reply with ONLY a JSON array of strings, one paragraph per week, in the order given.`;
+export function buildWeekNarrationPrompt(weeks: WeekNarrationFacts[]): {
+	system: string;
+	user: string;
+} {
+	const system = writingSystemPrompt({
+		role: 'a running coach writing one short paragraph for each week of a training plan the runner just built',
+		job: 'For each week, say what it is doing, why it sits where it does in the plan, and how it helps the runner reach the goal, then close with one practical focus.',
+		grounded: [
+			"Use the week's own data: its phase, how its volume moves, its key sessions, where its long run sits on the plan, what comes next, and how far the race is.",
+			'Every number you write must already appear in that week\u2019s data. Never do your own arithmetic, and never invent a count, a distance or a pace.',
+			NO_DISTANCE_OR_PACE,
+		],
+		contract: [
+			'Reply with ONLY a JSON array of strings, one paragraph per week, in the order given.',
+			'Write nothing before or after the array.',
+		],
+		rules: [
+			'Write two to four plain sentences per week, as one block of prose. No lists, no headings, no greeting.',
+			"Name the key sessions by the titles given. Do not name a session the data does not list, and do not just restate the week's number or phase.",
+			'Give each week one practical focus that follows from its shape, such as how an easy week should feel or what to watch in the key session.',
+			'Never mention pain, injury or illness, and never give medical advice.',
+			'Vary the wording week to week. Do not reuse the same sentence shape for every week.',
+		],
+	});
 
 	const user = `Weeks, in order: ${JSON.stringify(weeks.map(weekModelFacts))}`;
 	return { system, user };
@@ -291,69 +309,11 @@ export function parseWeekNarrationReply(text: string, expected: number): (string
 /** One week's paragraph may not run long: it sits in a list. */
 const MAX_LEN = 700;
 
-/**
- * Every number word the guard understands, mapped to its value. Covers the teens
- * and tens as well as the small words, so an unsupported quantity written in
- * words ("thirteen hard sessions") is caught, not read as no number at all.
- */
-const NUMBER_WORDS: Record<string, number> = {
-	zero: 0,
-	one: 1,
-	two: 2,
-	three: 3,
-	four: 4,
-	five: 5,
-	six: 6,
-	seven: 7,
-	eight: 8,
-	nine: 9,
-	ten: 10,
-	eleven: 11,
-	twelve: 12,
-	thirteen: 13,
-	fourteen: 14,
-	fifteen: 15,
-	sixteen: 16,
-	seventeen: 17,
-	eighteen: 18,
-	nineteen: 19,
-	twenty: 20,
-	thirty: 30,
-	forty: 40,
-	fifty: 50,
-	sixty: 60,
-	seventy: 70,
-	eighty: 80,
-	ninety: 90,
-	hundred: 100,
-	thousand: 1000,
-};
-
-/** Alternation of every number word, longest first so "fourteen" beats "four". */
-const NUMBER_WORD_ALT = Object.keys(NUMBER_WORDS)
-	.sort((a, b) => b.length - a.length)
-	.join('|');
-
-// A baked distance or pace token: a digit or a number word before a distance unit
-// ("5 km", "twelve kilometres"), or a clock pace ("5:30 /km"). Both forms are
-// rejected: the stored paragraph is read in either unit, so a reply that carries
-// a distance at all is dropped and the deterministic template is used instead.
-const BAKED_UNIT = new RegExp(
-	`(?:\\d|\\b(?:${NUMBER_WORD_ALT}))\\s*(?:km|mi|kilometres?|kilometers?|miles?|metres?|meters?|yards?)\\b|\\b\\d{1,2}:\\d{2}\\s*/\\s*(?:km|mi)\\b`,
-	'i',
-);
-
-/** Every number a text carries, digits and number words, as canonical digits. */
-function numberSet(text: string): Set<string> {
-	const out = new Set<string>();
-	for (const m of text.match(/\d[\d.:]*\d|\d/g) ?? []) out.add(m.replace(/^0+(?=\d)/, ''));
-	const words = new RegExp(`\\b(?:${NUMBER_WORD_ALT})\\b`, 'g');
-	for (const m of text.toLowerCase().match(words) ?? []) out.add(String(NUMBER_WORDS[m]!));
-	return out;
-}
-
 /** Why the gate would not keep a week's paragraph. Named so a failure can be read. */
-export type WeekRejectReason = 'empty' | 'too_long' | 'distance' | 'number';
+export type WeekRejectReason = Extract<
+	GroundedRejectReason,
+	'empty' | 'too_long' | 'distance' | 'number'
+>;
 
 /** The gate's verdict on one week's paragraph: the cleaned text, or the rule that dropped it. */
 export interface WeekGateVerdict {
@@ -364,23 +324,24 @@ export interface WeekGateVerdict {
 /**
  * Clean one week's paragraph and judge it: non-empty after sanitizing, within the
  * length bound, carrying no distance or pace, and stating no figure the week's own
- * unit-free data did not already contain. Returns the cleaned text, or the rule
- * that dropped it, so the caller can keep the deterministic template and record
- * why the model's paragraph was not shown.
+ * unit-free data did not already contain. Runs the shared grounded gate
+ * (packages/shared/src/prompt.ts), so the number and distance checks are the same
+ * as every other prompt's. Returns the cleaned text, or the rule that dropped it,
+ * so the caller can keep the deterministic template and record why.
  */
 export function gateWeekNarrationDetail(
 	facts: WeekNarrationFacts,
 	candidate: string,
 ): WeekGateVerdict {
-	const text = sanitizeText(candidate);
-	if (!text) return { rejectedBy: 'empty' };
-	if (text.length > MAX_LEN) return { rejectedBy: 'too_long' };
-	if (BAKED_UNIT.test(text)) return { rejectedBy: 'distance' };
 	// The allowed numbers are the ones in the view the model was given, so a figure
-	// it could not have read is a figure it invented.
-	const allowed = numberSet(JSON.stringify(weekModelFacts(facts)));
-	for (const n of numberSet(text)) if (!allowed.has(n)) return { rejectedBy: 'number' };
-	return { text };
+	// it could not have read is a figure it invented. This gate never carries an
+	// original or an overlap, so it can only drop on the four rules its type names.
+	const verdict = gateGroundedText(candidate, {
+		factsText: JSON.stringify(weekModelFacts(facts)),
+		maxLength: MAX_LEN,
+		banUnits: true,
+	});
+	return { text: verdict.text, rejectedBy: verdict.rejectedBy as WeekRejectReason | undefined };
 }
 
 /**
@@ -389,7 +350,10 @@ export function gateWeekNarrationDetail(
  * stating no figure the week's own facts did not already contain. Returns the
  * cleaned text, or undefined so the caller uses the deterministic template.
  */
-export function gateWeekNarration(facts: WeekNarrationFacts, candidate: string): string | undefined {
+export function gateWeekNarration(
+	facts: WeekNarrationFacts,
+	candidate: string,
+): string | undefined {
 	return gateWeekNarrationDetail(facts, candidate).text;
 }
 
@@ -402,7 +366,8 @@ function volumeMoveClause(facts: WeekNarrationFacts): string | undefined {
 	if (facts.volumeIntent === 'ease') return 'It eases the volume back.';
 	if (facts.volumeIntent === 'hold') return 'It holds about the same volume as last week.';
 	if (facts.prevVolumeKm === undefined) return undefined;
-	if (facts.volumeKm < facts.prevVolumeKm - 0.05) return 'It is a deliberate stepback, so you absorb the training.';
+	if (facts.volumeKm < facts.prevVolumeKm - 0.05)
+		return 'It is a deliberate stepback, so you absorb the training.';
 	if (facts.volumeKm > facts.prevVolumeKm + 0.05) return 'It builds on the week before.';
 	return 'It holds about the same volume as last week.';
 }
@@ -420,14 +385,16 @@ function keySessionsClause(facts: WeekNarrationFacts): string | undefined {
 function longRunClause(facts: WeekNarrationFacts): string | undefined {
 	if (facts.phase === 'recovery' || !facts.longKm) return undefined;
 	if (facts.phase === 'taper') return 'The long run comes down with the taper.';
-	if (facts.peakLongKm && facts.longKm >= facts.peakLongKm - 0.05) return 'This is the plan\u2019s longest long run.';
+	if (facts.peakLongKm && facts.longKm >= facts.peakLongKm - 0.05)
+		return 'This is the plan\u2019s longest long run.';
 	if (facts.longRunDips) return 'The long run eases back this week before building again.';
 	return undefined;
 }
 
 /** What the plan moves to after this week. */
 function nextClause(facts: WeekNarrationFacts): string | undefined {
-	if (facts.nextPhase && facts.nextPhase !== facts.phase) return `The ${facts.nextPhase} block starts next week.`;
+	if (facts.nextPhase && facts.nextPhase !== facts.phase)
+		return `The ${facts.nextPhase} block starts next week.`;
 	if (facts.isLast) return 'This is the final week of the plan.';
 	return undefined;
 }
@@ -488,25 +455,34 @@ export async function generateWeekNarrations(
 	let model: string | undefined;
 	for (let b = 0; b < weeks.length; b += NARRATION_BATCH_SIZE) {
 		const part = weeks.slice(b, b + NARRATION_BATCH_SIZE);
-		try {
-			const { system, user } = buildWeekNarrationPrompt(part);
-			const messages: AiMessage[] = [
-				{ role: 'system', content: system },
-				{ role: 'user', content: user },
-			];
-			const res = await runAi(env, messages, { maxTokens: Math.min(4000, 320 + part.length * 260) });
-			const parsed = parseWeekNarrationReply(res.text, part.length);
-			if (!parsed) continue;
-			usedAi = true;
-			model = res.model;
-			parsed.forEach((candidate, i) => {
-				if (candidate == null) return;
-				const verdict = gateWeekNarrationDetail(part[i]!, candidate);
-				if (verdict.text) out[b + i] = verdict.text;
-				else if (verdict.rejectedBy) rejects[verdict.rejectedBy] = (rejects[verdict.rejectedBy] ?? 0) + 1;
-			});
-		} catch {
-			// This batch keeps its deterministic templates.
+		// A model call can drop on a rate limit or a slow response; one retry lands
+		// the same batch on a transient hiccup, so a single drop costs one batch, not
+		// the pass. A parse that reads no array is not retried: the model did reply.
+		for (let attempt = 0; attempt < 2; attempt++) {
+			try {
+				const { system, user } = buildWeekNarrationPrompt(part);
+				const messages: AiMessage[] = [
+					{ role: 'system', content: system },
+					{ role: 'user', content: user },
+				];
+				const res = await runAi(env, messages, {
+					maxTokens: Math.min(4000, 320 + part.length * 260),
+				});
+				const parsed = parseWeekNarrationReply(res.text, part.length);
+				if (!parsed) break;
+				usedAi = true;
+				model = res.model;
+				parsed.forEach((candidate, i) => {
+					if (candidate == null) return;
+					const verdict = gateWeekNarrationDetail(part[i]!, candidate);
+					if (verdict.text) out[b + i] = verdict.text;
+					else if (verdict.rejectedBy)
+						rejects[verdict.rejectedBy] = (rejects[verdict.rejectedBy] ?? 0) + 1;
+				});
+				break;
+			} catch {
+				// This batch keeps its deterministic templates on the last attempt.
+			}
 		}
 	}
 	return {
@@ -619,7 +595,12 @@ export async function narrateAndStoreWeeks(
 	} catch {
 		await db
 			.insert(schema.aiJobs)
-			.values({ id: crypto.randomUUID(), type: 'week_narration', status: 'error', modelUsed: 'template' })
+			.values({
+				id: crypto.randomUUID(),
+				type: 'week_narration',
+				status: 'error',
+				modelUsed: 'template',
+			})
 			.catch(() => {});
 	}
 	await markNarrationReady(db, planId, opts.token);

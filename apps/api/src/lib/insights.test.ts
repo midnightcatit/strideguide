@@ -1,14 +1,21 @@
 import { expect, it } from 'vitest';
 import type { Prefs } from '@strideguide/shared/units';
+import type { Env } from '../env';
 import {
 	buildDayInsight,
 	dayFingerprint,
+	generateDayInsight,
 	gateInsight,
 	selectInsightFocus,
 	EMPTY_INSIGHT,
 	type DayInsightInput,
 	type InsightWeekSessionInput,
 } from './insights';
+
+/** A stub Env whose Workers AI binding is whatever the test hands it. */
+function envWithAi(run: (model: unknown, opts: unknown) => Promise<unknown>): Env {
+	return { AI: { run } } as unknown as Env;
+}
 
 const metric: Prefs = { units: 'metric', weekStart: 0 };
 const imperial: Prefs = { units: 'imperial', weekStart: 0 };
@@ -82,14 +89,18 @@ it('flags a key session that was skipped this week', () => {
 });
 
 it('flags a key session coming up in the next two days', () => {
-	const week = [weekRun({ day: 5, title: 'Long run', type: 'long', state: 'pending', plannedDistanceKm: 24 })];
+	const week = [
+		weekRun({ day: 5, title: 'Long run', type: 'long', state: 'pending', plannedDistanceKm: 24 }),
+	];
 	const focus = selectInsightFocus(input({ week }), metric);
 	expect(focus?.kind).toBe('key_session_ahead');
 	expect(focus?.summary).toContain('24');
 });
 
 it('does not flag a key session more than two days out on its own', () => {
-	const week = [weekRun({ day: 6, title: 'Long run', type: 'long', state: 'pending', plannedDistanceKm: 24 })];
+	const week = [
+		weekRun({ day: 6, title: 'Long run', type: 'long', state: 'pending', plannedDistanceKm: 24 }),
+	];
 	expect(selectInsightFocus(input({ week }), metric)).toBeNull();
 });
 
@@ -106,10 +117,7 @@ it('does not flag a small overshoot', () => {
 });
 
 it('flags easy days logged hard, on two or more days', () => {
-	const week = [
-		weekRun({ day: 1, rpe: 7 }),
-		weekRun({ day: 2, rpe: 8 }),
-	];
+	const week = [weekRun({ day: 1, rpe: 7 }), weekRun({ day: 2, rpe: 8 })];
 	const focus = selectInsightFocus(input({ week }), metric);
 	expect(focus?.kind).toBe('effort_pattern');
 	expect(focus?.summary).toContain('RPE 7');
@@ -121,15 +129,14 @@ it('does not flag a single hard easy day as a pattern', () => {
 });
 
 it('counts effort-pattern days, not easy runs on one day', () => {
-	const week = [
-		weekRun({ day: 1, rpe: 7 }),
-		weekRun({ day: 1, rpe: 8 }),
-	];
+	const week = [weekRun({ day: 1, rpe: 7 }), weekRun({ day: 1, rpe: 8 })];
 	expect(selectInsightFocus(input({ week }), metric)).toBeNull();
 });
 
 it('formats the focus in the runner own units', () => {
-	const week = [weekRun({ day: 5, title: 'Long run', type: 'long', state: 'pending', plannedDistanceKm: 24 })];
+	const week = [
+		weekRun({ day: 5, title: 'Long run', type: 'long', state: 'pending', plannedDistanceKm: 24 }),
+	];
 	const focus = selectInsightFocus(input({ week }), imperial);
 	expect(focus?.summary).toContain('mi');
 });
@@ -141,7 +148,9 @@ it('carries no focus in the facts when nothing qualifies', () => {
 });
 
 it('carries the chosen focus in the facts otherwise', () => {
-	const week = [weekRun({ day: 5, title: 'Long run', type: 'long', state: 'pending', plannedDistanceKm: 24 })];
+	const week = [
+		weekRun({ day: 5, title: 'Long run', type: 'long', state: 'pending', plannedDistanceKm: 24 }),
+	];
 	expect(buildDayInsight(input({ week }), metric).facts.focus?.kind).toBe('key_session_ahead');
 });
 
@@ -176,7 +185,9 @@ it("formats the facts in the runner's own units", () => {
 
 it('rejects a number the facts did not carry', () => {
 	const { facts } = buildDayInsight(input(), metric);
-	expect(gateInsight(facts, 'You ran 8.1 km, well ahead of the 42 km in the plan.')).toBeUndefined();
+	expect(
+		gateInsight(facts, 'You ran 8.1 km, well ahead of the 42 km in the plan.'),
+	).toBeUndefined();
 });
 
 it('keeps a reply that only restates figures from the facts', () => {
@@ -190,4 +201,32 @@ it('keeps a reply that only restates figures from the facts', () => {
 
 it('exposes the empty state text', () => {
 	expect(EMPTY_INSIGHT).toBe('Nothing worth flagging today');
+});
+
+/* ------------------------------ fallbacks --------------------------------- */
+
+it('does not call the model when nothing is worth flagging', async () => {
+	let called = false;
+	const env = envWithAi(async () => {
+		called = true;
+		return { response: 'x' };
+	});
+	expect(await generateDayInsight(env, buildDayInsight(input(), metric).facts)).toBeNull();
+	expect(called).toBe(false);
+});
+
+it('retries a dropped call once and keeps the read it then returns', async () => {
+	let calls = 0;
+	const env = envWithAi(async () => {
+		calls++;
+		if (calls === 1) throw new Error('rate limited');
+		return { response: 'You ran 8.1 km at 5:41 /km and rated it RPE 4. Easy going.' };
+	});
+	const week = [
+		weekRun({ day: 5, title: 'Long run', type: 'long', state: 'pending', plannedDistanceKm: 24 }),
+	];
+	const { facts } = buildDayInsight(input({ week }), metric);
+	expect(facts.focus).not.toBeNull();
+	expect(await generateDayInsight(env, facts)).toBeTruthy();
+	expect(calls).toBe(2);
 });

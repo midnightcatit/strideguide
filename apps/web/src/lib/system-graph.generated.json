@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-08T18:48:23.937Z",
-  "fingerprint": "a50242959cf9b5d1",
+  "generatedAt": "2026-12-08T19:01:18.951Z",
+  "fingerprint": "f7499837de79c2c4",
   "views": [
     {
       "id": "pipeline",
@@ -803,7 +803,7 @@
           "id": "boundary:writing-is-a-boundary-too",
           "label": "Writing is a boundary too",
           "kind": "boundary",
-          "note": "Every user-facing string follows the human-writing rules (no em dashes, no AI tells, mono for data), including any prompt that produces visible text. See [AGENTS.md](./AGENTS.md) and the `human-writing` skill. Every prose model path carries `WRITING_RULES` in the prompt it sends and runs the reply through `sanitizeText` before it is stored or shown; the guard in `packages/shared/src/writing-guard.test.ts` finds the prose call sites and fails when one is missing them. The plan's own prose is written the same way: one grounded paragraph per week (`plan_weeks.narration_text`, written from a unit-free view of the week and gated so a reply states no number that view did not carry and no distance or pace, with the gate's reject reasons recorded on the pass's `ai_jobs` row) and a per-session why (`whyText`, a short note grounded in the engine's structural reason and closed with one practical focus, gated the same way, with the structural reason kept as the fallback). The week paragraphs are written after the plan is saved; the session whys are written for the opening weeks at creation and the rest on demand, so the plan page and a session never wait on the model.",
+          "note": "Every user-facing string follows the human-writing rules (no em dashes, no AI tells, mono for data), including any prompt that produces visible text. See [AGENTS.md](./AGENTS.md) and the `human-writing` skill. Every prose model path carries `WRITING_RULES` in the prompt it sends and runs the reply through `sanitizeText` before it is stored or shown; the guard in `packages/shared/src/writing-guard.test.ts` finds the prose call sites and fails when one is missing them. Every generation prompt is built to the shared prompt standard (`packages/shared/src/prompt.ts`, [docs/prompt-standard.md](./docs/prompt-standard.md)): a role and single job, grounded facts only with no invented number, distance or pace, an explicit output contract the caller validates, scope and out-of-scope handling, and the writing rules. Its reply is judged by one shared grounding gate (`gateGroundedText`), which keeps no number the facts did not carry and, where the stored text must stay unit-free, no distance or pace; a dropped call is retried once and a failed prompt keeps a deterministic fallback, with the fallback recorded. The plan's own prose is written the same way: one grounded paragraph per week (`plan_weeks.narration_text`, written from a unit-free view of the week and gated so a reply states no number that view did not carry and no distance or pace, with the gate's reject reasons recorded on the pass's `ai_jobs` row) and a per-session why (`whyText`, a short note grounded in the engine's structural reason and closed with one practical focus, gated the same way, with the structural reason kept as the fallback). The week paragraphs are written after the plan is saved; the session whys are written for the opening weeks at creation and the rest on demand, so the plan page and a session never wait on the model.",
           "links": [
             {
               "kind": "doc",
@@ -1891,6 +1891,42 @@
               "href": "packages/shared/src/writing-guard.test.ts"
             }
           ]
+        },
+        {
+          "id": "inv:prompt-standard",
+          "label": "Every generation prompt is built to the shared standard and every reply passes the shared grounding gate",
+          "kind": "boundary",
+          "note": "Enforced by: enforces the standard: the builder carries the writing rules and the gate grounds a reply (hard).",
+          "links": [
+            {
+              "kind": "doc",
+              "label": "SYSTEM.md",
+              "href": "SYSTEM.md#invariants"
+            },
+            {
+              "kind": "test",
+              "label": "prompt.test.ts",
+              "href": "packages/shared/src/prompt.test.ts"
+            },
+            {
+              "kind": "test",
+              "label": "enforces the standard: the builder carries the writing rules and the gate grounds a reply",
+              "href": "packages/shared/src/prompt.test.ts#enforces-the-standard-the-builder-carries-the-writing-rules-and-the-gate-grounds-a-reply"
+            }
+          ]
+        },
+        {
+          "id": "test:packages/shared/src/prompt.test.ts#enforces-the-standard-the-builder-carries-the-writing-rules-and-the-gate-grounds-a-reply",
+          "label": "enforces the standard: the builder carries the writing rules and the gate grounds a reply",
+          "kind": "test",
+          "note": "Guards the invariant \"prompt-standard\".",
+          "links": [
+            {
+              "kind": "test",
+              "label": "prompt.test.ts",
+              "href": "packages/shared/src/prompt.test.ts"
+            }
+          ]
         }
       ],
       "edges": [
@@ -2073,6 +2109,12 @@
           "to": "test:packages/shared/src/writing-guard.test.ts#fails-a-prose-path-whose-prompt-omits-the-writing-rules-or-the-sanitizer",
           "kind": "enforced",
           "label": "enforced by"
+        },
+        {
+          "from": "inv:prompt-standard",
+          "to": "test:packages/shared/src/prompt.test.ts#enforces-the-standard-the-builder-carries-the-writing-rules-and-the-gate-grounds-a-reply",
+          "kind": "enforced",
+          "label": "enforced by"
         }
       ]
     },
@@ -2097,6 +2139,19 @@
               "kind": "doc",
               "label": "decisions.md",
               "href": "docs/decisions.md"
+            }
+          ]
+        },
+        {
+          "id": "decision:every-model-prompt-follows-one-standard-with-a-shared-grounding-gate-and-a-retry",
+          "label": "Every model prompt follows one standard, with a shared grounding gate and a retry",
+          "kind": "decision",
+          "note": "2026-12-08. every generation prompt the app sends a model is assembled from the same parts (role and single job, grounded facts only, an explicit output contract the caller validates, scope and out-of-scope handling, the writing rules), and every reply is validated by one shared grounding gate before a person reads it. The standard lives in `packages/shared/src/prompt.ts` and is recorded in `docs/prompt-standard.md`.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "Every model prompt follows one standard, with a shared grounding gate and a retry",
+              "href": "docs/decisions.md#every-model-prompt-follows-one-standard-with-a-shared-grounding-gate-and-a-retry"
             }
           ]
         },
@@ -2836,6 +2891,12 @@
         }
       ],
       "edges": [
+        {
+          "from": "decision:log",
+          "to": "decision:every-model-prompt-follows-one-standard-with-a-shared-grounding-gate-and-a-retry",
+          "kind": "decision",
+          "label": "2026-12-08"
+        },
         {
           "from": "decision:log",
           "to": "decision:the-coach-answers-in-scope-from-the-runners-own-data-and-cites-what-it-used",
@@ -5099,6 +5160,42 @@
               "href": "packages/shared/src/writing-guard.test.ts"
             }
           ]
+        },
+        {
+          "id": "inv:prompt-standard",
+          "label": "Every generation prompt is built to the shared standard and every reply passes the shared grounding gate",
+          "kind": "boundary",
+          "note": "Enforced by: enforces the standard: the builder carries the writing rules and the gate grounds a reply (hard).",
+          "links": [
+            {
+              "kind": "doc",
+              "label": "SYSTEM.md",
+              "href": "SYSTEM.md#invariants"
+            },
+            {
+              "kind": "test",
+              "label": "prompt.test.ts",
+              "href": "packages/shared/src/prompt.test.ts"
+            },
+            {
+              "kind": "test",
+              "label": "enforces the standard: the builder carries the writing rules and the gate grounds a reply",
+              "href": "packages/shared/src/prompt.test.ts#enforces-the-standard-the-builder-carries-the-writing-rules-and-the-gate-grounds-a-reply"
+            }
+          ]
+        },
+        {
+          "id": "test:packages/shared/src/prompt.test.ts#enforces-the-standard-the-builder-carries-the-writing-rules-and-the-gate-grounds-a-reply",
+          "label": "enforces the standard: the builder carries the writing rules and the gate grounds a reply",
+          "kind": "test",
+          "note": "Guards the invariant \"prompt-standard\".",
+          "links": [
+            {
+              "kind": "test",
+              "label": "prompt.test.ts",
+              "href": "packages/shared/src/prompt.test.ts"
+            }
+          ]
         }
       ],
       "edges": [
@@ -5279,6 +5376,12 @@
         {
           "from": "inv:writing-rules-in-prompts",
           "to": "test:packages/shared/src/writing-guard.test.ts#fails-a-prose-path-whose-prompt-omits-the-writing-rules-or-the-sanitizer",
+          "kind": "enforced",
+          "label": "enforced by"
+        },
+        {
+          "from": "inv:prompt-standard",
+          "to": "test:packages/shared/src/prompt.test.ts#enforces-the-standard-the-builder-carries-the-writing-rules-and-the-gate-grounds-a-reply",
           "kind": "enforced",
           "label": "enforced by"
         },

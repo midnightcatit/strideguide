@@ -127,7 +127,7 @@ it('builds a grounded prompt with the writing rules, scope and the runner units'
 	expect(system).toContain('No em dashes');
 	expect(system).toContain('running and strength coach');
 	expect(system).toContain('Answer only running and training questions');
-	expect(system).toContain('Never invent a distance');
+	expect(system).toContain('Never invent a number');
 	expect(system).toContain('miles, with pace per mile');
 	const facts = messages.find((m) => m.content.startsWith('Facts about this runner:'));
 	expect(facts?.content).toContain('Plan: 12 weeks.');

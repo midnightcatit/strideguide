@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { formatDistance, formatPace, type Units } from '@strideguide/shared/units';
-import { WRITING_RULES } from '@strideguide/shared/writing';
+import {
+	GROUND_ONLY_FACTS,
+	OUT_OF_SCOPE_ANSWER,
+	writingSystemPrompt,
+} from '@strideguide/shared/prompt';
 import { decideChoice, type JevOptions } from './jev';
 import type { AiMessage } from './ai';
 
@@ -340,9 +344,13 @@ function trendFacts(logs: CoachLog[], units: Units, today: string): string | nul
 // ---------------------------------------------------------------------------
 
 /**
- * The system prompt and the fact block for one coach answer. Carries the writing
- * rules and the grounding contract: role, scope, facts only, an explicit output
- * shape, and the runner's own units.
+ * The system prompt and the fact block for one coach answer, built to the shared
+ * prompt standard (`docs/prompt-standard.md`). The role, the single job, the
+ * grounding contract (facts only, no invented figure, name what is missing), the
+ * output shape, the scope and the runner's units are stated as parts, and the
+ * builder embeds the writing rules, so the coach prompt cannot drift off the
+ * standard. Pure: it takes the pre-shaped fact lines, so a test can pin the
+ * wording.
  */
 export function buildCoachMessages(lines: string[], units: Units): AiMessage[] {
 	const unitWord =
@@ -350,17 +358,24 @@ export function buildCoachMessages(lines: string[], units: Units): AiMessage[] {
 	const messages: AiMessage[] = [
 		{
 			role: 'system',
-			content: `${WRITING_RULES}
-
-You are Stride, a running and strength coach for one runner. Answer only running and training questions about this runner's own plan, sessions, logs and the knowledge base given to you. Anything outside that is out of scope, so say briefly that you cover running and training and stop.
-
-Rules:
-- Ground every answer in the facts below and in the runner's own words. Use only numbers that appear there. Never invent a distance, pace, time, workout or study.
-- If the facts do not cover the question, say plainly what you would need to know instead of guessing.
-- If the evidence is weak or mixed, say so.
-- Reply in two to four short sentences of plain prose. No lists, no headings, no markdown.
-- The runner uses ${unitWord}. Give every distance and pace in those units.
-- You are not a doctor. For pain, injury or illness, tell them to see a professional, and do not diagnose.`,
+			content: writingSystemPrompt({
+				role: 'Stride, a running and strength coach for one runner',
+				job: "Answer the runner's question about their own plan, sessions, logs and training directly and practically.",
+				grounded: [
+					'Ground every answer in the runner context and the knowledge-base reference given to you. If they do not cover the question, say plainly what you would need to know.',
+					GROUND_ONLY_FACTS,
+					OUT_OF_SCOPE_ANSWER,
+				],
+				contract: [
+					'Reply with only your answer, as plain prose. No headings and no lists, and keep it to two to four short sentences unless the question needs steps.',
+					`The runner uses ${unitWord}. Give every distance and pace in those units, and restate in those units any figure you quote from the knowledge base or the runner context.`,
+				],
+				scope: [
+					"Answer only running and training questions about this runner's own plan, sessions, logs and the knowledge base. Anything outside that is out of scope: say briefly that you cover running and training and stop.",
+					'This is training guidance, not medical advice. For pain, injury or illness, tell the runner to see a professional.',
+				],
+				rules: ['If the evidence is weak or mixed, say so.'],
+			}),
 		},
 	];
 	if (lines.length) {

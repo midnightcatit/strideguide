@@ -1,6 +1,13 @@
 import type { Env } from '../env';
 import { runAi, type AiMessage } from './ai';
-import { sanitizeText, WRITING_RULES } from '@strideguide/shared/writing';
+import {
+	gateGroundedText,
+	GROUND_ONLY_FACTS,
+	NO_DISTANCE_OR_PACE,
+	NO_INVENTED_NUMBER,
+	OUT_OF_SCOPE_ANSWER,
+	writingSystemPrompt,
+} from '@strideguide/shared/prompt';
 
 /**
  * Each phase as one clause about what the week does, rather than a repeat of the
@@ -37,11 +44,6 @@ export interface PlanReviewContext {
 	firstWeek: string[];
 }
 
-// A baked distance, pace or unit token, e.g. "5 km", "3.1 mi", "5:30 /km". The
-// stored review must stay unit-free, so a reply that carries one is rejected and
-// the deterministic template is used instead.
-const BAKED_UNIT = /\d\s*(km|mi|kilometres?|kilometers?|miles?|metres?|meters?|yards?)\b|\b\d{1,2}:\d{2}\s*\/\s*(km|mi)\b/i;
-
 /** Deterministic fallback review, used whenever AI is unavailable or fails. */
 export function templatePlanReview(ctx: PlanReviewContext): string {
 	const startFocus = PHASE_FOCUS[ctx.phases[0] ?? 'base'] ?? 'building the aerobic base';
@@ -49,7 +51,10 @@ export function templatePlanReview(ctx: PlanReviewContext): string {
 		ctx.strengthPerWeek > 0
 			? ` Strength work runs alongside it, ${ctx.strengthPerWeek} session${ctx.strengthPerWeek === 1 ? '' : 's'} a week, to protect the joints that carry the running.`
 			: '';
-	const ageNote = ctx.age && ctx.age >= 50 ? ' Your age band shapes how gently the plan climbs, with recovery built in. ' : ' ';
+	const ageNote =
+		ctx.age && ctx.age >= 50
+			? ' Your age band shapes how gently the plan climbs, with recovery built in. '
+			: ' ';
 	return (
 		`This plan is built for ${ctx.goalName}, starting by ${startFocus}.` +
 		` This week keeps the effort controlled so you can absorb the work, and the weeks build from there toward the goal, with lighter weeks to recover.` +
@@ -65,32 +70,89 @@ export interface PlanReviewResult {
 	model?: string;
 }
 
+/** The review may run a little long, but it sits in a card. */
+const MAX_LEN = 1200;
+
+/**
+ * The plan facts a review may draw on, as text. Every number the review may state
+ * is here: the plan length, the phase count, the strength sessions a week and the
+ * runner's age. Nothing else is allowed through the gate.
+ */
+function reviewFactsText(ctx: PlanReviewContext): string {
+	return JSON.stringify({
+		goal: ctx.goalName,
+		totalWeeks: ctx.totalWeeks,
+		phaseCount: ctx.phases.length,
+		phases: ctx.phases,
+		strengthPerWeek: ctx.strengthPerWeek,
+		age: ctx.age ?? null,
+		firstWeek: ctx.firstWeek,
+	});
+}
+
+/**
+ * Clean the review and keep it only when it is safe to show: non-empty after
+ * sanitizing, within the length bound, carrying no distance or pace, and stating
+ * no number the plan facts did not already hold. Runs the shared grounded gate
+ * (packages/shared/src/prompt.ts). Returns the cleaned text, or undefined so the
+ * caller uses the deterministic review.
+ */
+export function gatePlanReview(ctx: PlanReviewContext, candidate: string): string | undefined {
+	return gateGroundedText(candidate, {
+		factsText: reviewFactsText(ctx),
+		maxLength: MAX_LEN,
+		banUnits: true,
+	}).text;
+}
+
 /**
  * Best-effort AI plan review: a short, human paragraph on why the plan is shaped
  * as it is, what to expect this week, and what to expect as it moves forward.
  * Always returns usable text: falls back to the deterministic template on any
- * failure, and rejects a reply that bakes in units, since the text is stored.
+ * failure, rejects a reply that bakes in units or states a number the plan facts
+ * did not carry, and retries a dropped call once so a transient hiccup does not
+ * cost the review.
  */
 export async function reviewPlan(env: Env, ctx: PlanReviewContext): Promise<PlanReviewResult> {
 	const fallback = templatePlanReview(ctx);
-	try {
-		const messages: AiMessage[] = [
-			{
-				role: 'system',
-				content: `${WRITING_RULES}
-
-You are a sports-scientist running coach writing a short review of a plan you just built. Write one short paragraph, about 90 to 130 words, that covers three things in order: why this plan is shaped the way it is, what the runner should expect this week, and what to expect as the plan moves forward. Write warmly and plainly, as if talking to the runner. No headings, no lists. Never state a distance, a pace or any unit, and never invent research or citations. Where a training principle matters, describe it in plain words instead.`,
-			},
-			{
-				role: 'user',
-				content: `Goal: ${ctx.goalName}. Plan length: ${ctx.totalWeeks} weeks. Phases, in order: ${ctx.phases.join(', ')}. Strength sessions a week: ${ctx.strengthPerWeek}.${ctx.age ? ` Runner age: ${ctx.age}.` : ''} First week sessions: ${ctx.firstWeek.join(', ')}.`,
-			},
-		];
-		const res = await runAi(env, messages, { maxTokens: 500, timeoutMs: 4000 });
-		const text = sanitizeText(res.text).slice(0, 1200);
-		if (text && !BAKED_UNIT.test(text)) return { text, usedAi: true, model: res.model };
-	} catch {
-		// fall through to the deterministic review
+	const messages: AiMessage[] = [
+		{
+			role: 'system',
+			content: writingSystemPrompt({
+				role: 'a sports-scientist running coach writing a short review of a plan you just built',
+				job: 'Write one short paragraph that says, in order, why the plan is shaped the way it is, what the runner should expect this week, and what to expect as the plan moves forward.',
+				grounded: [
+					'Use only the plan facts you are given: the goal, the plan length, its phases, its strength sessions a week, and the first week sessions.',
+					GROUND_ONLY_FACTS,
+					NO_INVENTED_NUMBER,
+					NO_DISTANCE_OR_PACE,
+					OUT_OF_SCOPE_ANSWER,
+				],
+				contract: [
+					'Reply with only the review paragraph, nothing before or after it.',
+					'About 90 to 130 words, as one paragraph. No headings, no lists.',
+				],
+				scope: ['Speak warmly and plainly, as if talking to the runner.'],
+				rules: [
+					'Where a training principle matters, describe it in plain words instead of naming research or citing anything.',
+				],
+			}),
+		},
+		{
+			role: 'user',
+			content: `Goal: ${ctx.goalName}. Plan length: ${ctx.totalWeeks} weeks. Phases, in order: ${ctx.phases.join(', ')}. Strength sessions a week: ${ctx.strengthPerWeek}.${ctx.age ? ` Runner age: ${ctx.age}.` : ''} First week sessions: ${ctx.firstWeek.join(', ')}.`,
+		},
+	];
+	for (let attempt = 0; attempt < 2; attempt++) {
+		try {
+			const res = await runAi(env, messages, { maxTokens: 500, timeoutMs: 4000 });
+			const text = gatePlanReview(ctx, res.text);
+			if (text) return { text, usedAi: true, model: res.model };
+			// The model did reply, so a repeat is unlikely to read any better.
+			break;
+		} catch {
+			// Retry once on a dropped call; fall through to the deterministic review.
+		}
 	}
 	return { text: fallback, usedAi: false };
 }

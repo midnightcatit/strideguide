@@ -22,6 +22,9 @@ import type { AppBindings } from '../types';
 
 const ai = new Hono<AppBindings>();
 
+/** The most a coach reply may hold: a long one is trimmed to fit the card. */
+const MAX_REPLY = 1500;
+
 /** An ISO date (yyyy-mm-dd) from a stored timestamp, or null when there is none. */
 function isoDay(value: Date | number | null | undefined): string | null {
 	if (value == null) return null;
@@ -227,31 +230,43 @@ ai.post(
 		const messages = buildCoachMessages(context.lines, units);
 		messages.push({ role: 'user', content: message });
 
-		try {
-			const result = await runAi(c.env, messages, { maxTokens: 600 });
-			await db.insert(schema.aiJobs).values({
-				id: crypto.randomUUID(),
-				type: 'coach_chat',
-				status: 'ok',
-				modelUsed: result.model,
-				latencyMs: 0,
-			});
-			return c.json({
-				reply: sanitizeText(result.text),
-				kind: 'answer',
-				sources: context.sources,
-				model: result.model,
-				provider: result.provider,
-			});
-		} catch {
-			await db.insert(schema.aiJobs).values({
-				id: crypto.randomUUID(),
-				type: 'coach_chat',
-				status: 'error',
-				error: 'ai_unavailable',
-			});
-			return c.json({ error: 'ai_unavailable' }, 503);
+		// One retry on a dropped call, then a plain failure. A reply longer than the
+		// card can hold is trimmed rather than shown running off the screen.
+		let sawEmpty = false;
+		for (let attempt = 0; attempt < 2; attempt++) {
+			try {
+				const result = await runAi(c.env, messages, { maxTokens: 600 });
+				const text = sanitizeText(result.text).slice(0, MAX_REPLY).trim();
+				if (!text) {
+					sawEmpty = true;
+					continue;
+				}
+				await db.insert(schema.aiJobs).values({
+					id: crypto.randomUUID(),
+					type: 'coach_chat',
+					status: 'ok',
+					modelUsed: result.model,
+					latencyMs: 0,
+				});
+				return c.json({
+					reply: text,
+					kind: 'answer',
+					sources: context.sources,
+					model: result.model,
+					provider: result.provider,
+				});
+			} catch {
+				// Retry once; fall through to the failure reply after that.
+			}
 		}
+
+		await db.insert(schema.aiJobs).values({
+			id: crypto.randomUUID(),
+			type: 'coach_chat',
+			status: 'error',
+			error: sawEmpty ? 'empty_reply' : 'ai_unavailable',
+		});
+		return c.json({ error: 'ai_unavailable' }, 503);
 	},
 );
 
