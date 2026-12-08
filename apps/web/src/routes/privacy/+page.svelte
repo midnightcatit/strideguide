@@ -18,13 +18,13 @@
 </script>
 
 <header class="mb-8">
-	<a href="/" class="text-sm text-steel hover:text-ink">‹ Back to Stride Guide</a>
+	<a href="/" class="text-sm text-steel hover:text-ink">‹ Back to Stride</a>
 	<h1 class="page-title mt-3">Privacy Policy</h1>
 	<p class="mt-1 text-sm text-steel">Last updated {updated}</p>
 </header>
 
 <p class="text-sm leading-relaxed">
-	Stride Guide is a training app. This policy explains what we collect, why, and the choices you
+	Stride is a training app. This policy explains what we collect, why, and the choices you
 	have. It is written to be read once and understood.
 </p>
 
@@ -41,7 +41,7 @@
 	<section id="who" class="scroll-mt-24">
 		<h2 class="section-title">Who we are</h2>
 		<p class="mt-2">
-			Stride Guide ("we", "us") is the operator of the Stride Guide app at run.midnightcatit.com.
+			Stride ("we", "us") is the operator of the Stride app at run.midnightcatit.com.
 			For anything in this policy, contact us at <span class="font-medium">[contact email]</span>.
 		</p>
 	</section>
@@ -142,7 +142,7 @@
 
 	<section id="children" class="scroll-mt-24">
 		<h2 class="section-title">Children</h2>
-		<p class="mt-2">Stride Guide is not intended for children under 16, and we do not knowingly collect their data.</p>
+		<p class="mt-2">Stride is not intended for children under 16, and we do not knowingly collect their data.</p>
 	</section>
 
 	<section id="changes" class="scroll-mt-24">

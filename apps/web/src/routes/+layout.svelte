@@ -19,6 +19,7 @@
 	import ConfirmSheet from '$lib/components/ConfirmSheet.svelte';
 	import SignIn from '$lib/components/SignIn.svelte';
 	import AvatarMenu from '$lib/components/AvatarMenu.svelte';
+	import StrideWordmark from '$lib/components/StrideWordmark.svelte';
 
 	let { children, data } = $props();
 
@@ -222,7 +223,7 @@
 		>
 			<div class="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
 				{#if crumbs.length === 0}
-					<a href="/today" class="font-display text-lg font-bold tracking-tight">Stride Guide</a>
+					<a href="/today" class="text-lg"><StrideWordmark /></a>
 				{:else}
 					<nav aria-label="Breadcrumb" class="min-w-0">
 						<ol class="flex items-center gap-1.5 text-sm">
@@ -270,7 +271,7 @@
 		{#if updateReady}
 			<div class="mx-auto mt-3 flex w-full max-w-5xl items-center justify-between gap-3 px-4">
 				<div role="status" aria-live="polite" class="flex w-full items-center justify-between gap-3 rounded-lg border border-hairline bg-sunken px-4 py-2 text-sm">
-					<span>A new version of Stride Guide is ready.</span>
+					<span>A new version of Stride is ready.</span>
 					<button
 						type="button"
 						onclick={() => window.location.reload()}

@@ -90,7 +90,7 @@
 			class="absolute right-0 top-full z-50 mt-1 w-64 overflow-hidden rounded-xl border border-hairline bg-paper shadow-lg"
 		>
 			<div class="border-b border-hairline px-4 py-3">
-				<p class="truncate font-display text-sm font-medium">{name?.trim() || 'Stride Guide'}</p>
+				<p class="truncate font-display text-sm font-medium">{name?.trim() || 'Stride'}</p>
 				{#if email}<p class="mt-0.5 truncate text-xs text-steel">{email}</p>{/if}
 			</div>
 			<nav aria-label="Personal settings">

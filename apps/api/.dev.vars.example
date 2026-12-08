@@ -1,4 +1,4 @@
-# Stride Guide local secrets. Copy to .dev.vars and fill in. NEVER commit .dev.vars.
+# Stride local secrets. Copy to .dev.vars and fill in. NEVER commit .dev.vars.
 GOOGLE_CLIENT_ID=""
 GOOGLE_CLIENT_SECRET=""
 SESSION_SECRET=""

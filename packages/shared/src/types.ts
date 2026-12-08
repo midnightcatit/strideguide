@@ -1,4 +1,4 @@
-/** Shared domain types for Stride Guide. */
+/** Shared domain types for Stride. */
 
 import type { StretchPart } from './plan/workout-filters';
 

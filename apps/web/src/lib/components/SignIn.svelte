@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { api } from '$lib/api';
+	import StrideWordmark from '$lib/components/StrideWordmark.svelte';
 
 	const benefits = [
 		{
@@ -31,13 +32,10 @@
 
 <div class="min-h-dvh flex flex-col">
 	<header class="px-6 py-5">
-		<span class="flex items-center gap-2 font-display text-lg font-bold tracking-tight">
-			<svg width="20" height="20" viewBox="0 0 64 64" aria-hidden="true">
-				<path d="M14 46 L26 30 L34 38 L50 18" fill="none" stroke="var(--signal)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
-				<circle cx="50" cy="18" r="5" fill="var(--signal)" />
-			</svg>
-			Stride Guide
-		</span>
+		<div class="text-lg">
+			<StrideWordmark />
+		</div>
+		<p class="mt-1 text-sm text-steel">Your running coach</p>
 	</header>
 
 	<main class="flex-1">

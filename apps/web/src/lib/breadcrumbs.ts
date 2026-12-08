@@ -1,7 +1,7 @@
 /**
  * The breadcrumb trail for a pathname, used by the app header. A top-level page
  * (a tab, or the settings list) returns an empty trail, so the header shows the
- * Stride Guide mark. Any deeper page returns its parents and itself, each crumb
+ * Stride mark. Any deeper page returns its parents and itself, each crumb
  * carrying the path it links to, so it works to any depth.
  *
  * A view segment that names a thing (a session, a calendar day, an add form)

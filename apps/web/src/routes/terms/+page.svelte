@@ -21,13 +21,13 @@
 </script>
 
 <header class="mb-8">
-	<a href="/" class="text-sm text-steel hover:text-ink">‹ Back to Stride Guide</a>
+	<a href="/" class="text-sm text-steel hover:text-ink">‹ Back to Stride</a>
 	<h1 class="page-title mt-3">Terms of Service</h1>
 	<p class="mt-1 text-sm text-steel">Last updated {updated}</p>
 </header>
 
 <p class="text-sm leading-relaxed">
-	These terms govern your use of Stride Guide. By creating an account or using the app you agree to
+	These terms govern your use of Stride. By creating an account or using the app you agree to
 	them. If you do not agree, do not use the app.
 </p>
 
@@ -44,7 +44,7 @@
 	<section id="accept" class="scroll-mt-24">
 		<h2 class="section-title">Acceptance</h2>
 		<p class="mt-2">
-			By using Stride Guide you accept these terms and our Privacy Policy. You confirm you are old
+			By using Stride you accept these terms and our Privacy Policy. You confirm you are old
 			enough to enter a binding agreement where you live.
 		</p>
 	</section>
@@ -52,7 +52,7 @@
 	<section id="service" class="scroll-mt-24">
 		<h2 class="section-title">The service</h2>
 		<p class="mt-2">
-			Stride Guide builds a running and strength plan from the information you give it and guides
+			Stride builds a running and strength plan from the information you give it and guides
 			you through sessions. It is a training aid. You are responsible for your own training
 			decisions and for how you apply what the app suggests.
 		</p>
@@ -61,7 +61,7 @@
 	<section id="medical" class="scroll-mt-24">
 		<h2 class="section-title">Not medical advice</h2>
 		<p class="mt-2">
-			Stride Guide is not a medical device and does not provide medical advice, diagnosis or
+			Stride is not a medical device and does not provide medical advice, diagnosis or
 			treatment. Check with a qualified professional before starting a training program, and stop
 			and seek help if you feel unwell or something hurts in a sharp or worsening way.
 		</p>
@@ -105,7 +105,7 @@
 	<section id="ip" class="scroll-mt-24">
 		<h2 class="section-title">Intellectual property</h2>
 		<p class="mt-2">
-			Stride Guide, including its name, design, plan engine and content, belongs to us or our
+			Stride, including its name, design, plan engine and content, belongs to us or our
 			licensors. These terms do not grant you rights to it beyond using the app as intended.
 		</p>
 	</section>

@@ -6,7 +6,7 @@
 
 <section class="grid gap-5 text-sm leading-relaxed">
 	<p>
-		Stride Guide builds a running and strength plan from your goal, your race paces and a few
+		Stride builds a running and strength plan from your goal, your race paces and a few
 		preferences, then guides you through each session with timers, warm-ups and the reasoning
 		behind the work.
 	</p>
