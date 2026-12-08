@@ -6,7 +6,7 @@
 	import { store, ensurePlan } from '$lib/planStore.svelte';
 	import { type ClientSession, addDaysIso, formatIsoDay, weekDayInitials } from '$lib/plan';
 	import { monthGrid, monthLabel, shiftMonth } from '$lib/monthGrid';
-	import { pressSettle, settleDecision } from '$lib/calendarCarousel';
+	import { dragStep } from '$lib/calendarDrag';
 	import { groupDaysByWeek, type WeekSection } from '$lib/calendarWeeks';
 	import { today } from '$lib/today.svelte';
 	import { isSkipped } from '$lib/skipped.svelte';
@@ -73,22 +73,35 @@
 	}
 
 	let monthOffset = $state(monthOffsetFromUrl());
-	// The carousel: which way a step moved, and whether it should slide. A swipe
-	// moves on its own, so its step is not animated; the arrows and the arrow keys
-	// slide the new month in on the shared motion tokens.
+	// The month strip is a pointer drag with the same step the arrows take. The
+	// finger pulls the three panes, the release decides one step with the pure
+	// `dragStep`, and a step runs `stepMonth`, so the two inputs agree. `dragX`
+	// is the live translation; a rejected drag animates it back to the centre.
 	let carouselEl = $state<HTMLDivElement | undefined>(undefined);
+	let dragX = $state(0);
+	// Whether a released drag is easing back to the centre. A committed step
+	// snaps straight to the centre instead, so the slide-in is the only motion.
+	let snapping = $state(false);
+	// Which way a step moved, and whether the slide-in should play. The arrows
+	// and a drag step share this; the drag itself is not animated, the new
+	// month's slide-in on the shared motion tokens is.
 	let slideDir = $state<1 | -1>(1);
 	let animated = $state(false);
-	// The scroll position the carousel was last centred on. Scroll events while
-	// the container is still sitting here are the programmatic recentre settling,
-	// not a new gesture, so they must not advance the month again.
-	let centredAt = 0;
-	// Whether the current touch contact has already spent its one month. A long
-	// drag can pause off-centre, be recentred under the finger by its own step,
-	// then drift off-centre and pause again; the flag stops that second pause
-	// from stepping a second month. It is cleared when a new contact begins.
-	let steppedThisContact = false;
 	const slideClass = $derived(slideDir < 0 ? 'sg-enter-week-left' : 'sg-enter-week-right');
+	interface DragState {
+		id: number;
+		startX: number;
+		startY: number;
+		lastX: number;
+		lastT: number;
+		velocity: number;
+		locked: boolean;
+	}
+	let drag: DragState | null = null;
+	// Set when a drag commits, so the click the browser fires on release does not
+	// also open the day under the finger. Cleared on the next press and by the
+	// one click it swallows.
+	let swallowClick = false;
 
 	const MODE_KEY = 'sg:calendarMode';
 	// The month or list choice is remembered with the other sg: prefs, so a
@@ -235,89 +248,95 @@
 		void ensurePlan();
 	});
 
-	/** Center the carousel on the browsed month, with no visible scroll. */
-	function recenterCarousel() {
-		const el = carouselEl;
-		if (!el) return;
-		centredAt = el.clientWidth;
-		el.scrollTo({ left: centredAt, behavior: 'auto' });
+	/**
+	 * A pointer press starts a possible drag. The strip only takes the gesture
+	 * over once it is clearly horizontal, so a tap still reaches the day link
+	 * under the finger and a vertical drag still scrolls the page.
+	 */
+	function onPointerDown(e: PointerEvent) {
+		if (e.pointerType === 'mouse' && e.button !== 0) return;
+		swallowClick = false;
+		snapping = false;
+		dragX = 0;
+		drag = {
+			id: e.pointerId,
+			startX: e.clientX,
+			startY: e.clientY,
+			lastX: e.clientX,
+			lastT: e.timeStamp,
+			velocity: 0,
+			locked: false,
+		};
 	}
 
-	let settleTimer: ReturnType<typeof setTimeout> | undefined;
-	function onCarouselScroll() {
-		const el = carouselEl;
-		if (!el) return;
-		// The recentre scrolls the carousel itself. While it sits at the centre
-		// it was just moved to, this scroll is that recentre settling, not a
-		// swipe, so it must not be read as a gesture.
-		if (Math.abs(el.scrollLeft - centredAt) <= 2) return;
-		if (settleTimer) clearTimeout(settleTimer);
-		settleTimer = setTimeout(settleCarousel, 110);
-	}
-	/**
-	 * A new touch or pointer contact begins. It may advance one month. A settle
-	 * left pending from the last contact is completed first, so a quick tap
-	 * cannot strand the carousel on an inert adjacent pane. The pending settle
-	 * is only completed when the carousel has come to rest on a pane; a press
-	 * during the snap's return recentres without stepping, so a transient offset
-	 * never changes the month. The guard is not reset on release: the trailing
-	 * snap after a lift still belongs to the contact, and only a new press
-	 * starts a new one.
-	 */
-	function onCarouselPointerDown() {
-		if (settleTimer) {
-			clearTimeout(settleTimer);
-			settleTimer = undefined;
-			flushPendingSettle();
+	function onPointerMove(e: PointerEvent) {
+		if (!drag || e.pointerId !== drag.id) return;
+		const dx = e.clientX - drag.startX;
+		const dy = e.clientY - drag.startY;
+		if (!drag.locked) {
+			// A little slop first, so a tap and a vertical scroll are left to
+			// the browser rather than hijacked by the strip.
+			if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+			if (Math.abs(dy) > Math.abs(dx)) {
+				drag = null;
+				return;
+			}
+			drag.locked = true;
+			try {
+				(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+			} catch {
+				// capture is a nicety; the drag works without it
+			}
 		}
-		steppedThisContact = false;
+		const dt = e.timeStamp - drag.lastT;
+		if (dt > 0) drag.velocity = (e.clientX - drag.lastX) / dt;
+		drag.lastX = e.clientX;
+		drag.lastT = e.timeStamp;
+		// Clamp to one pane either way, so the strip never runs past the one
+		// month a single gesture can move.
+		const width = carouselEl?.clientWidth ?? 0;
+		dragX = Math.max(-width, Math.min(width, dx));
+		e.preventDefault();
 	}
+
 	/**
-	 * A wheel or trackpad scroll is its own gesture, not a touch contact, so it
-	 * is not bound by the one-step-per-contact guard.
+	 * On release the pure `dragStep` decides the month from the distance and the
+	 * release velocity. A step runs the same `stepMonth` the arrows use and
+	 * snaps the strip straight back to the centre, so the slide-in is the only
+	 * motion. A rejected drag eases back to the centre with no month change.
 	 */
-	function onCarouselWheel() {
-		steppedThisContact = false;
-	}
-	/** Apply a settle decision: step the month if it moved, then re-centre. */
-	function applySettle(step: -1 | 0 | 1, recentre: boolean) {
-		if (!recentre) return;
+	function onPointerUp(e: PointerEvent) {
+		if (!drag || e.pointerId !== drag.id) return;
+		const wasDragging = drag.locked;
+		const velocity = drag.velocity;
+		drag = null;
+		if (!wasDragging) return;
+		swallowClick = true;
+		const width = carouselEl?.clientWidth ?? 0;
+		const step = dragStep(dragX, velocity, width);
 		if (step !== 0) {
-			animated = false;
-			monthOffset += step;
-			syncMonthUrl();
+			snapping = false;
+			dragX = 0;
+			stepMonth(step);
+		} else {
+			snapping = true;
+			dragX = 0;
 		}
-		recenterCarousel();
 	}
-	/**
-	 * Complete the settle a press interrupted. `pressSettle` only steps when the
-	 * carousel already rests on a pane, so a press during the snap's return
-	 * leaves the month alone and just re-centres.
-	 */
-	function flushPendingSettle() {
-		const el = carouselEl;
-		if (!el) return;
-		const width = el.clientWidth;
-		if (!width) return;
-		const decision = pressSettle(el.scrollLeft, width, steppedThisContact);
-		applySettle(decision.step, decision.recentre);
+
+	function onPointerCancel(e: PointerEvent) {
+		if (!drag || e.pointerId !== drag.id) return;
+		drag = null;
+		snapping = true;
+		dragX = 0;
 	}
-	/**
-	 * A swipe came to rest on a pane. A pane to either side means one month, and
-	 * `settleDecision` clamps a hard swipe that carried two panes over to that
-	 * same single month and allows at most one step per contact, so one gesture
-	 * can never skip ahead. A spent contact that drifted off-centre again steps
-	 * nothing but is still re-centred, so the carousel never rests on an inert
-	 * adjacent pane. The step moves on its own, so it is not animated here.
-	 */
-	function settleCarousel() {
-		const el = carouselEl;
-		if (!el) return;
-		const width = el.clientWidth;
-		if (!width) return;
-		const decision = settleDecision(el.scrollLeft, width, steppedThisContact);
-		steppedThisContact = decision.stepped;
-		applySettle(decision.step, decision.recentre);
+
+	/** Swallow the one click the browser fires after a committed drag. */
+	function onClickCapture(e: MouseEvent) {
+		if (!swallowClick) return;
+		swallowClick = false;
+		e.preventDefault();
+		e.stopPropagation();
 	}
 
 	/**
@@ -353,25 +372,6 @@
 			stepMonth(1);
 		}
 	}
-
-	// Center the carousel when the month view mounts and after a resize, so the
-	// browsed month stays under the finger or the pointer. It re-runs when the
-	// element rebinds, which the month or list toggle does.
-	$effect(() => {
-		if (mode !== 'month') return;
-		const el = carouselEl;
-		if (!el) return;
-		recenterCarousel();
-		let observer: ResizeObserver | undefined;
-		if (typeof ResizeObserver !== 'undefined') {
-			observer = new ResizeObserver(() => recenterCarousel());
-			observer.observe(el);
-		}
-		return () => {
-			observer?.disconnect();
-			if (settleTimer) clearTimeout(settleTimer);
-		};
-	});
 
 	/** Upcoming sessions from today, for the list view. */
 	const listDays = $derived.by(() => {
@@ -462,75 +462,80 @@
 			<span class="tabular py-1 text-center text-[10px] uppercase tracking-wide text-steel">{initial}</span>
 		{/each}
 	</div>
-	<!-- A horizontal snap carousel: the previous, current and next month as
-	     panes. A swipe moves one pane, and the settle clamps a hard swipe that
-	     carried two panes over to a single month, so one gesture never skips
-	     ahead. The panes are keyed by their fixed delta (-1, 0, 1) rather than
-	     the month they show, so a step updates them in place and never resets
-	     the scroll position the recentre relies on. The arrows and the arrow
-	     keys step the same month, so the two paths agree; the peeks to either
-	     side are inert. -->
+	<!-- The month strip is a pointer drag with the same step the arrows take:
+	     the finger pulls the three panes, the release decides one month with
+	     the pure `dragStep`, and a step runs `stepMonth`, so the two inputs
+	     agree. The panes are keyed by their fixed delta (-1, 0, 1) rather than
+	     the month they show, so a step updates them in place and plays the
+	     slide-in. The peeks to either side are inert. -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div
 		bind:this={carouselEl}
-		class="scroll-modern flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain"
+		class="touch-pan-y select-none overflow-hidden"
 		role="group"
 		aria-label="Month, swipe or use the arrow keys to change month"
 		tabindex="0"
 		onkeydown={onCarouselKeydown}
-		onpointerdown={onCarouselPointerDown}
-		onwheel={onCarouselWheel}
-		onscroll={onCarouselScroll}
+		onpointerdown={onPointerDown}
+		onpointermove={onPointerMove}
+		onpointerup={onPointerUp}
+		onpointercancel={onPointerCancel}
+		onclickcapture={onClickCapture}
 	>
-		{#each panes as pane (pane.delta)}
-			{@const isActive = pane.key === browsedKey}
-			<div class="w-full shrink-0 snap-center snap-always overflow-hidden" inert={isActive ? undefined : true}>
-				{#key pane.key}
-				<div class="grid grid-cols-7 gap-1 {isActive && animated ? slideClass : ''}">
-					{#each Array(pane.grid.leading) as _, i (i)}
-						<span class="aspect-square min-h-11" aria-hidden="true"></span>
-					{/each}
-					{#each pane.grid.days as cell (cell.iso)}
-						{@const meta = dayMeta(cell.iso)}
-						{@const level = loadLevel(meta.load)}
-						<a
-							href={dayHref(cell.iso)}
-							aria-label="{cell.iso}{meta.count ? `, ${meta.count} sessions` : ', rest'}{meta.modalities.length ? `, ${listWords(meta.modalities)}` : ''}{meta.km ? `, ${fmtDistance(meta.km)}` : ''}{meta.skipped ? ', a skipped session' : ''}"
-							style="animation-delay: {Math.min(cell.day * 8, 260)}ms; background: {LOAD_RAMP[level]}; color: {rampText[level]}"
-							class="reveal relative flex aspect-square min-h-11 flex-col items-center justify-center rounded-md border border-hairline transition-colors"
-						>
-							{#if meta.running || meta.strength || meta.mobility}
-								<span class="flex h-2 items-center justify-center gap-0.5" aria-hidden="true">
-									{#if meta.running}<ModalityMark modality="running" />{/if}
-									{#if meta.strength}<ModalityMark modality="strength" />{/if}
-									{#if meta.mobility}<ModalityMark modality="mobility" />{/if}
-								</span>
-							{/if}
-							<span class="tabular text-xs leading-none">{cell.day}</span>
-							{#if meta.km}<span class="tabular text-[9px] leading-none">{fmtDistance(meta.km)}</span>{/if}
-							{#if meta.done}
-								<span
-									class="absolute bottom-1 right-1 h-1.5 w-1.5 rounded-full"
-									style="background: {TRAINING_PROGRESS}"
-									aria-hidden="true"
-								></span>
-							{/if}
-							{#if meta.skipped}
-								<span class="absolute bottom-1 left-1 h-1.5 w-1.5 rounded-full bg-steel" aria-hidden="true"></span>
-							{/if}
-							{#if cell.iso === todayIso}
-								<span class="absolute bottom-1 h-0.5 w-4 rounded-full bg-signal-ink" aria-hidden="true"></span>
-							{/if}
-						</a>
-					{/each}
-					{#each Array(pane.grid.trailing) as _, i (i)}
-						<span class="aspect-square min-h-11" aria-hidden="true"></span>
-					{/each}
+		<div
+			class="month-track flex {snapping ? 'is-snapping' : ''}"
+			style="transform: translate3d(calc(-100% + {dragX}px), 0, 0)"
+		>
+			{#each panes as pane (pane.delta)}
+				{@const isActive = pane.key === browsedKey}
+				<div class="w-full shrink-0 overflow-hidden" inert={isActive ? undefined : true}>
+					{#key pane.key}
+					<div class="grid grid-cols-7 gap-1 {isActive && animated ? slideClass : ''}">
+						{#each Array(pane.grid.leading) as _, i (i)}
+							<span class="aspect-square min-h-11" aria-hidden="true"></span>
+						{/each}
+						{#each pane.grid.days as cell (cell.iso)}
+							{@const meta = dayMeta(cell.iso)}
+							{@const level = loadLevel(meta.load)}
+							<a
+								href={dayHref(cell.iso)}
+								aria-label="{cell.iso}{meta.count ? `, ${meta.count} sessions` : ', rest'}{meta.modalities.length ? `, ${listWords(meta.modalities)}` : ''}{meta.km ? `, ${fmtDistance(meta.km)}` : ''}{meta.skipped ? ', a skipped session' : ''}"
+								style="animation-delay: {Math.min(cell.day * 8, 260)}ms; background: {LOAD_RAMP[level]}; color: {rampText[level]}"
+								class="reveal relative flex aspect-square min-h-11 flex-col items-center justify-center rounded-md border border-hairline transition-colors"
+							>
+								{#if meta.running || meta.strength || meta.mobility}
+									<span class="flex h-2 items-center justify-center gap-0.5" aria-hidden="true">
+										{#if meta.running}<ModalityMark modality="running" />{/if}
+										{#if meta.strength}<ModalityMark modality="strength" />{/if}
+										{#if meta.mobility}<ModalityMark modality="mobility" />{/if}
+									</span>
+								{/if}
+								<span class="tabular text-xs leading-none">{cell.day}</span>
+								{#if meta.km}<span class="tabular text-[9px] leading-none">{fmtDistance(meta.km)}</span>{/if}
+								{#if meta.done}
+									<span
+										class="absolute bottom-1 right-1 h-1.5 w-1.5 rounded-full"
+										style="background: {TRAINING_PROGRESS}"
+										aria-hidden="true"
+									></span>
+								{/if}
+								{#if meta.skipped}
+									<span class="absolute bottom-1 left-1 h-1.5 w-1.5 rounded-full bg-steel" aria-hidden="true"></span>
+								{/if}
+								{#if cell.iso === todayIso}
+									<span class="absolute bottom-1 h-0.5 w-4 rounded-full bg-signal-ink" aria-hidden="true"></span>
+								{/if}
+							</a>
+						{/each}
+						{#each Array(pane.grid.trailing) as _, i (i)}
+							<span class="aspect-square min-h-11" aria-hidden="true"></span>
+						{/each}
+					</div>
+					{/key}
 				</div>
-				{/key}
-			</div>
-		{/each}
+			{/each}
+		</div>
 	</div>
 	<div class="mt-3 flex items-center justify-center gap-2 text-xs text-steel">
 		<span>Less</span>
@@ -632,6 +637,17 @@
 		transition: transform var(--dur-2) var(--ease-out);
 	}
 	/*
+	 * The month strip follows the finger with no transition while it is being
+	 * dragged. A rejected drag eases back to the centre; a committed step snaps
+	 * straight to the centre so the new month's slide-in is the only motion.
+	 */
+	.month-track {
+		will-change: transform;
+	}
+	.month-track.is-snapping {
+		transition: transform var(--dur-3) var(--ease-out);
+	}
+	/*
 	 * Each week is one block in the list. A week after the first is pushed clear
 	 * of the cards above it and opens with a hairline rule, so the eye reads a new
 	 * plan week starting rather than one more card. The first week keeps the space
@@ -664,6 +680,9 @@
 			animation: none;
 		}
 		.calendar-thumb {
+			transition: none;
+		}
+		.month-track.is-snapping {
 			transition: none;
 		}
 	}
