@@ -10,6 +10,46 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## The quality slot varies by phase, the long run takes a character, and a session name is derived
+
+2026-12-09
+
+Decided: the run sessions vary by phase rather than repeating one shape, and a
+run session's name is read from its own recorded structure instead of stored
+(research/wave-15, sections 7.1 and 7.2). The quality slot keeps the frequency
+the plan already used and only changes which family fills it: the base
+introduces hills (on hilly ground) and tempo, the build runs tempo in reps and
+threshold intervals with an occasional fartlek, the peak sharpens with race pace
+and short reps, and the taper keeps one short, sharp session. A race goal holds a
+single 5K time trial, on its first peak week. Terrain is respected: a hilly plan
+leans to hills and a flat one never invents them. The long run takes a character
+rather than always being plain easy: unstructured, a progression through the
+back half, or goal-pace blocks inside an easy run. One or two easy runs a week
+carry a strides set, four to six reps of fifteen to twenty seconds. Each of
+these is a real structural change, not a label. The decisions live in
+`packages/shared/src/plan/variety.ts`, and the engine records the structure it
+chose on the prescription's `variety`; `runSessionTitle` turns that structure
+into the name at render, the interface prefers it, and the stored title is the
+fallback for an older plan.
+
+Why: the engine had one quality rotation that reached only tempo and interval,
+so every base week was a tempo and the long run was always plain. Runna's own
+programs vary the session the way the phase asks and name a session by its
+structure, and the runner reads the card title. Naming by structure at render
+means the name cannot freeze or drift from what the session actually is, and a
+stored string cannot go stale when a prescription changes. The variety set names
+structure, never the physiology: the work behind "threshold" is named "tempo" or
+"intervals" by how it is run.
+
+Rules out: a single fixed quality rotation, a long run that is always plain
+easy, strides as a bare label rather than a real set, a session name stored as
+the source of truth, and "threshold" as a session name.
+
+See: `packages/shared/src/plan/variety.ts`, `packages/shared/src/plan/engine.ts`,
+`packages/shared/src/plan/variety.test.ts`, `SYSTEM.md`.
+
+---
+
 ## Sessions carry no clock time; the declared week is the whole schedule
 
 2026-12-09

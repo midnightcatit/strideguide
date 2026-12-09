@@ -17,7 +17,9 @@ const sessions = plan.weeks.flatMap((w) => w.sessions);
 const quality = sessions.find((s) =>
 	['tempo', 'interval', 'hills', 'race-pace'].includes(s.type),
 )!;
-const easy = sessions.find((s) => s.type === 'easy')!;
+// A plain easy run, one that does not carry a strides set of its own (some do,
+// by design: research/wave-15, section 7.1).
+const easy = sessions.find((s) => s.type === 'easy' && !s.prescription.variety?.strides)!;
 const strength = sessions.find((s) => s.modality === 'strength')!;
 
 describe('run warm-up order', () => {
@@ -31,7 +33,7 @@ describe('run warm-up order', () => {
 		expect(stridesAt).toBeGreaterThan(drillsAt);
 	});
 
-	it('gives quality sessions a potentiation block and leaves easy runs without one', () => {
+	it('gives quality sessions a potentiation block and leaves a plain easy run without one', () => {
 		expect(quality.prescription.workout!.blocks.some((b) => b.label === 'Strides')).toBe(true);
 		expect(easy.prescription.workout!.blocks.some((b) => b.label === 'Strides')).toBe(false);
 	});

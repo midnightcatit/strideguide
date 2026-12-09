@@ -32,6 +32,7 @@ export * from './change';
 export * from './rebuild';
 export * from './engine';
 export * from './why';
+export * from './variety';
 export * from './library';
 export * from './library-extra';
 export * from './library-recipes';
