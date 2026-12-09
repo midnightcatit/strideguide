@@ -77,6 +77,8 @@ export const prescriptionSchema = z.object({
 	notes: z.string().max(2000).optional(),
 	why: z.string().max(2000).optional(),
 	whyStructured: sessionWhySchema.optional(),
+	// Superseded: kept so a stored prescription that carries it still validates.
+	// The retired reason pass wrote it, and nothing reads it now.
 	whyText: sessionWhySchema.optional(),
 	workout: workoutSchema.optional(),
 	libraryId: z.string().max(60).optional(),

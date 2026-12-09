@@ -92,14 +92,19 @@ records.
 - **No ACWR threshold.** Load is read as a trend; there is no ratio to cross.
 - **No medical diagnosis.** A health risk is redirected, never diagnosed (`coach-safety`).
 - **The coach is scoped and grounded.** A coach answer must be a running or training question
-  answered from the runner's own plan and data. The scope is stated in the API
-  (`apps/api/src/lib/coach.ts`): a typed read (`classifyScope`, Jev) turns an off-topic question away
-  with a plain decline before the model is called, and only a confident read declines, so an unsure
-  read answers as usual. Every answer is grounded in facts the app already holds: the plan and its
-  phases, the runner's logs and imported activities, a short trend read, and the knowledge-base
-  summaries. The sources it used are returned with the answer and shown to the runner, the prompt
-  forbids any figure the facts did not carry, and it carries `WRITING_RULES`, with the reply run
-  through `sanitizeText`.
+  answered from the runner's own plan and data. The scope is stated in the API. A hard, keyless
+  pattern guard (`isDangerous`, `apps/api/src/lib/coach-safety.ts`) runs before any model call and
+  refuses a request for something dangerous or illegal (weapons and explosives, violence, self-harm,
+  clear illegal acts) outright, so that class is turned away by rule, not by the model's choice. For
+  softer cases, a typed read (`classifyScope`, Jev, `apps/api/src/lib/coach.ts`) turns an off-topic
+  question away with a plain decline before the model is called, and only a confident read declines,
+  so an unsure read answers as usual. The decline leads with the boundary in plain words: the coach
+  answers questions about the runner's training, their plan and sessions, their logs and how they are
+  responding to training, and this app. Every answer is grounded in facts the app already holds: the
+  plan and its phases, the runner's logs and imported activities, a short trend read, and the
+  knowledge-base summaries. The sources it used are returned with the answer and shown to the runner,
+  the prompt forbids any figure the facts did not carry, and it carries `WRITING_RULES`, with the
+  reply run through `sanitizeText`.
 - **Prefer data over code.** A new goal or machine is data, not new logic. User preferences (units,
   week start) live in the `settings.prefs` JSON, not in new columns or branches.
 - **Writing is a boundary too.** Every user-facing string follows the human-writing rules (no em
@@ -117,11 +122,11 @@ records.
   The plan's own prose is written the same way: one grounded paragraph per week
   (`plan_weeks.narration_text`, written from a unit-free view of the
   week and gated so a reply states no number that view did not carry and no distance or pace, with
-  the gate's reject reasons recorded on the pass's `ai_jobs` row) and a per-session why (`whyText`,
-  a short note grounded in the engine's structural reason and closed with one practical focus, gated
-  the same way, with the structural reason kept as the fallback). The week paragraphs are
-  written after the plan is saved; the session whys are written for the opening weeks at creation
-  and the rest on demand, so the plan page and a session never wait on the model. The race line is
+  the gate's reject reasons recorded on the pass's `ai_jobs` row). The week paragraphs are
+  written after the plan is saved. The per-session reason is not model prose at all: the engine's
+  deterministic `whyStructured` is the reason shown, and the reason pass that once reworded it
+  (stored on `whyText`, now superseded, never read, and no longer generated, though a
+  client-supplied value can still be persisted) is retired. The race line is
   the one part that is not stored prose: the goal's name and target date are the stored facts, and
   `raceLine` in `packages/shared/src/plan/why.ts` phrases "N weeks away", race week or behind-you
   at render from the week's own start, so the count never freezes and the week paragraph and the
@@ -159,10 +164,9 @@ this table and fails if a listed test is gone, skipped, or turned into an expect
 | long-run-share-falls-with-volume | The long run takes a bigger share of a light week than a heavy one | gives the long run a bigger share of a light week than a heavy one | packages/shared/src/plan/engine.test.ts | soft |
 | ai-typed-intents-closed-set | The model's answer is kept only when it names a choice in the closed set | drops an answer outside the closed set | packages/shared/src/plan/change.test.ts | hard |
 | ai-modality-intents-closed-set | A strength or mobility intent outside the closed set is dropped, the rest kept | drops a strength or mobility intent outside the closed set and keeps the rest | apps/api/src/lib/plan-shape.test.ts | hard |
-| why-no-invented-numbers | A reworded reason never adds a number the deterministic reason did not have | rejects a line that adds a number the reason did not have | packages/shared/src/plan/why-rephrase.test.ts | hard |
-| session-why-no-invented-numbers | A session why line never adds a number the reason did not have | drops a line that adds a number the reason did not have | apps/api/src/lib/session-why.test.ts | hard |
 | coach-no-diagnosis | The coach redirects only on a confident, non-none health risk, never diagnosing | redirects only when a non-none risk is confident | apps/api/src/lib/coach-safety.test.ts | hard |
 | coach-scope | The coach turns an off-topic question away in the API, only on a confident read | declines only when an off-topic read is confident | apps/api/src/lib/coach.test.ts | hard |
+| coach-danger-refusal | A dangerous or illegal request is refused by a hard, keyless rule before any model call | refuses a dangerous request with the deterministic guard, before any model call | apps/api/src/lib/coach-safety.test.ts | hard |
 | coach-grounded-facts | The coach prompt carries the writing rules, the scope and forbids figures the facts did not carry | builds a grounded prompt with the writing rules, scope and the runner units | apps/api/src/lib/coach.test.ts | hard |
 | writing-rules-in-prompts | Every prose model path carries the writing rules in its prompt and runs the reply through the sanitizer | fails a prose path whose prompt omits the writing rules or the sanitizer | packages/shared/src/writing-guard.test.ts | hard |
 | prompt-standard | Every generation prompt is built to the shared standard and every reply passes the shared grounding gate | enforces the standard: the builder carries the writing rules and the gate grounds a reply | packages/shared/src/prompt.test.ts | hard |

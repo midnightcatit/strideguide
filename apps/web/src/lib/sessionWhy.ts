@@ -1,9 +1,9 @@
 /**
  * The one definition of the reason to show for a session. The plan composes a
- * structured reason (`whyStructured`) and, once the plan is saved, the model
- * rewords it part by part (`whyText`). Every surface that shows a session's why
- * reads it through here, so the model's wording appears wherever the
- * deterministic one does and the two can never drift apart.
+ * structured reason (`whyStructured`) and every surface that shows a session's
+ * why reads it through here. The model rewording that once sat beside it
+ * (`whyText`) is retired and never read, so the reason shown is always the
+ * deterministic one.
  *
  * The race line ("Your Half Marathon is 6 weeks away") is not part of the stored
  * reason. It is phrased here, at render time, from the goal's stored name and
@@ -29,18 +29,18 @@ export interface RaceLineContext {
 }
 
 /**
- * The merged reason, in parts. The model's rewording of a part wins over the
- * plan's own, since it is only stored when it passed the writing gate. When a
- * goal and a `from` day are given, the race line is phrased live and appended to
- * the plan context (after dropping any stored race sentence). Null when the
- * session carries no reason at all, so `{#if}` still falls through to the static
+ * The reason, in parts. The deterministic reason (`whyStructured`) is the only
+ * source; the retired model rewording (`whyText`) is never read. When a goal and
+ * a `from` day are given, the race line is phrased live and appended to the plan
+ * context (after dropping any stored race sentence). Null when the session
+ * carries no reason at all, so `{#if}` still falls through to the static
  * one-liner.
  */
 export function mergeSessionWhy(
 	p?: ClientPrescription | null,
 	race?: RaceLineContext | null,
 ): SessionWhy | null {
-	const base = p?.whyStructured ? { ...p.whyStructured, ...(p.whyText ?? {}) } : p?.whyText ?? null;
+	const base = p?.whyStructured ?? null;
 	const live = race?.goal && race.from ? raceLine(race.goal, race.from) : undefined;
 	const cleaned = base?.planContext ? stripRaceLine(base.planContext) : undefined;
 	const planContext = [cleaned, live].filter((s): s is string => !!s).join(' ') || undefined;

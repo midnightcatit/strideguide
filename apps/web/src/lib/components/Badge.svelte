@@ -6,12 +6,14 @@
 	 * earned badge is full strength; an unearned one greys out but keeps its
 	 * place, so the grid never moves. An earned achievement shows its unlock day;
 	 * the tier still in progress shows a small bar instead. The value and label
-	 * reserve their lines, so a badge with a value and one without line up.
+	 * reserve their lines, so a badge with a value and one without line up. The
+	 * label is optional: a badge that reads its own name inside the frame (the
+	 * personal records) passes none and shows only its value and day.
 	 */
 	let {
 		shape,
 		earned,
-		label,
+		label = null,
 		value = null,
 		dateLabel = null,
 		progress = null,
@@ -21,7 +23,7 @@
 	}: {
 		shape: 'hexagon' | 'shield';
 		earned: boolean;
-		label: string;
+		label?: string | null;
 		value?: string | null;
 		dateLabel?: string | null;
 		progress?: number | null;
@@ -33,7 +35,7 @@
 	const pct = $derived(progress === null ? 0 : Math.round(Math.max(0, Math.min(1, progress)) * 100));
 </script>
 
-<div class="badge" role="img" aria-label={ariaLabel ?? label}>
+<div class="badge" role="img" aria-label={ariaLabel ?? label ?? undefined}>
 	<BadgeFrame {shape} {earned}>
 		{@render children?.()}
 	</BadgeFrame>
@@ -42,7 +44,9 @@
 	{:else}
 		<span class="badge-value" aria-hidden="true"></span>
 	{/if}
-	<p class="badge-label {earned ? 'text-ink' : 'text-steel'}">{label}</p>
+	{#if label}
+		<p class="badge-label {earned ? 'text-ink' : 'text-steel'}">{label}</p>
+	{/if}
 	{#if earned && dateLabel}
 		<p class="badge-meta tabular text-steel">{dateLabel}</p>
 	{:else if progress !== null}

@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { formatClock } from '@strideguide/shared/units';
-	import type { SessionWhy } from '@strideguide/shared';
 	import { SHORT_WHY, findDrill, findMove, mediaForMove, exerciseImageForName, moveAvailable, resolveMoveName, withRestCards, type MachineExercise } from '@strideguide/shared/plan';
 	import { api } from '$lib/api';
 	import EyeIcon from 'phosphor-svelte/lib/EyeIcon';
@@ -203,33 +202,9 @@
 	});
 
 	const lead = $derived(SHORT_WHY[session.type as keyof typeof SHORT_WHY] ?? session.purpose ?? '');
-	// The plan writes the opening weeks' reasons at creation; the rest are written
-	// on demand when the session is first opened, then cached on the server. The
-	// engine's structural reason shows instantly and stays as the fallback, so
-	// nothing ever blocks or shows an empty why.
-	const baseWhy = $derived(mergeSessionWhy(p, raceContext));
-	let serverWhy = $state<SessionWhy | null>(null);
-	let whyAskedFor = $state<string | null>(null);
-	$effect(() => {
-		const id = session.id;
-		if (whyAskedFor === id) return;
-		whyAskedFor = id;
-		serverWhy = null;
-		// The opener already carries the model's wording: nothing to ask for.
-		if (p.whyText && Object.keys(p.whyText).length > 0) return;
-		void api
-			.generateSessionWhys([id])
-			.then((res) => {
-				const w = res.whys.find((x) => x.sessionId === id)?.whyText ?? null;
-				if (w && Object.keys(w).length > 0) serverWhy = w;
-			})
-			.catch(() => {
-				// The structural reason already stands; nothing to show.
-			});
-	});
-	const whyParts = $derived(
-		baseWhy || serverWhy ? { ...(baseWhy ?? {}), ...(serverWhy ?? {}) } : null,
-	);
+	// The reason is the engine's deterministic one, composed from the plan's own
+	// data and shown as is. Nothing is fetched or rewritten at render time.
+	const whyParts = $derived(mergeSessionWhy(p, raceContext));
 
 	/** One row per stage, so a repeated set reads once. */
 	interface RunInfo {

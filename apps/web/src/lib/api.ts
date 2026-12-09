@@ -2,7 +2,6 @@
 import type { CustomWorkout, CustomWorkoutDraft, GoalProfileData } from '@strideguide/shared';
 import type { Prefs } from '@strideguide/shared/units';
 import type { RecoverySignal, HealthDay, StretchPart } from '@strideguide/shared/plan';
-import type { SessionWhy } from '@strideguide/shared';
 import type { ClientActivity, ClientLog, CurrentPlan } from './plan';
 import {
 	cachePlan,
@@ -363,15 +362,16 @@ export interface CoachSource {
 
 /**
  * The coach's answer for one message. `kind` is `answer` for a grounded reply,
- * `declined` when the question was out of scope, and `safety` when it was
- * redirected to a professional. A failed call resolves `ok: false` so the page
- * can show a rate limit apart from a plain failure.
+ * `declined` when the question was out of scope, `refused` when a hard rule
+ * turned away a dangerous or illegal request before any model ran, and `safety`
+ * when a health risk was redirected to a professional. A failed call resolves
+ * `ok: false` so the page can show a rate limit apart from a plain failure.
  */
 export type CoachReply =
 	| {
 			ok: true;
 			reply: string;
-			kind: 'answer' | 'declined' | 'safety';
+			kind: 'answer' | 'declined' | 'refused' | 'safety';
 			sources: CoachSource[];
 			model?: string;
 	  }
@@ -529,19 +529,6 @@ export const api = {
 			clearCachedPlan();
 			lastReportedPlan = null;
 			return res;
-		}),
-
-	/**
-	 * Write the model's reason for the sessions the runner just opened, in one
-	 * batch, and cache them. The opening weeks are written at creation; the rest
-	 * are written here on demand. Returns the cached reason for every session asked
-	 * about, so the caller shows the model's wording where it landed and the
-	 * engine's structural why otherwise.
-	 */
-	generateSessionWhys: (sessionIds: string[]) =>
-		req<{ whys: { sessionId: string; whyText: SessionWhy | null }[] }>('/plans/why', {
-			method: 'POST',
-			body: JSON.stringify({ sessionIds }),
 		}),
 
 	/** Add a library workout to a day, or remove one the user added. */
@@ -802,14 +789,15 @@ export const api = {
 	/**
 	 * Ask the coach. Resolves a typed result rather than throwing, so the page
 	 * can tell a rate limit apart from a real failure: `kind` says whether the
-	 * reply is a grounded answer, an out-of-scope decline, or a safety redirect,
-	 * and `sources` names what the answer leaned on.
+	 * reply is a grounded answer, an out-of-scope decline, a hard refusal of a
+	 * dangerous request, or a safety redirect, and `sources` names what the
+	 * answer leaned on.
 	 */
 	chat: async (message: string): Promise<CoachReply> => {
 		try {
 			const r = await req<{
 				reply: string;
-				kind?: 'answer' | 'declined' | 'safety';
+				kind?: 'answer' | 'declined' | 'refused' | 'safety';
 				sources?: CoachSource[];
 				model?: string;
 			}>('/ai/chat', { method: 'POST', body: JSON.stringify({ message }) });

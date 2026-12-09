@@ -355,10 +355,9 @@ export interface SessionPrescription {
 	/** The composed reason, in parts: role, day and plan context. */
 	whyStructured?: SessionWhy;
 	/**
-	 * The model's rewording of `whyStructured`, written after the plan is saved
-	 * and kept separate so the deterministic reason stays as the fallback. A part
-	 * is present only when the model filled it and passed the writing gate, so it
-	 * is always safe to prefer it over the matching part of `whyStructured`.
+	 * Superseded. The model rewording of `whyStructured` that the retired reason
+	 * pass once wrote. The field is left on stored prescriptions but is no longer
+	 * written or read; the deterministic `whyStructured` is the reason shown.
 	 */
 	whyText?: SessionWhy;
 	/** Structured, guided step sequence (warm-up → set → rest → cool-down). */

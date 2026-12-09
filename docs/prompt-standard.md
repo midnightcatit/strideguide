@@ -85,7 +85,6 @@ The wording is half of it. The call around it has to be sound too.
 | Caller                                     | Produces                                    | Validated by                                                        | Falls back to                             |
 | ------------------------------------------ | ------------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------- |
 | `apps/api/src/lib/plan-shape.ts`           | per-week typed intents and a short emphasis | closed-set `pickEnum`, array length, `sanitizeText`                 | a null shape, so the engine's plan stands |
-| `packages/shared/src/plan/why-rephrase.ts` | a short note per session                    | `gateWhyDetail` (empty, too long, ratio, distance, number, overlap) | the engine's structural reason            |
 | `apps/api/src/lib/week-narration.ts`       | one paragraph per week                      | `gateWeekNarrationDetail` (empty, too long, distance, number)       | the deterministic week template           |
 | `apps/api/src/lib/narration.ts`            | one plan-review paragraph                   | `gatePlanReview` (distance, number, length)                         | the deterministic review                  |
 | `apps/api/src/lib/insights.ts`             | one day read                                | `gateInsight` (number, length; units allowed here)                  | the empty state                           |

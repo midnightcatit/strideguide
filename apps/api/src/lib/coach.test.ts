@@ -54,9 +54,65 @@ it('declines only when an off-topic read is confident', () => {
 	expect(shouldDecline(null)).toBe(false);
 });
 
-it('states the scope in a plain decline with no em dash', () => {
+it('states the boundary in a plain decline with no em dash', () => {
 	expect(SCOPE_REPLY).not.toContain('\u2014');
-	expect(SCOPE_REPLY.toLowerCase()).toContain('running and training');
+	expect(SCOPE_REPLY).toContain('your training');
+	expect(SCOPE_REPLY).toContain('your plan and sessions');
+	expect(SCOPE_REPLY).toContain('how you are responding to training');
+	expect(SCOPE_REPLY).toContain('this app');
+});
+
+it('turns a clear everyday question away through the scope read', async () => {
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(async () =>
+			ok({
+				answers: {
+					scope: {
+						type: 'choice',
+						choice: 'off_topic',
+						confidence: 0.55,
+						probabilities: { in_scope: 0.45, off_topic: 0.55 },
+					},
+				},
+			}),
+		),
+	);
+	const a = await classifyScope(
+		{ OPENROUTER_API_KEY: 'k' },
+		'how do I get my table into the house?',
+	);
+	expect(shouldDecline(a)).toBe(true);
+});
+
+it('still answers a genuine training question', async () => {
+	vi.stubGlobal(
+		'fetch',
+		vi.fn(async () =>
+			ok({
+				answers: {
+					scope: {
+						type: 'choice',
+						choice: 'in_scope',
+						confidence: 0.9,
+						probabilities: { in_scope: 0.9, off_topic: 0.1 },
+					},
+				},
+			}),
+		),
+	);
+	const a = await classifyScope(
+		{ OPENROUTER_API_KEY: 'k' },
+		'how do I taper for my half marathon?',
+	);
+	expect(shouldDecline(a)).toBe(false);
+});
+
+it('declines a moderately confident off-topic read now that the threshold is lower', () => {
+	// The threshold was lowered from 0.6, so a clear off-topic read the model is
+	// only moderately sure of is still turned away.
+	expect(SCOPE_CONFIDENCE).toBeLessThan(0.6);
+	expect(shouldDecline({ scope: 'off_topic', confidence: 0.55 })).toBe(true);
 });
 
 const sampleInput: CoachInput = {

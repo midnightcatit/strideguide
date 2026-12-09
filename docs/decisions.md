@@ -61,6 +61,110 @@ that read it: `apps/web/src/lib/components/SessionDetail.svelte`,
 
 ---
 
+## The session why is deterministic, and the reason-rephrase pass is retired
+
+2026-12-09
+
+Decided: the per-session reason is now the engine's deterministic reason alone
+(`whyStructured`), and the model pass that reworded it is retired. The web reads
+`whyStructured` and shows it, adding only the live race line at render: a stale
+race sentence in the stored text is dropped and the current count is phrased from
+the goal's name and target date. The stored `whyText` field is left in place for
+older prescriptions, is never read, and is no longer generated, though the API
+still persists a client-supplied value (see below).
+
+- **The rephrase pass is gone.** `packages/shared/src/plan/why-rephrase.ts` (the
+  prompt, the reply parser and the line gate) and `apps/api/src/lib/session-why.ts`
+  (the batched model call, the store step and the creation and on-demand
+  schedulers) are deleted, with their tests.
+- **Its call sites are removed.** The `why-rephrase` re-export in
+  `packages/shared/src/plan/index.ts`, the `POST /api/plans/why` route and the
+  creation-time `waitUntil` in `apps/api/src/routes/plans.ts`, the web client's
+  `api.generateSessionWhys`, and the on-demand fetch in
+  `apps/web/src/lib/components/SessionDetail.svelte` all go. The pass wrote no
+  `ai_jobs` kind (its failures went to `app_errors`), so nothing is left to clean
+  up there.
+- **`whyText` stays, unread.** No migration drops it: a stored prescription that
+  carries it still validates, and the field is marked superseded in
+  `packages/shared/src/types.ts`, `apps/web/src/lib/plan.ts` and
+  `apps/api/src/lib/prescription-schema.ts`. `apps/web/src/lib/sessionWhy.ts`
+  never reads `whyText`, so a stored `whyText` can never show.
+- **`whyText` is no longer generated, but it can still be persisted.** The retired
+  pass wrote it and is gone, so the engine does not produce it now. `POST /preview`
+  still accepts `whyText` in a session prescription (`prescriptionSchema` in
+  `apps/api/src/lib/prescription-schema.ts`), and `replaceWeekOneSessions` in
+  `apps/api/src/routes/plans.ts` saves that prescription verbatim, so a
+  client-supplied value can reach the stored session. That is persistence, not
+  generation, and nothing reads it back.
+- **The week paragraph is untouched.** The Progress > Plan week narration is a
+  different surface and stays model-written.
+
+Why: the owner found the model-written session reason unhelpful, and the
+deterministic reason already says the useful thing. The engine decides and the
+model narrates; where the narration added nothing over the engine's own line, the
+extra model call, gate and stored field were cost with no payoff. The week
+paragraph still earns its model call, so it stays.
+
+Rules out: a session reason that prefers stored model text over the engine's own;
+any model call, prompt or gate for the session reason; and dropping the stored
+`whyText` field in a migration.
+
+Supersedes the session-why parts of "The why and week narration passes were
+losing their model text, so the pass, the prompt and the gate were fixed"
+(2026-11-30) and "The week paragraph and the session why are written from the
+plan's own data, and the session whys are written on demand" (2026-11-29). The
+week-paragraph decisions in both entries hold.
+
+See `apps/web/src/lib/sessionWhy.ts`, `apps/api/src/routes/plans.ts`,
+`apps/web/src/lib/components/SessionDetail.svelte`,
+`packages/shared/src/plan/index.ts`, `SYSTEM.md`, `docs/system/graph.json`, and
+the deleted `packages/shared/src/plan/why-rephrase.ts` and
+`apps/api/src/lib/session-why.ts`. Test: `apps/web/src/lib/sessionWhy.test.ts`.
+
+---
+
+## The coach refuses dangerous requests by rule, and states its scope in plain words
+
+2026-12-09
+
+Decided: a request to the coach for something dangerous or illegal is turned away
+by a hard, keyless pattern guard before any model call, not by the model's own
+judgement, and the coach's scope line and decline state the boundary in plain
+words.
+
+- **A deterministic danger guard.** `isDangerous` in
+  `apps/api/src/lib/coach-safety.ts` is a cheap keyword and pattern check over
+  weapons and explosives, violence against a person, self-harm, and clear illegal
+  acts. The route (`apps/api/src/routes/ai.ts`) runs it first, before the safety
+  and scope reads, and returns a plain `DANGEROUS_REPLY` with kind `refused`. It
+  needs no API key and calls no model, so the dangerous class is refused even when
+  the Jev reads are unavailable or would have answered.
+- **The soft reads stay.** The health redirect (`classifyRisk`) and the off-topic
+  decline (`classifyScope`) are unchanged in shape: each is a confident Jev read
+  that never blocks a message unless it is sure.
+- **The scope is stated plainly.** `SCOPE_REPLY` now leads with the boundary: the
+  coach answers questions about the runner's training, their plan and sessions,
+  their logs and how they are responding to training, and this app.
+- **An easier decline.** `SCOPE_CONFIDENCE` drops from 0.6 to 0.5 and the
+  classifier's off-topic option names everyday non-training tasks, so a clear
+  off-topic question such as getting furniture through a door is turned away.
+
+Why: the safety read was a model choice aimed at health concerns, so a dangerous
+request like a pipe bomb could pass it or reach the model when the key was
+missing. A danger must not depend on the model choosing the right label. The same
+review showed the scope copy named the coach's remit but not the boundary first,
+and the decline threshold was set high enough that a plainly off-topic question
+could still reach the model.
+
+Rules out: leaving the dangerous class to the scope or risk read; a danger refusal
+that needs the model or a key; and a scope line that buries the boundary.
+
+See `apps/api/src/lib/coach-safety.ts`, `apps/api/src/lib/coach.ts` and
+`apps/api/src/routes/ai.ts`. Tests: `apps/api/src/lib/coach-safety.test.ts` and
+`apps/api/src/lib/coach.test.ts`.
+
+---
+
 ## Every model prompt follows one standard, with a shared grounding gate and a retry
 
 2026-12-08
