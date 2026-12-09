@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-08T19:01:18.951Z",
-  "fingerprint": "f7499837de79c2c4",
+  "generatedAt": "2026-12-09T02:54:39.913Z",
+  "fingerprint": "356b1fadc84fff5e",
   "views": [
     {
       "id": "pipeline",
@@ -80,19 +80,6 @@
           ]
         },
         {
-          "id": "reason",
-          "label": "Reason pass",
-          "kind": "module",
-          "note": "Rewords each session's reason after the plan is saved, in the background, and keeps the deterministic reason as the fallback.",
-          "links": [
-            {
-              "kind": "code",
-              "label": "session-why.ts",
-              "href": "apps/api/src/lib/session-why.ts"
-            }
-          ]
-        },
-        {
           "id": "load",
           "label": "Load model",
           "kind": "module",
@@ -161,12 +148,6 @@
           "from": "engine",
           "to": "store",
           "label": "writes goal, plan, weeks and sessions",
-          "kind": "flow"
-        },
-        {
-          "from": "store",
-          "to": "reason",
-          "label": "rewords reasons after the save",
           "kind": "flow"
         },
         {
@@ -803,7 +784,7 @@
           "id": "boundary:writing-is-a-boundary-too",
           "label": "Writing is a boundary too",
           "kind": "boundary",
-          "note": "Every user-facing string follows the human-writing rules (no em dashes, no AI tells, mono for data), including any prompt that produces visible text. See [AGENTS.md](./AGENTS.md) and the `human-writing` skill. Every prose model path carries `WRITING_RULES` in the prompt it sends and runs the reply through `sanitizeText` before it is stored or shown; the guard in `packages/shared/src/writing-guard.test.ts` finds the prose call sites and fails when one is missing them. Every generation prompt is built to the shared prompt standard (`packages/shared/src/prompt.ts`, [docs/prompt-standard.md](./docs/prompt-standard.md)): a role and single job, grounded facts only with no invented number, distance or pace, an explicit output contract the caller validates, scope and out-of-scope handling, and the writing rules. Its reply is judged by one shared grounding gate (`gateGroundedText`), which keeps no number the facts did not carry and, where the stored text must stay unit-free, no distance or pace; a dropped call is retried once and a failed prompt keeps a deterministic fallback, with the fallback recorded. The plan's own prose is written the same way: one grounded paragraph per week (`plan_weeks.narration_text`, written from a unit-free view of the week and gated so a reply states no number that view did not carry and no distance or pace, with the gate's reject reasons recorded on the pass's `ai_jobs` row) and a per-session why (`whyText`, a short note grounded in the engine's structural reason and closed with one practical focus, gated the same way, with the structural reason kept as the fallback). The week paragraphs are written after the plan is saved; the session whys are written for the opening weeks at creation and the rest on demand, so the plan page and a session never wait on the model.",
+          "note": "Every user-facing string follows the human-writing rules (no em dashes, no AI tells, mono for data), including any prompt that produces visible text. See [AGENTS.md](./AGENTS.md) and the `human-writing` skill. Every prose model path carries `WRITING_RULES` in the prompt it sends and runs the reply through `sanitizeText` before it is stored or shown; the guard in `packages/shared/src/writing-guard.test.ts` finds the prose call sites and fails when one is missing them. Every generation prompt is built to the shared prompt standard (`packages/shared/src/prompt.ts`, [docs/prompt-standard.md](./docs/prompt-standard.md)): a role and single job, grounded facts only with no invented number, distance or pace, an explicit output contract the caller validates, scope and out-of-scope handling, and the writing rules. Its reply is judged by one shared grounding gate (`gateGroundedText`), which keeps no number the facts did not carry and, where the stored text must stay unit-free, no distance or pace; a dropped call is retried once and a failed prompt keeps a deterministic fallback, with the fallback recorded. The plan's own prose is written the same way: one grounded paragraph per week (`plan_weeks.narration_text`, written from a unit-free view of the week and gated so a reply states no number that view did not carry and no distance or pace, with the gate's reject reasons recorded on the pass's `ai_jobs` row). The week paragraphs are written after the plan is saved. The per-session reason is not model prose at all: the engine's deterministic `whyStructured` is the reason shown, and the reason pass that once reworded it (stored on `whyText`, now superseded and never read or written) is retired. The race line is the one part that is not stored prose: the goal's name and target date are the stored facts, and `raceLine` in `packages/shared/src/plan/why.ts` phrases \"N weeks away\", race week or behind-you at render from the week's own start, so the count never freezes and the week paragraph and the session reason never disagree by a week. A plan built before that line went live has its stored race sentence dropped on read, so it is never shown twice.",
           "links": [
             {
               "kind": "doc",
@@ -1677,78 +1658,6 @@
           ]
         },
         {
-          "id": "inv:why-no-invented-numbers",
-          "label": "A reworded reason never adds a number the deterministic reason did not have",
-          "kind": "boundary",
-          "note": "Enforced by: rejects a line that adds a number the reason did not have (hard).",
-          "links": [
-            {
-              "kind": "doc",
-              "label": "SYSTEM.md",
-              "href": "SYSTEM.md#invariants"
-            },
-            {
-              "kind": "test",
-              "label": "why-rephrase.test.ts",
-              "href": "packages/shared/src/plan/why-rephrase.test.ts"
-            },
-            {
-              "kind": "test",
-              "label": "rejects a line that adds a number the reason did not have",
-              "href": "packages/shared/src/plan/why-rephrase.test.ts#rejects-a-line-that-adds-a-number-the-reason-did-not-have"
-            }
-          ]
-        },
-        {
-          "id": "test:packages/shared/src/plan/why-rephrase.test.ts#rejects-a-line-that-adds-a-number-the-reason-did-not-have",
-          "label": "rejects a line that adds a number the reason did not have",
-          "kind": "test",
-          "note": "Guards the invariant \"why-no-invented-numbers\".",
-          "links": [
-            {
-              "kind": "test",
-              "label": "why-rephrase.test.ts",
-              "href": "packages/shared/src/plan/why-rephrase.test.ts"
-            }
-          ]
-        },
-        {
-          "id": "inv:session-why-no-invented-numbers",
-          "label": "A session why line never adds a number the reason did not have",
-          "kind": "boundary",
-          "note": "Enforced by: drops a line that adds a number the reason did not have (hard).",
-          "links": [
-            {
-              "kind": "doc",
-              "label": "SYSTEM.md",
-              "href": "SYSTEM.md#invariants"
-            },
-            {
-              "kind": "test",
-              "label": "session-why.test.ts",
-              "href": "apps/api/src/lib/session-why.test.ts"
-            },
-            {
-              "kind": "test",
-              "label": "drops a line that adds a number the reason did not have",
-              "href": "apps/api/src/lib/session-why.test.ts#drops-a-line-that-adds-a-number-the-reason-did-not-have"
-            }
-          ]
-        },
-        {
-          "id": "test:apps/api/src/lib/session-why.test.ts#drops-a-line-that-adds-a-number-the-reason-did-not-have",
-          "label": "drops a line that adds a number the reason did not have",
-          "kind": "test",
-          "note": "Guards the invariant \"session-why-no-invented-numbers\".",
-          "links": [
-            {
-              "kind": "test",
-              "label": "session-why.test.ts",
-              "href": "apps/api/src/lib/session-why.test.ts"
-            }
-          ]
-        },
-        {
           "id": "inv:coach-no-diagnosis",
           "label": "The coach redirects only on a confident, non-none health risk, never diagnosing",
           "kind": "boundary",
@@ -2075,18 +1984,6 @@
           "label": "enforced by"
         },
         {
-          "from": "inv:why-no-invented-numbers",
-          "to": "test:packages/shared/src/plan/why-rephrase.test.ts#rejects-a-line-that-adds-a-number-the-reason-did-not-have",
-          "kind": "enforced",
-          "label": "enforced by"
-        },
-        {
-          "from": "inv:session-why-no-invented-numbers",
-          "to": "test:apps/api/src/lib/session-why.test.ts#drops-a-line-that-adds-a-number-the-reason-did-not-have",
-          "kind": "enforced",
-          "label": "enforced by"
-        },
-        {
           "from": "inv:coach-no-diagnosis",
           "to": "test:apps/api/src/lib/coach-safety.test.ts#redirects-only-when-a-non-none-risk-is-confident",
           "kind": "enforced",
@@ -2139,6 +2036,19 @@
               "kind": "doc",
               "label": "decisions.md",
               "href": "docs/decisions.md"
+            }
+          ]
+        },
+        {
+          "id": "decision:the-session-why-is-deterministic-and-the-reason-rephrase-pass-is-retired",
+          "label": "The session why is deterministic, and the reason-rephrase pass is retired",
+          "kind": "decision",
+          "note": "2026-12-09. the per-session reason is now the engine's deterministic reason alone (`whyStructured`), and the model pass that reworded it is retired. The web reads `whyStructured` and shows it as is. The stored `whyText` field is left in place for older prescriptions but is never written or read.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "The session why is deterministic, and the reason-rephrase pass is retired",
+              "href": "docs/decisions.md#the-session-why-is-deterministic-and-the-reason-rephrase-pass-is-retired"
             }
           ]
         },
@@ -2888,9 +2798,28 @@
               "href": "docs/decisions.md#units-are-presentation-the-engine-is-unit-free"
             }
           ]
+        },
+        {
+          "id": "decision:the-race-line-is-phrased-at-render-from-the-goals-stored-date",
+          "label": "The race line is phrased at render, from the goal's stored date",
+          "kind": "decision",
+          "note": "2026-12-08. the \"N weeks away\" line is not stored prose. The engine and the week narration template no longer compose it. The goal's name and `target_date` are the stored facts, and `raceLine` in `packages/shared/src/plan/why.ts` phrases the sentence at render from the week's own start date, keeping the race-week and behind-you branches. One rounding everywhere: completed seven-day intervals (`Math.floor` on the day difference), so a race inside the week reads as race week and a race six days out is race week, not a week away. The two stored-prose producers disagreed by one because the engine used `Math.round` and the narration `Math.floor`; the single shared helper removes that. The model-facing week facts keep the raw `weeksToRace` number. The client plan cache is stamped with the plan id and `generatedAt`, dropped when it does not match the plan the server last reported, and cleared on generate and adapt, so an old plan cannot render offline.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "The race line is phrased at render, from the goal's stored date",
+              "href": "docs/decisions.md#the-race-line-is-phrased-at-render-from-the-goals-stored-date"
+            }
+          ]
         }
       ],
       "edges": [
+        {
+          "from": "decision:log",
+          "to": "decision:the-session-why-is-deterministic-and-the-reason-rephrase-pass-is-retired",
+          "kind": "decision",
+          "label": "2026-12-09"
+        },
         {
           "from": "decision:log",
           "to": "decision:every-model-prompt-follows-one-standard-with-a-shared-grounding-gate-and-a-retry",
@@ -3214,6 +3143,12 @@
           "to": "decision:units-are-presentation-the-engine-is-unit-free",
           "kind": "decision",
           "label": "2026-11-22"
+        },
+        {
+          "from": "decision:log",
+          "to": "decision:the-race-line-is-phrased-at-render-from-the-goals-stored-date",
+          "kind": "decision",
+          "label": "2026-12-08"
         }
       ]
     },
@@ -3866,44 +3801,8 @@
             },
             {
               "kind": "test",
-              "label": "why-rephrase.test.ts",
-              "href": "packages/shared/src/plan/why-rephrase.test.ts"
-            }
-          ]
-        },
-        {
-          "id": "module:why-rephrase",
-          "label": "Reason rephrase gate",
-          "kind": "module",
-          "note": "Computes: A gate that keeps a reworded reason only when it adds no number the deterministic reason did not have. May decide: Whether a reworded line is kept or dropped.",
-          "links": [
-            {
-              "kind": "code",
-              "label": "why-rephrase.ts",
-              "href": "packages/shared/src/plan/why-rephrase.ts"
-            },
-            {
-              "kind": "test",
-              "label": "why-rephrase.test.ts",
-              "href": "packages/shared/src/plan/why-rephrase.test.ts"
-            }
-          ]
-        },
-        {
-          "id": "module:session-why",
-          "label": "Session reason pass",
-          "kind": "module",
-          "note": "Computes: The batched model call that rewords session reasons after a plan is saved, and the store step. May decide: Nothing about the plan. It replaces a reason's text only when the gate keeps it.",
-          "links": [
-            {
-              "kind": "code",
-              "label": "session-why.ts",
-              "href": "apps/api/src/lib/session-why.ts"
-            },
-            {
-              "kind": "test",
-              "label": "session-why.test.ts",
-              "href": "apps/api/src/lib/session-why.test.ts"
+              "label": "why.test.ts",
+              "href": "packages/shared/src/plan/why.test.ts"
             }
           ]
         },
@@ -4946,78 +4845,6 @@
           ]
         },
         {
-          "id": "inv:why-no-invented-numbers",
-          "label": "A reworded reason never adds a number the deterministic reason did not have",
-          "kind": "boundary",
-          "note": "Enforced by: rejects a line that adds a number the reason did not have (hard).",
-          "links": [
-            {
-              "kind": "doc",
-              "label": "SYSTEM.md",
-              "href": "SYSTEM.md#invariants"
-            },
-            {
-              "kind": "test",
-              "label": "why-rephrase.test.ts",
-              "href": "packages/shared/src/plan/why-rephrase.test.ts"
-            },
-            {
-              "kind": "test",
-              "label": "rejects a line that adds a number the reason did not have",
-              "href": "packages/shared/src/plan/why-rephrase.test.ts#rejects-a-line-that-adds-a-number-the-reason-did-not-have"
-            }
-          ]
-        },
-        {
-          "id": "test:packages/shared/src/plan/why-rephrase.test.ts#rejects-a-line-that-adds-a-number-the-reason-did-not-have",
-          "label": "rejects a line that adds a number the reason did not have",
-          "kind": "test",
-          "note": "Guards the invariant \"why-no-invented-numbers\".",
-          "links": [
-            {
-              "kind": "test",
-              "label": "why-rephrase.test.ts",
-              "href": "packages/shared/src/plan/why-rephrase.test.ts"
-            }
-          ]
-        },
-        {
-          "id": "inv:session-why-no-invented-numbers",
-          "label": "A session why line never adds a number the reason did not have",
-          "kind": "boundary",
-          "note": "Enforced by: drops a line that adds a number the reason did not have (hard).",
-          "links": [
-            {
-              "kind": "doc",
-              "label": "SYSTEM.md",
-              "href": "SYSTEM.md#invariants"
-            },
-            {
-              "kind": "test",
-              "label": "session-why.test.ts",
-              "href": "apps/api/src/lib/session-why.test.ts"
-            },
-            {
-              "kind": "test",
-              "label": "drops a line that adds a number the reason did not have",
-              "href": "apps/api/src/lib/session-why.test.ts#drops-a-line-that-adds-a-number-the-reason-did-not-have"
-            }
-          ]
-        },
-        {
-          "id": "test:apps/api/src/lib/session-why.test.ts#drops-a-line-that-adds-a-number-the-reason-did-not-have",
-          "label": "drops a line that adds a number the reason did not have",
-          "kind": "test",
-          "note": "Guards the invariant \"session-why-no-invented-numbers\".",
-          "links": [
-            {
-              "kind": "test",
-              "label": "session-why.test.ts",
-              "href": "apps/api/src/lib/session-why.test.ts"
-            }
-          ]
-        },
-        {
           "id": "inv:coach-no-diagnosis",
           "label": "The coach redirects only on a confident, non-none health risk, never diagnosing",
           "kind": "boundary",
@@ -5344,18 +5171,6 @@
           "label": "enforced by"
         },
         {
-          "from": "inv:why-no-invented-numbers",
-          "to": "test:packages/shared/src/plan/why-rephrase.test.ts#rejects-a-line-that-adds-a-number-the-reason-did-not-have",
-          "kind": "enforced",
-          "label": "enforced by"
-        },
-        {
-          "from": "inv:session-why-no-invented-numbers",
-          "to": "test:apps/api/src/lib/session-why.test.ts#drops-a-line-that-adds-a-number-the-reason-did-not-have",
-          "kind": "enforced",
-          "label": "enforced by"
-        },
-        {
           "from": "inv:coach-no-diagnosis",
           "to": "test:apps/api/src/lib/coach-safety.test.ts#redirects-only-when-a-non-none-risk-is-confident",
           "kind": "enforced",
@@ -5526,24 +5341,6 @@
         {
           "from": "module:shape",
           "to": "test:apps/api/src/lib/plan-shape.test.ts#drops-a-strength-or-mobility-intent-outside-the-closed-set-and-keeps-the-rest",
-          "kind": "guarded",
-          "label": "guarded by"
-        },
-        {
-          "from": "module:why",
-          "to": "test:packages/shared/src/plan/why-rephrase.test.ts#rejects-a-line-that-adds-a-number-the-reason-did-not-have",
-          "kind": "guarded",
-          "label": "guarded by"
-        },
-        {
-          "from": "module:why-rephrase",
-          "to": "test:packages/shared/src/plan/why-rephrase.test.ts#rejects-a-line-that-adds-a-number-the-reason-did-not-have",
-          "kind": "guarded",
-          "label": "guarded by"
-        },
-        {
-          "from": "module:session-why",
-          "to": "test:apps/api/src/lib/session-why.test.ts#drops-a-line-that-adds-a-number-the-reason-did-not-have",
           "kind": "guarded",
           "label": "guarded by"
         },

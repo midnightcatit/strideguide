@@ -54,13 +54,6 @@ import { DEFAULT_PREFS, ageFromBirthYear, type Prefs } from '@strideguide/shared
 import { schema } from '../db';
 import type { Db } from '../db';
 import { reviewPlan, templateWeekSummary } from '../lib/narration';
-import {
-	creationWhyTargets,
-	onDemandWhyTargets,
-	rephraseAndStore,
-	toStoredWhyInputs,
-	type WhySessionRow,
-} from '../lib/session-why';
 import { narrateAndStoreWeeks, weekFactsFromPlan, type NarrationPlanWeek } from '../lib/week-narration';
 import { shapePlan } from '../lib/plan-shape';
 import { equipmentPrefsPatchSchema } from '../lib/prefs-schema';
@@ -872,83 +865,6 @@ plans.delete('/sessions/:id', async (c) => {
 	return c.json({ ok: true });
 });
 
-/** The body of POST /why: the sessions the runner just opened. */
-const whyRequestBodySchema = z.object({
-	sessionIds: z.array(z.string().min(1).max(60)).min(1).max(50),
-});
-
-/**
- * POST /why: write the model's reason for the sessions the runner just opened,
- * in one batch, and cache them. The opening weeks are written at creation; the
- * rest are written here on demand, so a long plan spends a model call only on
- * the weeks the runner reads. Every line is gated, and the engine's structural
- * reason stays as the fallback shown instantly, so nothing ever blocks or shows
- * an empty why. Returns the cached why for every session asked about, so the
- * caller shows the model's wording where it landed and the structural why
- * otherwise.
- */
-plans.post('/why', zValidator('json', whyRequestBodySchema), async (c) => {
-	const user = c.get('user')!;
-	const db = c.get('db');
-	const { sessionIds } = c.req.valid('json');
-
-	const found = await currentPlanWithWeeks(db, user.id);
-	if (!found) return c.json({ whys: sessionIds.map((id) => ({ sessionId: id, whyText: null })) });
-
-	const { goal, weeks } = found;
-	const profile = GOAL_PROFILES.find((p) => p.slug === goal.goalProfileSlug);
-	const weekById = new Map(weeks.map((w) => [w.id, w]));
-
-	const sessions = weekById.size
-		? (
-				await Promise.all(
-					chunk(
-						weeks.map((w) => w.id),
-						90,
-					).map((part) =>
-						db.select().from(schema.sessionsPlan).where(inArray(schema.sessionsPlan.planWeekId, part)),
-					),
-				)
-			).flat()
-		: [];
-	const want = new Set(sessionIds);
-	const mine = sessions.filter((s) => want.has(s.id));
-
-	const rows: WhySessionRow[] = mine.map((s) => {
-		const week = weekById.get(s.planWeekId)!;
-		const whyText = s.prescription?.whyText;
-		return {
-			sessionId: s.id,
-			weekNumber: week.weekNumber,
-			day: s.day,
-			title: s.title ?? s.type,
-			modality: s.modality,
-			phase: week.phase ?? 'base',
-			goalName: profile?.name,
-			reason: s.prescription?.whyStructured ?? {},
-			hasWhy: !!whyText && Object.keys(whyText).length > 0,
-		};
-	});
-
-	const targets = onDemandWhyTargets(rows, sessionIds);
-	let accepted: Awaited<ReturnType<typeof rephraseAndStore>> = [];
-	if (targets.length) {
-		const rl = await checkRateLimit(c.env.DB, `why:${user.id}`, 60, 3600);
-		if (!rl.ok) return c.json({ error: 'rate_limited' }, 429, { 'Retry-After': '600' });
-		accepted = await rephraseAndStore(c.env, db, toStoredWhyInputs(targets), {
-			userId: user.id,
-			path: c.req.path,
-		});
-	}
-
-	const cached = new Map(mine.map((s) => [s.id, s.prescription?.whyText ?? null]));
-	for (const r of accepted) cached.set(r.sessionId, r.whyText);
-
-	return c.json({
-		whys: sessionIds.map((id) => ({ sessionId: id, whyText: cached.get(id) ?? null })),
-	});
-});
-
 /** POST generate: create a goal plus a generated, narrated plan. */
 plans.post(
 	'/generate',
@@ -1259,31 +1175,6 @@ plans.post(
 				weekRows.map((w, i) => ({ id: w.id, facts: narrationFacts[i]! })),
 				{ token: narrationToken },
 			),
-		);
-
-		// Reword each session's reason with the model as a second pass, after the
-		// plan is saved, so onboarding never waits on it. Only the opening weeks are
-		// written here; the rest are written on demand when a session is opened, and
-		// cached. Every line is gated before it is stored, and the deterministic
-		// whyStructured stays as the fallback shown instantly.
-		const whyRows: WhySessionRow[] = weekRows.flatMap((w) =>
-			w.sessionRows.map((s) => ({
-				sessionId: s.id,
-				weekNumber: w.weekNumber,
-				day: s.day,
-				title: s.title,
-				modality: s.modality,
-				phase: w.phase,
-				goalName: profile.name,
-				reason: s.prescription.whyStructured ?? {},
-				hasWhy: false,
-			})),
-		);
-		c.executionCtx.waitUntil(
-			rephraseAndStore(c.env, db, toStoredWhyInputs(creationWhyTargets(whyRows)), {
-				userId: user.id,
-				path: c.req.path,
-			}),
 		);
 
 		return c.json({ planId, goalId, weeks: draft.weeks.length, usedAi }, 201);
