@@ -6,7 +6,9 @@
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import SettingsSaveBar from '$lib/components/SettingsSaveBar.svelte';
 	import SettingsDraftGuard from '$lib/components/SettingsDraftGuard.svelte';
-	import { prefs, setPersonal, setVitals } from '$lib/prefs.svelte';
+	import AvatarPicker from '$lib/components/AvatarPicker.svelte';
+	import { prefs, setAvatarSeed, setPersonal, setVitals } from '$lib/prefs.svelte';
+	import { auth } from '$lib/auth.svelte';
 	import { api, type ConnectionStatus } from '$lib/api';
 	import { formatIsoDay } from '$lib/plan';
 	import { vitalsSummaryLine } from '$lib/vitals';
@@ -65,6 +67,7 @@
 	// The numbers are held as text so a half-typed value never fights the input,
 	// and each is parsed back on save the same way the old blur handlers did.
 	type Draft = {
+		avatarSeed: string;
 		name: string;
 		birthYear: string;
 		eventName: string;
@@ -80,6 +83,7 @@
 	}
 	function readDraft(): Draft {
 		return {
+			avatarSeed: prefs.avatarSeed ?? '',
 			name: prefs.name ?? '',
 			birthYear: prefs.birthYear != null ? String(prefs.birthYear) : '',
 			eventName: prefs.eventName ?? '',
@@ -90,6 +94,7 @@
 	}
 	function same(a: Draft, b: Draft): boolean {
 		return (
+			a.avatarSeed === b.avatarSeed &&
 			a.name === b.name &&
 			a.birthYear === b.birthYear &&
 			a.eventName === b.eventName &&
@@ -159,6 +164,7 @@
 		saving = true;
 		const next = clone(draft);
 		try {
+			await setAvatarSeed(next.avatarSeed);
 			await setPersonal({
 				name: next.name.trim(),
 				birthYear: parseBirthYear(next.birthYear),
@@ -186,6 +192,10 @@
 <PageHeader title="You" />
 
 <section class="grid gap-4">
+	<div class="border-b border-hairline pb-4">
+		<AvatarPicker bind:seed={draft.avatarSeed} defaultSeed={auth.user?.id ?? ''} name={draft.name} />
+	</div>
+
 	<label class="block">
 		<span class="flex items-baseline justify-between gap-2">
 			<span class="text-sm font-medium">What should we call you?</span>

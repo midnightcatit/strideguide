@@ -40,6 +40,7 @@ async function applyPrefs(): Promise<void> {
 		prefs.units = res.prefs.units ?? DEFAULT_PREFS.units;
 		prefs.weekStart = res.prefs.weekStart ?? 0;
 		prefs.name = res.prefs.name;
+		prefs.avatarSeed = res.prefs.avatarSeed;
 		prefs.birthYear = res.prefs.birthYear;
 		prefs.eventName = res.prefs.eventName;
 		prefs.autoAdvance = res.prefs.autoAdvance;
@@ -310,6 +311,19 @@ export async function setLoadModelMode(
 	prefs.loadModel = { ...(prefs.loadModel ?? {}), mode };
 	try {
 		await api.putSettings({ loadModel: prefs.loadModel });
+	} catch {
+		// best-effort; ui already updated
+	}
+}
+
+/**
+ * Set the seed the avatar draws from in Settings. An empty string means the
+ * default, the account id, so clearing the field is how a runner goes back.
+ */
+export async function setAvatarSeed(avatarSeed: string): Promise<void> {
+	prefs.avatarSeed = avatarSeed || undefined;
+	try {
+		await api.putSettings({ avatarSeed });
 	} catch {
 		// best-effort; ui already updated
 	}

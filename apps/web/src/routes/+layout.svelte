@@ -262,7 +262,13 @@
 						<span class="tabular text-xs text-signal-ink" title="{pending} log(s) waiting to sync" aria-hidden="true">⟳ {pending}</span>
 						<span class="sr-only" role="status" aria-live="polite">{pending} {pending === 1 ? 'log' : 'logs'} waiting to sync</span>
 					{/if}
-					<AvatarMenu name={avatarName} email={user?.email} seed={user?.id} {isAdmin} />
+					<AvatarMenu
+						name={avatarName}
+						email={user?.email}
+						seed={user?.id}
+						avatarSeed={prefs.avatarSeed}
+						{isAdmin}
+					/>
 				</div>
 			</div>
 		</header>
