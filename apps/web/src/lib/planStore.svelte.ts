@@ -6,6 +6,7 @@ import { ensureAuth, auth } from './auth.svelte';
 import { hydrateSkipped } from './skipped.svelte';
 import { hydrateStarted } from './started.svelte';
 import { hydrateProgress } from './sessionProgress.svelte';
+import { hydrateMoveOverrides } from './moveOverrides.svelte';
 
 /** Shared plan state so Today and Week stay in sync (and we fetch once). */
 export const store = $state<{
@@ -44,6 +45,7 @@ async function run(): Promise<void> {
 		hydrateSkipped(states.filter((x) => x.state === 'skipped').map((x) => x.sessionId));
 		hydrateStarted(states.filter((x) => x.state === 'started').map((x) => x.sessionId));
 		hydrateProgress(states.map((x) => ({ sessionId: x.sessionId, progress: x.progress ?? null })));
+		hydrateMoveOverrides(plan.moveOverrides ?? []);
 		store.loaded = true;
 	} catch (e) {
 		store.error = e instanceof Error ? e.message : 'Could not load your plan.';

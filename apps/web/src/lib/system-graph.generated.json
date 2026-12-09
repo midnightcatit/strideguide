@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-09T03:35:56.654Z",
-  "fingerprint": "95daa02828680dbc",
+  "generatedAt": "2026-12-09T03:43:15.906Z",
+  "fingerprint": "610204cdd6fee23b",
   "views": [
     {
       "id": "pipeline",
@@ -2082,6 +2082,19 @@
           ]
         },
         {
+          "id": "decision:a-strength-move-swap-is-per-session-now-and-can-be-made-permanent-from-the-sheet",
+          "label": "A strength move swap is per session now, and can be made permanent from the sheet",
+          "kind": "decision",
+          "note": "2026-12-09. when a prescribed strength move cannot be done, or the runner would rather do another, the swap is a fact about that one session by default, and the runner can make it permanent from the same sheet. A per-session override follows the runner across devices the way skip and start do, and every surface reads it, so a swapped move shows in the drill-in, the what-is-to-come preview, the guided player and the log.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "A strength move swap is per session now, and can be made permanent from the sheet",
+              "href": "docs/decisions.md#a-strength-move-swap-is-per-session-now-and-can-be-made-permanent-from-the-sheet"
+            }
+          ]
+        },
+        {
           "id": "decision:the-session-why-is-deterministic-and-the-reason-rephrase-pass-is-retired",
           "label": "The session why is deterministic, and the reason-rephrase pass is retired",
           "kind": "decision",
@@ -2871,6 +2884,12 @@
       "edges": [
         {
           "from": "decision:log",
+          "to": "decision:a-strength-move-swap-is-per-session-now-and-can-be-made-permanent-from-the-sheet",
+          "kind": "decision",
+          "label": "2026-12-09"
+        },
+        {
+          "from": "decision:log",
           "to": "decision:the-session-why-is-deterministic-and-the-reason-rephrase-pass-is-retired",
           "kind": "decision",
           "label": "2026-12-09"
@@ -3329,6 +3348,18 @@
           ]
         },
         {
+          "id": "table:session_move_overrides",
+          "label": "Session Move Overrides",
+          "kind": "data",
+          "links": [
+            {
+              "kind": "code",
+              "label": "schema.ts",
+              "href": "packages/shared/src/db/schema.ts"
+            }
+          ]
+        },
+        {
           "id": "table:exercises",
           "label": "Exercises",
           "kind": "data",
@@ -3660,6 +3691,12 @@
         },
         {
           "from": "table:session_states",
+          "to": "table:users",
+          "kind": "foreign-key",
+          "label": "user_id"
+        },
+        {
+          "from": "table:session_move_overrides",
           "to": "table:users",
           "kind": "foreign-key",
           "label": "user_id"

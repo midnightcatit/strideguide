@@ -6,6 +6,7 @@ import type { ClientActivity, ClientLog, CurrentPlan } from './plan';
 import {
 	cachePlan,
 	cachedPlan,
+	cachedUserId,
 	clearCachedPlan,
 	isOnline,
 	outbox,
@@ -512,6 +513,9 @@ export const api = {
 		equipmentItems?: ('machines' | 'dumbbells' | 'barbell' | 'kettlebell' | 'bands')[];
 		gymPreset?: string;
 		machineItems?: string[];
+		/** A move the runner wants future circuits to prefer ("use this from now
+		 * on" on a swap): folded into their favorites before the rebuild. */
+		preferMove?: string;
 		/** The runner's local civil date (yyyy-mm-dd), so the rebuild's past/future
 		 * split uses their day, not the server's UTC day. */
 		today?: string;
@@ -566,6 +570,28 @@ export const api = {
 			method: 'POST',
 			body: JSON.stringify({ state, progress }),
 		}),
+
+	/**
+	 * Record or clear a session's per-session move swaps, keyed by the prescribed
+	 * move name. An empty map clears the row. Follows the runner across devices,
+	 * the way started and skipped do.
+	 */
+	setSessionMoveOverrides: async (id: string, overrides: Record<string, string>) => {
+		const res = await req<{ ok: boolean; overrides: Record<string, string> }>(
+			`/plans/sessions/${encodeURIComponent(id)}/moves`,
+			{ method: 'POST', body: JSON.stringify({ overrides }) },
+		);
+		// Keep the offline plan cache in step, so a reload while offline shows the
+		// swap the runner just saved rather than the plan before it.
+		const userId = cachedUserId();
+		const plan = cachedPlan<CurrentPlan>(userId, lastReportedPlan);
+		if (plan) {
+			const list = (plan.moveOverrides ?? []).filter((e) => e.sessionId !== id);
+			if (Object.keys(overrides).length) list.push({ sessionId: id, overrides });
+			cachePlan(userId, { ...plan, moveOverrides: list });
+		}
+		return res;
+	},
 
 	/** Save the runner's own note for a session, or clear it with an empty string. */
 	setSessionNotes: (id: string, notes: string) =>

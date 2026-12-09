@@ -16,6 +16,7 @@ import {
 	applyLoadToShapes,
 	deriveHistory,
 	fitnessState,
+	findMove,
 	loadReadout,
 	machinesForPreset,
 	planProjection,
@@ -221,15 +222,15 @@ export async function loadPrefs(db: Db, userId: string): Promise<Prefs> {
 	return { ...DEFAULT_PREFS, ...(rows[0]?.prefs ?? {}) };
 }
 
-/** Merge a partial prefs patch into the runner's settings, guarded so a prefs write landing at the same time (a workout save, say) is never clobbered. */
+/** Merge a partial prefs patch into the runner's settings, guarded so a prefs write landing at the same time (a workout save, say) is never clobbered. The patch may be a function, so a change that depends on the current prefs (adding a favorite) is computed from what was just read on every retry. */
 async function upsertPrefs(
 	db: D1Database,
 	userId: string,
-	patch: Partial<Prefs>,
+	patch: Partial<Prefs> | ((prefs: Prefs) => Partial<Prefs>),
 ): Promise<PrefsChange> {
 	return changeStoredPrefs(d1PrefsStore(db), userId, (prefs) => ({
 		ok: true,
-		prefs: { ...prefs, ...patch },
+		prefs: { ...prefs, ...(typeof patch === 'function' ? patch(prefs) : patch) },
 	}));
 }
 
@@ -438,6 +439,13 @@ async function currentPlanJson(db: Db, userId: string) {
 		.from(schema.sessionStates)
 		.where(eq(schema.sessionStates.userId, userId));
 
+	// The runner's per-session move swaps, keyed by session. Read whole, like the
+	// started/skipped states, so a swap reaches every device.
+	const moveOverrides = await db
+		.select()
+		.from(schema.sessionMoveOverrides)
+		.where(eq(schema.sessionMoveOverrides.userId, userId));
+
 	return {
 		goal,
 		plan,
@@ -445,6 +453,10 @@ async function currentPlanJson(db: Db, userId: string) {
 			sessionId: s.sessionId,
 			state: s.state,
 			progress: s.progress ?? null,
+		})),
+		moveOverrides: moveOverrides.map((m) => ({
+			sessionId: m.sessionId,
+			overrides: m.overrides ?? {},
 		})),
 		weeks: weeks.map((w) => ({
 			...w,
@@ -824,6 +836,55 @@ plans.post(
 	},
 );
 
+/** Bounds on a session's move-override map, so an unbounded map cannot reach the store. */
+const sessionMoveOverridesSchema = z
+	.record(z.string().min(1).max(60), z.string().min(1).max(60))
+	.refine((m) => Object.keys(m).length <= 30, { message: 'Too many move overrides' });
+
+/** The body of POST /sessions/:id/moves: the session's swaps, keyed by prescribed move name. */
+const sessionMovesBodySchema = z.object({ overrides: sessionMoveOverridesSchema });
+
+/**
+ * POST /sessions/:id/moves: record or clear the runner's per-session move swaps.
+ * The map is keyed by the prescribed move name and holds the chosen move name; an
+ * empty map clears the row. Every chosen name must resolve to a real catalog
+ * move, so a stored swap always names a move the app can render. Kept apart from
+ * the started/skipped row, so a swap stands on its own and follows the runner
+ * across devices.
+ */
+plans.post('/sessions/:id/moves', zValidator('json', sessionMovesBodySchema), async (c) => {
+	const user = c.get('user')!;
+	const db = c.get('db');
+	const id = c.req.param('id');
+	const { overrides } = c.req.valid('json');
+
+	if (!(await sessionOwnedBy(db, user.id, id))) return c.json({ error: 'Not found.' }, 404);
+
+	for (const chosen of Object.values(overrides)) {
+		if (!findMove(chosen)) return c.json({ error: 'Unknown move.' }, 400);
+	}
+
+	if (!Object.keys(overrides).length) {
+		await db
+			.delete(schema.sessionMoveOverrides)
+			.where(
+				and(
+					eq(schema.sessionMoveOverrides.userId, user.id),
+					eq(schema.sessionMoveOverrides.sessionId, id),
+				),
+			);
+	} else {
+		await db
+			.insert(schema.sessionMoveOverrides)
+			.values({ userId: user.id, sessionId: id, overrides })
+			.onConflictDoUpdate({
+				target: [schema.sessionMoveOverrides.userId, schema.sessionMoveOverrides.sessionId],
+				set: { overrides, updatedAt: new Date() },
+			});
+	}
+	return c.json({ ok: true, overrides });
+});
+
 /** DELETE /sessions/:id: remove a workout the user added (never a planned one). */
 plans.delete('/sessions/:id', async (c) => {
 	const user = c.get('user')!;
@@ -1188,6 +1249,11 @@ plans.post(
  * which differ for a few hours either side of UTC.
  */
 const adaptBodySchema = equipmentPrefsPatchSchema.extend({
+	/**
+	 * "Use this from now on" on a swap: a move the runner wants their future
+	 * circuits to prefer, folded into their favorites before the rebuild.
+	 */
+	preferMove: z.string().max(60).optional(),
 	today: z
 		.string()
 		.regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -1216,8 +1282,21 @@ plans.post('/adapt', zValidator('json', adaptBodySchema), async (c) => {
 	if (body.equipmentItems !== undefined) patch.equipmentItems = body.equipmentItems;
 	if (body.gymPreset !== undefined) patch.gymPreset = body.gymPreset;
 	if (body.machineItems !== undefined) patch.machineItems = body.machineItems;
-	if (Object.keys(patch).length) {
-		const saved = await upsertPrefs(c.env.DB, user.id, patch);
+	// "Use this from now on" arrives as a preferred move: fold it into the
+	// runner's favorites, the soft preference the strength builder already leans
+	// on for its pattern, so a later circuit prefers the chosen move. The move
+	// must be one we know, so an arbitrary string never reaches prefs. The
+	// membership check runs inside the guarded change, so it reads the current
+	// favorites on every retry and cannot drop a favorite added at the same time.
+	const preferMove = body.preferMove && findMove(body.preferMove) ? body.preferMove : null;
+	if (Object.keys(patch).length || preferMove) {
+		const saved = await upsertPrefs(c.env.DB, user.id, (prefs) => {
+			if (!preferMove) return patch;
+			const favorites = prefs.favoriteMachines ?? [];
+			return favorites.includes(preferMove)
+				? patch
+				: { ...patch, favoriteMachines: [...favorites, preferMove] };
+		});
 		if (saved.kind === 'conflict') {
 			return c.json({ error: 'Another change was saving at the same time. Try again.' }, 409);
 		}
