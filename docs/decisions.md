@@ -72,6 +72,48 @@ the deleted `packages/shared/src/plan/why-rephrase.ts` and
 
 ---
 
+## The coach refuses dangerous requests by rule, and states its scope in plain words
+
+2026-12-09
+
+Decided: a request to the coach for something dangerous or illegal is turned away
+by a hard, keyless pattern guard before any model call, not by the model's own
+judgement, and the coach's scope line and decline state the boundary in plain
+words.
+
+- **A deterministic danger guard.** `isDangerous` in
+  `apps/api/src/lib/coach-safety.ts` is a cheap keyword and pattern check over
+  weapons and explosives, violence against a person, self-harm, and clear illegal
+  acts. The route (`apps/api/src/routes/ai.ts`) runs it first, before the safety
+  and scope reads, and returns a plain `DANGEROUS_REPLY` with kind `refused`. It
+  needs no API key and calls no model, so the dangerous class is refused even when
+  the Jev reads are unavailable or would have answered.
+- **The soft reads stay.** The health redirect (`classifyRisk`) and the off-topic
+  decline (`classifyScope`) are unchanged in shape: each is a confident Jev read
+  that never blocks a message unless it is sure.
+- **The scope is stated plainly.** `SCOPE_REPLY` now leads with the boundary: the
+  coach answers questions about the runner's training, their plan and sessions,
+  their logs and how they are responding to training, and this app.
+- **An easier decline.** `SCOPE_CONFIDENCE` drops from 0.6 to 0.5 and the
+  classifier's off-topic option names everyday non-training tasks, so a clear
+  off-topic question such as getting furniture through a door is turned away.
+
+Why: the safety read was a model choice aimed at health concerns, so a dangerous
+request like a pipe bomb could pass it or reach the model when the key was
+missing. A danger must not depend on the model choosing the right label. The same
+review showed the scope copy named the coach's remit but not the boundary first,
+and the decline threshold was set high enough that a plainly off-topic question
+could still reach the model.
+
+Rules out: leaving the dangerous class to the scope or risk read; a danger refusal
+that needs the model or a key; and a scope line that buries the boundary.
+
+See `apps/api/src/lib/coach-safety.ts`, `apps/api/src/lib/coach.ts` and
+`apps/api/src/routes/ai.ts`. Tests: `apps/api/src/lib/coach-safety.test.ts` and
+`apps/api/src/lib/coach.test.ts`.
+
+---
+
 ## Every model prompt follows one standard, with a shared grounding gate and a retry
 
 2026-12-08
