@@ -181,6 +181,8 @@ export interface CurrentPlan {
 	logs: ClientLog[];
 	/** Per-session started or skipped state, kept on the server. */
 	sessionStates?: { sessionId: string; state: 'started' | 'skipped'; progress?: string | null }[];
+	/** Per-session strength-move swaps, keyed by prescribed move name, kept on the server. */
+	moveOverrides?: { sessionId: string; overrides: Record<string, string> }[];
 	/** Where the plan peaks, when the preview response reports it. */
 	projection?: PlanProjection;
 }

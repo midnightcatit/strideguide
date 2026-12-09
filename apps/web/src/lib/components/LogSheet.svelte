@@ -3,9 +3,11 @@
 	import { api } from '$lib/api';
 	import { fmtPace, prefs } from '$lib/prefs.svelte';
 	import { milesToKm } from '@strideguide/shared/units';
+	import { resolveMoveName } from '@strideguide/shared/plan';
 	import { modal } from '$lib/actions';
 	import InfoButton from '$lib/components/InfoButton.svelte';
 	import MoveSwapSheet from '$lib/components/MoveSwapSheet.svelte';
+	import { getMoveOverrides } from '$lib/moveOverrides.svelte';
 	import { displayWeight, loadAdviceFor, loadAdviceNote, rememberStrengthLoads } from '$lib/strengthLoad';
 	let {
 		session,
@@ -49,14 +51,21 @@
 
 	// --- strength state ---
 	function initialRows() {
+		// A session that carries a move swap logs the chosen move, so the record
+		// matches what the runner actually did.
+		const ov = getMoveOverrides(session.id);
 		return (session.prescription?.blocks ?? []).map((m) => {
-			const advice = loadAdviceFor(m.machine);
+			const name = resolveMoveName(m.machine, ov);
+			const swapped = name !== m.machine;
+			const advice = loadAdviceFor(name);
 			const seed = advice.weightKg != null ? displayWeight(advice.weightKg) : 0;
 			return {
-				machine: m.machine,
+				machine: name,
 				sets: (m.sets?.length ? m.sets : [{ reps: 10, weightKg: 0 }]).map((s) => ({
 					reps: s.reps,
-					weightKg: s.weightKg || seed,
+					// A swapped move starts from its own advice, not the prescribed
+					// move's load; an unchanged move keeps its prescribed weight.
+					weightKg: swapped ? seed : s.weightKg || seed,
 				})),
 			};
 		});

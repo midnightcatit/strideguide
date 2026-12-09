@@ -224,6 +224,35 @@ export const sessionStates = sqliteTable(
 	}),
 );
 
+/**
+ * Per-session strength-move overrides, kept apart from the skipped/started row
+ * so a swap stands on its own: a runner may swap a move without starting or
+ * skipping the session. The map is keyed by the prescribed move name and holds
+ * the chosen move name, so a swap follows the runner across devices and every
+ * surface (the drill-in, the preview, the player and the log) reads the same
+ * choice. A sibling table, not a column on session_states, so its own lifetime
+ * never rides on the started/skipped state.
+ */
+export const sessionMoveOverrides = sqliteTable(
+	'session_move_overrides',
+	{
+		userId: text('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		sessionId: text('session_id').notNull(),
+		/** JSON map of prescribed move name to chosen move name. */
+		overrides: text('overrides', { mode: 'json' })
+			.$type<Record<string, string>>()
+			.notNull(),
+		updatedAt: integer('updated_at', { mode: 'timestamp' })
+			.notNull()
+			.default(sql`(unixepoch())`),
+	},
+	(t) => ({
+		pk: primaryKey({ columns: [t.userId, t.sessionId] }),
+	}),
+);
+
 export const exercises = sqliteTable(
 	'exercises',
 	{

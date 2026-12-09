@@ -49,6 +49,59 @@ Onboarding replaces the "Days you can train" step with a template editor that
 proposes a week from the goal and experience and lets the runner set each day's role
 and strength focus, shown in the runner's own week-start order.
 
+---
+
+## A strength move swap is per session now, and can be made permanent from the sheet
+
+2026-12-09
+
+Decided: when a prescribed strength move cannot be done, or the runner would
+rather do another, the swap is a fact about that one session by default, and the
+runner can make it permanent from the same sheet. A per-session override follows
+the runner across devices the way skip and start do, and every surface reads it,
+so a swapped move shows in the drill-in, the what-is-to-come preview, the guided
+player and the log.
+
+- **A sibling table, not a column.** The override lives in `session_move_overrides`
+  (user, session, a JSON map of prescribed move name to chosen move name), added
+  additively. It is a table of its own, not a column on `session_states`, so a swap
+  stands on its own: a runner may swap a move without starting or skipping the
+  session, and the started/skipped row keeps its NOT NULL state.
+- **Keyed by the prescribed move, not an index.** The slot is the prescribed move
+  name, so the swap survives the move being shown under a new name, and a session
+  whose circuit never repeats a move (the builder dedupes) has no ambiguous slots.
+- **One pure resolver, read everywhere.** `applyMoveOverride` and its workout and
+  block-list forms in `packages/shared/src/plan/move-overrides.ts` rename a
+  strength step's label and machine together, so the demo, the advice and the log
+  agree. It is pure and the engine never reads it.
+- **Runs get no swap affordance.** A run has no equipment to substitute, so only a
+  strength move row gets the Alternatives control; a run row does not.
+- **"From now on" goes through adapt.** The secondary action asks for a confirm,
+  then records the swap for this session and adds the chosen move to the runner's
+  favorites, the soft preference the strength builder already leans on for its
+  pattern, and calls the existing `POST /plans/adapt` to rebuild the weeks ahead.
+  No new plan-rewrite path is introduced.
+
+Why: a swap that lived only on the device would vanish on the runner's other
+phone, and one that lived only in local row state would be lost on reload and
+never reach the log. Storing it with the other per-session facts, and reading it
+in every view, is what makes a swap first class rather than a UI edit.
+
+Rules out: a swap that does not follow the runner across devices; a second swap
+sheet that drifts from the log's; a swap that reaches the log as the prescribed
+move; a swap affordance on a run; an unconfirmed, silent plan rewrite; and a new
+planner path for "from now on" instead of the existing adapt.
+
+See `packages/shared/src/plan/move-overrides.ts`,
+`packages/shared/src/db/schema.ts` (`session_move_overrides`),
+`apps/api/src/routes/plans.ts` (the `/sessions/:id/moves` route and the `preferMove`
+field on `/adapt`), `apps/web/src/lib/moveOverrides.svelte.ts`, and the surfaces
+that read it: `apps/web/src/lib/components/SessionDetail.svelte`,
+`PreviewSheet.svelte`, `SessionPlayer.svelte` and `LogSheet.svelte`. Tests:
+`packages/shared/src/plan/move-overrides.test.ts`.
+
+---
+
 ## The session why is deterministic, and the reason-rephrase pass is retired
 
 2026-12-09
