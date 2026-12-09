@@ -503,8 +503,9 @@
 			<!-- On the settings page the list sits on a page that scrolls, so it
 			     gets its own bounded box and scrolls inside itself instead of
 			     running the page long. Same affordance as a step, with a height
-			     instead of the step's leftover space. -->
-			<ScrollArea class="mt-3 max-h-64" label="Machines">
+			     instead of the step's leftover space. chain lets a gesture at the
+			     list edge carry on to the page, so the reader is not stuck here. -->
+			<ScrollArea chain class="mt-3 max-h-64" label="Machines">
 				<div class="space-y-3">{@render machineList()}</div>
 			</ScrollArea>
 		{/if}
@@ -600,8 +601,9 @@
 		{:else}
 			<!-- The workouts list gets the same bounded box as the machines list, so
 			     the settings page stays short and the filters and New workout button
-			     above it never scroll away. -->
-			<ScrollArea class="mt-2 max-h-80" label="Your workouts and the library">
+			     above it never scroll away. chain lets a gesture at the list edge
+			     carry on to the page. -->
+			<ScrollArea chain class="mt-2 max-h-80" label="Your workouts and the library">
 				{@render workoutBody()}
 			</ScrollArea>
 		{/if}

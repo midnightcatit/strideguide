@@ -24,15 +24,37 @@
 	// browsing alternatives never has to change the current avatar to show them.
 	// Seeded once from the current choice; a shuffle rolls a new batch.
 	let batch = $state(untrack(() => seed || defaultSeed));
+	// Set once the runner touches the batch, by shuffling or picking an option, so
+	// the stored choice arriving late does not replace what they are looking at.
+	let touched = $state(false);
 
+	// A direct visit renders before auth and the stored prefs load, so the batch
+	// above can be seeded empty. Track the current choice until the runner
+	// touches the batch, then leave their batch alone.
+	$effect(() => {
+		const base = seed || defaultSeed;
+		if (touched || !base) return;
+		batch = base;
+	});
+
+	// The settings API caps the stored seed at 64 characters, so an option built
+	// by appending to the batch must stay within that. The first option is the
+	// batch itself, kept as a valid choice; the rest trim the base to leave room
+	// for the suffix, staying distinct and within the limit.
 	const count = 5;
-	const options = $derived(
-		Array.from({ length: count }, (_, i) => (i === 0 ? batch : `${batch}.${i}`)),
-	);
+	const MAX_SEED = 64;
+	function optionSeed(base: string, i: number): string {
+		if (i === 0) return base;
+		const suffix = `.${i}`;
+		const room = base.length >= MAX_SEED ? MAX_SEED - 3 : MAX_SEED - suffix.length;
+		return base.slice(0, room) + suffix;
+	}
+	const options = $derived(Array.from({ length: count }, (_, i) => optionSeed(batch, i)));
 	const previewSeed = $derived(seed || defaultSeed);
 	const isDefault = $derived(!seed);
 
 	function shuffle() {
+		touched = true;
 		batch = Math.random().toString(36).slice(2, 10);
 	}
 
@@ -76,7 +98,10 @@
 			type="button"
 			aria-pressed={option === seed}
 			aria-label="Choose this avatar"
-			onclick={() => (seed = option)}
+			onclick={() => {
+				touched = true;
+				seed = option;
+			}}
 			class="no-press flex items-center justify-center rounded-full border-2 {option === seed
 				? 'border-signal-ink'
 				: 'border-transparent'}"

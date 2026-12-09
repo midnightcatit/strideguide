@@ -136,11 +136,14 @@
 	);
 
 	let saving = $state(false);
+	// Set when a save fails, so the bar can show a message and the runner can retry.
+	let saveError = $state(false);
 
 	function discard() {
 		const s = readDraft();
 		draft = clone(s);
 		seeded = clone(s);
+		saveError = false;
 	}
 
 	function parseBirthYear(v: string): number | null {
@@ -162,6 +165,7 @@
 
 	async function save() {
 		saving = true;
+		saveError = false;
 		const next = clone(draft);
 		try {
 			await setAvatarSeed(next.avatarSeed);
@@ -182,8 +186,13 @@
 			// leave it to the connector rather than writing a stale value back.
 			if (!synced) vitals.restingHr = parseRestingHr(next.restingHr);
 			await setVitals(vitals);
-		} finally {
+			// Only now is the draft the stored value, so the bar can go clean.
 			seeded = clone(next);
+		} catch {
+			// The avatar write failed. Keep the draft and the bar dirty, and show a
+			// message, so Save stays available to try again.
+			saveError = true;
+		} finally {
 			saving = false;
 		}
 	}
@@ -345,6 +354,12 @@
 		{/if}
 	</div>
 </section>
+
+{#if saveError}
+	<p role="alert" class="mt-4 text-sm text-danger">
+		Could not save your avatar. Check your connection, then press Save to try again.
+	</p>
+{/if}
 
 <SettingsSaveBar {dirty} {saving} onSave={save} onDiscard={discard} />
 

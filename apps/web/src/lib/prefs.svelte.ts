@@ -319,14 +319,12 @@ export async function setLoadModelMode(
 /**
  * Set the seed the avatar draws from in Settings. An empty string means the
  * default, the account id, so clearing the field is how a runner goes back.
+ * The stored value changes only once the write succeeds, so a failed save
+ * leaves the draft dirty and the caller can retry; the error is thrown.
  */
 export async function setAvatarSeed(avatarSeed: string): Promise<void> {
+	await api.putSettings({ avatarSeed });
 	prefs.avatarSeed = avatarSeed || undefined;
-	try {
-		await api.putSettings({ avatarSeed });
-	} catch {
-		// best-effort; ui already updated
-	}
 }
 
 /** Save the personal details. Empty strings clear a field. */
