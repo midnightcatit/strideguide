@@ -21,21 +21,35 @@ Three packages in one pnpm workspace:
 A plan flows through these stages:
 
 1. **Onboarding** (web to API) collects the goal profile, target date, baseline (recent race time,
-   weekly volume, experience, age), available days, equipment, sport and schedule.
-   `POST /api/plans/generate` stores a goal, a plan, its weeks and sessions.
+   weekly volume, experience, age), the weekly template (a role per weekday, with a strength focus),
+   equipment, sport and schedule. `POST /api/plans/generate` stores a goal, a plan, its weeks and
+   sessions.
 2. **Generation** (`packages/shared/src/plan/engine.ts`) is deterministic. It picks the phase arc
    (base, build, peak, taper, post-race recovery), builds the weekly volume and long-run curve,
-   derives training paces from VDOT, and lays out running, strength and mobility sessions. The long
-   run is the week's anchor and walks one calendar day at a time across the runner's offered days,
+   derives training paces from VDOT, and lays out running, strength and mobility sessions. The
+   runner can declare the week's shape: a role per weekday (long, run, strength, rest, cross-train)
+   in `baseline.weekTemplate`, with `baseline.strengthFocus` choosing running-focused or full-body
+   strength. When a template is present the engine honours it: the long run lands on the chosen day
+   and holds there (it walks across the run days only when `baseline.moveLongRun` is set), quality is
+   chosen among the declared run days, strength lands on the declared strength days and keeps the
+   marked count through base, build and peak, and rest stays rest. The minimum-rest and spacing rules
+   become validation: the engine keeps the runner's shape and adds one plain note when it puts hard
+   work where the research flags (a hard day next to the long run, two hard days back to back, runs
+   on consecutive days, or no rest day). Without a template the older behaviour holds: the long run
+   is the week's anchor and walks one calendar day at a time across the runner's offered days,
    seeded so the plan replays, so the anchor does not land on the same weekday every week and the
    quality, easy and strength days move with it. Consecutive long runs stay six, seven or eight days
-   apart, and where the runner offers no calendar-adjacent day the anchor holds. This is a deliberate
-   exception to the corpus, which anchors the long run to the weekend (docs/decisions.md, 2026-12-02).
-   It computes every distance, pace, duration and count. A strength session is full-body with a lean
-   over a fixed lower-body spine (a squat pattern, a hip hinge, knee flexion, calf work), with the
-   posterior-chain pattern (hip abduction and adduction) filling the long-session lower slot. It
-   runs two to three sets of heavy reps, the band the running-economy evidence supports (base 8 to
-   10, build 6 to 8, peak 4 to 6, research/wave-14/18a). Each set takes its rest from a band by
+   apart, and where the runner offers no calendar-adjacent day the anchor holds. The walking anchor
+   is a deliberate exception to the corpus, which anchors the long run to the weekend
+   (docs/decisions.md, 2026-12-02). It computes every distance, pace, duration and count. A strength
+   session is full-body with a lean over a fixed lower-body spine (a squat pattern, a hip hinge, knee
+   flexion, calf work), with the posterior-chain pattern (hip abduction and adduction) filling the
+   long-session lower slot. A declared week can pin or assign each strength day's focus (legs, upper
+   body, back, push, pull, core), so the card reads "Leg day" or "Upper body lift"; the
+   running-focused aim stays on the parts that carry the running and the full-body aim rotates a
+   spread of body-part days. It runs two to three sets of heavy reps, the band the running-economy
+   evidence supports (base 8 to 10, build 6 to 8, peak 4 to 6, research/wave-14/18a). Each set takes
+   its rest from a band by
    phase and level, written into the sequence as an explicit rest card after every set. A
    plyometric set always takes at least 90 seconds, above the band. The
    card after a move's final set is the pause before the next move, and the final set of the final

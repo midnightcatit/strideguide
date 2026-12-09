@@ -1,5 +1,12 @@
 /** Browser-safe plan entrypoint (no database imports). */
 export * from './types';
+export type {
+	DayRole,
+	StrengthDayFocus,
+	StrengthFocusChoice,
+	WeekTemplate,
+	WeekTemplateDay,
+} from '../types';
 export * from './vdot';
 export * from './machines';
 export * from './muscle-groups';

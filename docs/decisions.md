@@ -10,6 +10,47 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## The runner declares the week; the engine honours it
+
+2026-12-09
+
+Decided: the week's shape is the runner's to declare, not the engine's to infer.
+A new input, `baseline.weekTemplate`, gives each weekday a role (`long`, `run`,
+`strength`, `rest`, `cross-train`), and `baseline.strengthFocus` picks whether
+strength days are running-focused (legs, core, posterior chain) or full-body (a
+rotating spread of body-part days). When a template is present the engine honours
+it: the long run lands on the chosen day and holds there, quality is chosen among
+the declared run days, strength lands on the declared strength days and keeps the
+marked count through base, build and peak, and rest stays rest. The last-available-
+day long-run anchor and the `runFree.slice` strength placement are removed for a
+declared week. The old behaviour is kept for a plan with no template, so nothing
+changes for it. The long-run rotation becomes opt-in through `baseline.moveLongRun`,
+off by default.
+
+Why: with a set of available days and a strength count the engine invented the
+whole week, which is rigid and can land work the runner did not ask for. A real
+runner offered all seven days and got an invented shape (Mon strength, Wed quality,
+Thu strength, Fri easy, Sun long); another asked for three strength days and got two,
+because the build/peak arc caps strength at two on a tapered plan; and a third got a
+long run with a near-equal run the next day, because the day after the long run was
+inferred as an easy run. Letting the runner declare the roles fixes all three and
+matches how Runna presents a week.
+
+Rules out: inferring the long-run day, the quality days, the strength days or the
+rest days when a template is present; trimming a runner's marked strength day to add
+an easy run; and rotating the long run without the runner asking. The minimum-rest
+and spacing rules stop being the chooser and become validation: the engine keeps the
+runner's week and adds one plain note when it puts hard work where the research
+flags (a hard day next to the long run, two hard days back to back, runs on
+consecutive days, or no rest day), grounded in research/wave-6 sections 1, 2 and 4
+and research/wave-13 sections 1 and 2. The day after the long run, when the runner
+keeps a run there, is sized as a short recovery run, clearly below the long run.
+Onboarding replaces the "Days you can train" step with a template editor that
+proposes a week from the goal and experience and lets the runner set each day's role
+and strength focus, shown in the runner's own week-start order.
+
+---
+
 ## The coach refuses dangerous requests by rule, and states its scope in plain words
 
 2026-12-09

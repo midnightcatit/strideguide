@@ -10,7 +10,7 @@
 	import FavoritePicker from '$lib/components/FavoritePicker.svelte';
 	import ScrollArea from '$lib/components/ScrollArea.svelte';
 	import InfoButton from '$lib/components/InfoButton.svelte';
-	import { recommendSessionMinutes, recommendStrengthDays, recommendWeeklyKm, recommendBuildPreference, GYM_PRESETS, type StretchPart } from '@strideguide/shared/plan';
+	import { recommendSessionMinutes, recommendWeeklyKm, recommendBuildPreference, GYM_PRESETS, type StretchPart, type DayRole, type StrengthDayFocus, type StrengthFocusChoice, type WeekTemplate } from '@strideguide/shared/plan';
 	import { STRETCH_PART_OPTIONS, stretchPartsField } from '$lib/stretch-parts';
 	import { milesToKm, type ScheduleBlock } from '@strideguide/shared/units';
 	import { api, type GeneratePlanInput } from '$lib/api';
@@ -39,7 +39,14 @@
 	let experience = $state<'beginner' | 'intermediate' | 'advanced'>('beginner');
 	let weeklyKm = $state('');
 	let buildPreference = $state<'ease-in' | 'steady' | 'ambitious'>('steady');
-	let days = $state<number[]>([0, 2, 4, 6]);
+	// The runner's declared week: a role per weekday, 0 = Monday. The editor shows
+	// these in the runner's own week-start order, and the runner sets each role, so
+	// the engine honours it instead of inventing a shape. `days` below is derived
+	// from it, so the schedule grid and the plan input still read a plain day set.
+	let weekTemplate = $state<WeekTemplate>(defaultWeekTemplate('beginner'));
+	let strengthFocus = $state<StrengthFocusChoice>('running');
+	let tunedTemplate = $state(false);
+	let tunedFocus = $state(false);
 	// The free windows the runner blocks out on those days, in local time. Plain
 	// prefs data, saved with the rest; the plan fits sessions inside them later.
 	let schedule = $state<ScheduleBlock[]>([]);
@@ -139,11 +146,9 @@
 	// plan reaches for when it fits; it is stored in prefs and read at generation.
 	let favoriteMachines = $state<string[]>([]);
 	let favoriteWorkouts = $state<string[]>([]);
-	// Defaults sit at three sessions and an hour; the effect below holds them
-	// there until the runner picks their own.
-	let strengthDays = $state(3);
+	// The strength day count now comes from the week template; the effect below
+	// proposes a template until the runner edits it, and the daily time cap stays.
 	let sessionMinutes = $state(60);
-	let tunedStrength = $state(false);
 	let tunedMinutes = $state(false);
 	let tunedBuild = $state(false);
 	// The gap between the two ratings sets the dose, so the opener asks for the
@@ -346,6 +351,20 @@
 		startChoice === 'today' ? todayIso : startChoice === 'next' ? nextWeekStartDate : customStartDate || todayIso,
 	);
 
+	// The seven weekdays in the runner's own week-start order, so a Sunday-start
+	// runner sees Sunday first while the template stays indexed 0 = Monday, the
+	// way the engine reads it.
+	const displayDays = $derived(
+		Array.from({ length: 7 }, (_, i) => (weekStartWeekday + i) % 7),
+	);
+	// The training days the template declares (everything but rest and cross-train),
+	// read by the schedule grid and the plan input, and the strength day count.
+	const days = $derived(
+		weekTemplate.flatMap((d, i) => (d.role === 'rest' || d.role === 'cross-train' ? [] : [i])),
+	);
+	const strengthDays = $derived(weekTemplate.filter((d) => d.role === 'strength').length);
+	const trainingDayCount = $derived(days.length);
+
 	interface Step {
 		id: string;
 		title: string;
@@ -445,13 +464,13 @@
 			},
 			{
 				id: 'days',
-				title: 'When can you train?',
-				lede: 'Pick the days you can train, then block the hours you are usually free. The plan fits sessions into that time, puts the long run on your last chosen day and spreads the hard sessions and strength work around it.',
+				title: 'Shape your training week',
+				lede: 'Set a role for each day: the long run, a run, strength, rest or cross-training. We start you with a shape that suits your goal, and you change any day. Then block the hours you are usually free.',
 				guide: [
-					'Three or four days is enough to progress. Fewer is fine; the plan scales to what you can do.',
+					'Three or four training days is enough to progress. Fewer is fine; the plan scales to what you can do.',
+					'The long run sits on the day you choose, and the day after it starts as rest so you recover.',
 					'Block each stretch of free time, for example 6:00 to 7:30 before work.',
-					'Windows are optional: a day with no window is any time, and an unpicked day is not used.',
-					'Change both any time in Settings, under Training.',
+					'Change your week any time in Settings, under Training.',
 				],
 			},
 			{
@@ -467,9 +486,9 @@
 			{
 				id: 'strength',
 				title: 'How should the strength work fit?',
-				lede: 'Strength protects joints and supports running economy. Three sessions a week sits alongside your runs, and two is fine if you would rather keep the time. The daily time caps a session, and we keep one workout a day, so a run and strength never share a day.',
+				lede: 'Strength protects joints and supports running economy. Your strength days come from your week, and this sets how long each session can run. We keep one workout a day, so a run and strength never share a day.',
 				guide: [
-					'Three sessions a week builds well; two is enough when your week is full.',
+					'Two or three strength days a week builds well; fewer is fine when your week is full.',
 					'A 30 minute session is about 5 moves, 45 minutes about 6, and an hour about 8.',
 					'Make the lowering phase the slow part, then add load or harder variations over time.',
 				],
@@ -573,13 +592,15 @@
 	const progress = $derived((Math.min(stepIndex, steps.length - 1) + 1) / steps.length);
 
 	const recWeekly = $derived(recommendWeeklyKm(experience, slug, prefs.units, age));
-	const recStrength = $derived(recommendStrengthDays());
 	const recMinutes = $derived(recommendSessionMinutes());
 	const recBuild = $derived(recommendBuildPreference(experience));
 
-	// Default the strength answers to the recommendation until the user changes them.
+	// Propose a weekly template from the goal and experience until the runner edits
+	// it, and default the strength aim the same way. Every answer is theirs to
+	// change, so nothing is invented silently behind the grid.
 	$effect(() => {
-		if (!tunedStrength) strengthDays = recStrength.value;
+		if (!tunedTemplate) weekTemplate = proposeWeekTemplate(experience);
+		if (!tunedFocus) strengthFocus = slug === 'whole-fitness' ? 'full-body' : 'running';
 		if (!tunedMinutes) sessionMinutes = recMinutes.value;
 		if (!tunedBuild) buildPreference = recBuild.value;
 	});
@@ -737,8 +758,152 @@
 		};
 	}
 
-	function toggleDay(d: number) {
-		days = days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort((a, b) => a - b);
+	// The roles a day can carry, in the order a tap cycles them, and the focus a
+	// strength day can carry. Plain words, so the grid and the cards read the same.
+	const ROLE_CYCLE: DayRole[] = ['run', 'strength', 'long', 'cross-train', 'rest'];
+	const FOCUS_CYCLE: StrengthDayFocus[] = ['rotate', 'legs', 'upper', 'back', 'push', 'pull', 'core'];
+
+	function roleLabel(role: DayRole): string {
+		switch (role) {
+			case 'long':
+				return 'Long run';
+			case 'run':
+				return 'Run';
+			case 'strength':
+				return 'Strength';
+			case 'cross-train':
+				return 'Cross-train';
+			default:
+				return 'Rest';
+		}
+	}
+
+	function focusLabel(focus: StrengthDayFocus | undefined): string {
+		switch (focus) {
+			case 'legs':
+				return 'Legs';
+			case 'upper':
+				return 'Upper body';
+			case 'back':
+				return 'Back';
+			case 'push':
+				return 'Push';
+			case 'pull':
+				return 'Pull';
+			case 'core':
+				return 'Core';
+			default:
+				return 'Rotating';
+		}
+	}
+
+	/** The visual weight of a role in the editor: the long run stands out, rest recedes. */
+	function roleClass(role: DayRole): string {
+		switch (role) {
+			case 'long':
+				return 'border-ink bg-ink font-semibold text-paper';
+			case 'run':
+			case 'strength':
+			case 'cross-train':
+				return 'border-hairline bg-sunken';
+			default:
+				return 'border-dashed border-hairline text-steel';
+		}
+	}
+
+	/**
+	 * The default week when the runner has not chosen one: a shape the research
+	 * supports (a weekend long run, quality midweek, rest the day after the long
+	 * run, strength on non-quality days), scaled to experience. It is a starting
+	 * point the runner edits, never a fixed grid.
+	 */
+	function defaultWeekTemplate(experience: 'beginner' | 'intermediate' | 'advanced'): WeekTemplate {
+		const day = (role: DayRole, focus?: StrengthDayFocus): WeekTemplate[number] =>
+			focus ? { role, focus } : { role };
+		if (experience === 'beginner') {
+			// Four training days: a run, a strength day, an easy run, the long run.
+			return [
+				day('run'),
+				day('strength'),
+				day('rest'),
+				day('run'),
+				day('rest'),
+				day('long'),
+				day('rest'),
+			];
+		}
+		if (experience === 'advanced') {
+			// Six training days: runs and two strength days around the long run.
+			return [
+				day('run'),
+				day('strength'),
+				day('run'),
+				day('strength'),
+				day('run'),
+				day('long'),
+				day('rest'),
+			];
+		}
+		// Five training days, the common intermediate shape.
+		return [
+			day('run'),
+			day('strength'),
+			day('run'),
+			day('rest'),
+			day('run'),
+			day('long'),
+			day('rest'),
+		];
+	}
+
+	/**
+	 * Propose a week from the experience. The proposal is the default shape; the
+	 * runner changes any day. Whole fitness keeps the same skeleton (its "long" day
+	 * is the week's longest run).
+	 */
+	function proposeWeekTemplate(
+		experience: 'beginner' | 'intermediate' | 'advanced',
+	): WeekTemplate {
+		return defaultWeekTemplate(experience).map((d) => ({ ...d }));
+	}
+
+	function cycleRole(d: number) {
+		const current = weekTemplate[d]?.role ?? 'rest';
+		const next = ROLE_CYCLE[(ROLE_CYCLE.indexOf(current) + 1) % ROLE_CYCLE.length]!;
+		const nextTemplate = weekTemplate.map((day, i) =>
+			i === d ? { ...day, role: next } : day,
+		);
+		// Only one long run in a week: moving the long day clears the old one.
+		if (next === 'long') {
+			for (let i = 0; i < nextTemplate.length; i++) {
+				if (i !== d && nextTemplate[i]!.role === 'long') nextTemplate[i] = { role: 'run' };
+			}
+		}
+		weekTemplate = nextTemplate;
+		tunedTemplate = true;
+	}
+
+	function cycleFocus(d: number) {
+		const current = weekTemplate[d]?.focus ?? 'rotate';
+		const next = FOCUS_CYCLE[(FOCUS_CYCLE.indexOf(current) + 1) % FOCUS_CYCLE.length]!;
+		weekTemplate = weekTemplate.map((day, i) => (i === d ? { ...day, focus: next } : day));
+		tunedTemplate = true;
+	}
+
+	function templateSummary(): string {
+		const count = (role: DayRole) => weekTemplate.filter((d) => d.role === role).length;
+		const parts: string[] = [];
+		const runs = count('run');
+		const longs = count('long');
+		const strength = count('strength');
+		const cross = count('cross-train');
+		const rest = count('rest');
+		if (longs) parts.push(`${longs} long run`);
+		if (runs) parts.push(`${runs} ${runs === 1 ? 'run' : 'runs'}`);
+		if (strength) parts.push(`${strength} strength`);
+		if (cross) parts.push(`${cross} cross-train`);
+		parts.push(`${rest} rest ${rest === 1 ? 'day' : 'days'}`);
+		return `${trainingDayCount} training ${trainingDayCount === 1 ? 'day' : 'days'}: ${parts.join(', ')}.`;
 	}
 
 	function toggleCrossDay(key: string, d: number) {
@@ -794,7 +959,7 @@
 		}
 		if (step.id === 'date') return !!targetDate;
 		if (step.id === 'race') return raceUnknown || raceSecs > 0;
-		if (step.id === 'days') return days.length > 0;
+		if (step.id === 'days') return days.length >= 2;
 		return true;
 	});
 
@@ -821,8 +986,8 @@
 			error = "Enter a recent race time, or tick I don't know.";
 			return false;
 		}
-		if (step.id === 'days' && days.length === 0) {
-			error = 'Choose at least one training day.';
+		if (step.id === 'days' && days.length < 2) {
+			error = 'Choose at least two training days.';
 			return false;
 		}
 		error = null;
@@ -895,6 +1060,11 @@
 					buildPreference,
 					equipment,
 					...(equipmentItems.length ? { equipmentItems } : {}),
+					// The runner's declared week is the primary input; the engine
+					// honours it rather than inferring the shape. availableDays stays
+					// for an older plan shape and for the rebuild.
+					weekTemplate,
+					strengthFocus,
 					strengthDays,
 					sessionMinutes,
 					flexibility: { current: flexCurrent, goal: flexGoal },
@@ -1389,23 +1559,79 @@
 				{:else if step.id === 'days'}
 					<div class="grid gap-4">
 						<div class="rounded-xl border border-hairline bg-paper p-4">
-							<p class="eyebrow">Days you can train</p>
-							<div class="mt-2 flex flex-wrap justify-between gap-0.5">
-								{#each DAY_INITIALS as initial, d (d)}
+							<p class="eyebrow">Your week</p>
+							<p class="mt-1 text-xs text-steel">
+								Tap a day to set its role. On a strength day, tap the focus to change what it trains.
+							</p>
+							<ul class="mt-3 grid gap-1.5">
+								{#each displayDays as d (d)}
+									{@const entry = weekTemplate[d] ?? { role: 'rest' as const, focus: undefined }}
+									<li class="flex flex-wrap items-center gap-1.5">
+										<span class="w-8 shrink-0 text-sm font-medium text-steel">{DAY_INITIALS[d]}</span>
+										<button
+											type="button"
+											onclick={() => cycleRole(d)}
+											aria-label="{DAY_NAMES[d]}: {roleLabel(entry.role)}. Tap to change."
+											class="flex h-11 min-w-[7rem] flex-1 items-center rounded-lg border px-3 text-left text-sm transition-colors {roleClass(entry.role)}"
+										>
+											{roleLabel(entry.role)}
+										</button>
+										{#if entry.role === 'strength'}
+											<button
+												type="button"
+												onclick={() => cycleFocus(d)}
+												aria-label="{DAY_NAMES[d]} strength focus: {focusLabel(entry.focus)}. Tap to change."
+												class="flex h-11 shrink-0 items-center rounded-lg border border-hairline px-3 text-sm text-steel transition-colors hover:border-steel"
+											>
+												{focusLabel(entry.focus)}
+											</button>
+										{/if}
+									</li>
+								{/each}
+							</ul>
+							<p class="mt-3 text-sm text-steel">{templateSummary()}</p>
+						</div>
+
+						{#if strengthDays > 0}
+							<div class="rounded-xl border border-hairline bg-paper p-4">
+								<p class="eyebrow">Strength focus</p>
+								<div class="mt-2 grid grid-cols-2 gap-2">
 									<button
 										type="button"
-										aria-pressed={days.includes(d)}
-										onclick={() => toggleDay(d)}
-										class="tabular flex h-12 min-w-11 flex-1 items-center justify-center rounded-lg text-sm transition-colors {days.includes(d)
-											? 'bg-ink font-bold text-paper'
-											: 'border border-hairline text-steel hover:border-steel'}"
+										aria-pressed={strengthFocus === 'running'}
+										onclick={() => {
+											strengthFocus = 'running';
+											tunedFocus = true;
+										}}
+										class="flex min-h-11 items-center justify-center rounded-lg border px-3 text-sm transition-colors {strengthFocus ===
+										'running'
+											? 'border-signal-ink bg-signal-wash'
+											: 'border-hairline hover:border-steel'}"
 									>
-										{initial}
+										Running-focused
 									</button>
-								{/each}
+									<button
+										type="button"
+										aria-pressed={strengthFocus === 'full-body'}
+										onclick={() => {
+											strengthFocus = 'full-body';
+											tunedFocus = true;
+										}}
+										class="flex min-h-11 items-center justify-center rounded-lg border px-3 text-sm transition-colors {strengthFocus ===
+										'full-body'
+											? 'border-signal-ink bg-signal-wash'
+											: 'border-hairline hover:border-steel'}"
+									>
+										Full-body
+									</button>
+								</div>
+								<p class="mt-2 text-sm leading-relaxed text-steel">
+									{strengthFocus === 'running'
+										? 'Legs, core and the muscles that carry your running.'
+										: 'A rotating spread of body-part days, upper and lower.'}
+								</p>
 							</div>
-							<p class="mt-2 text-sm text-steel">{days.length} {days.length === 1 ? 'day' : 'days'} a week.</p>
-						</div>
+						{/if}
 
 						<div class="rounded-xl border border-hairline bg-paper p-4">
 							<div class="flex items-start justify-between gap-2">
@@ -1494,13 +1720,10 @@
 						</div>
 					{/if}
 				{:else if step.id === 'strength'}
-					<p class="eyebrow">Sessions a week</p>
-					<div class="mt-2 flex gap-2">
-						{#each [1, 2, 3] as n (n)}
-							<button type="button" aria-pressed={strengthDays === n} onclick={() => { strengthDays = n; tunedStrength = true; }} class="tabular flex h-12 flex-1 items-center justify-center rounded-lg text-sm transition-colors {strengthDays === n ? 'bg-ink font-bold text-paper' : 'border border-hairline text-steel hover:border-steel'}">{n}</button>
-						{/each}
-					</div>
-					<p class="mt-3 rounded-lg bg-sunken p-3 text-sm leading-relaxed text-steel">{recStrength.reason}</p>
+					<p class="eyebrow">Strength days</p>
+					<p class="mt-2 rounded-lg bg-sunken p-3 text-sm leading-relaxed text-steel">
+						Your strength days come from your week: you marked {strengthDays} {strengthDays === 1 ? 'day' : 'days'}. Tap a day on the week step to add or remove one, and the plan fills each with a session.
+					</p>
 					<p class="mt-5 eyebrow">Time you can train in a day</p>
 					<div class="mt-2 flex gap-2">
 						{#each [30, 45, 60] as n (n)}

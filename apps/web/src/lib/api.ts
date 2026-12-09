@@ -1,7 +1,7 @@
 /** Thin typed client for the Hono API. Same-origin: /api/* on the Worker. */
 import type { CustomWorkout, CustomWorkoutDraft, GoalProfileData } from '@strideguide/shared';
 import type { Prefs } from '@strideguide/shared/units';
-import type { RecoverySignal, HealthDay, StretchPart } from '@strideguide/shared/plan';
+import type { RecoverySignal, HealthDay, StretchPart, StrengthFocusChoice, WeekTemplate } from '@strideguide/shared/plan';
 import type { SessionWhy } from '@strideguide/shared';
 import type { ClientActivity, ClientLog, CurrentPlan } from './plan';
 import {
@@ -398,6 +398,12 @@ export interface GeneratePlanInput {
 			| 'full-gym';
 		equipmentItems?: ('machines' | 'dumbbells' | 'barbell' | 'kettlebell' | 'bands')[];
 		strengthDays?: number;
+		/** The runner's declared week: a role per weekday, 0 = Monday. */
+		weekTemplate?: WeekTemplate;
+		/** How strength days are aimed: running-focused or full-body. */
+		strengthFocus?: StrengthFocusChoice;
+		/** Turn the long-run rotation on (off by default, the long run stays put). */
+		moveLongRun?: boolean;
 		sessionMinutes?: number;
 		flexibility?: { current: number; goal: number };
 		/** Body parts the runner wants mobility to cover, from onboarding. */
