@@ -22,7 +22,7 @@ A plan flows through these stages:
 
 1. **Onboarding** (web to API) collects the goal profile, target date, baseline (recent race time,
    weekly volume, experience, age), the weekly template (a role per weekday, with a strength focus),
-   equipment, sport and schedule. `POST /api/plans/generate` stores a goal, a plan, its weeks and
+   equipment and sport. `POST /api/plans/generate` stores a goal, a plan, its weeks and
    sessions.
 2. **Generation** (`packages/shared/src/plan/engine.ts`) is deterministic. It picks the phase arc
    (base, build, peak, taper, post-race recovery), builds the weekly volume and long-run curve,
@@ -56,7 +56,7 @@ A plan flows through these stages:
    move runs into the cool-down, which takes no rest card. The only session that does not carry the
    lower-body spine is the recovery strength in the run-free window after a race: it leads on the
    upper body and core, keeps the effort easy, and drops the spine on purpose because those days are
-   recovery, not training (research/wave-11/race-recovery.md). The session length the schedule reserves
+   recovery, not training (research/wave-11/race-recovery.md). The session length
    is the sum of its parts, work plus rest. Mobility picks the focus from the runner's answers (a
    named niggle counts most, then terrain, then the sports they do), anchors it on a fixed first
    hold and a second hold that rotates within the focus, and adds one roaming stretch that cycles
@@ -154,7 +154,7 @@ this table and fails if a listed test is gone, skipped, or turned into an expect
 
 | id | invariant | enforced by | test file | kind |
 | --- | --- | --- | --- | --- |
-| backtest-matrix | The backtest runs the full realistic matrix (every goal, level, volume, day set, target and schedule combination) | covers the full realistic matrix | packages/shared/src/plan/plan-quality.test.ts | hard |
+| backtest-matrix | The backtest runs the full realistic matrix (every goal, level, volume, day set and target combination) | covers the full realistic matrix | packages/shared/src/plan/plan-quality.test.ts | hard |
 | weekly-progression-ceiling | No build week rises more than the two-week progression ceiling the ramp used: about thirty percent on the gentle ramp, or the square of the catch-up ceiling (about forty-four percent at twenty percent a week) on a catch-up | keeps every build week under the two-week progression ceiling | packages/shared/src/plan/plan-quality.test.ts | hard |
 | long-run-share-ceiling | The long run is at most half the week it is delivered in, or the higher low-volume share on a short week | keeps the long run within its share of the week, half at normal volume | packages/shared/src/plan/plan-quality.test.ts | hard |
 | long-run-absolute-ceiling | The long run never passes the goal's own maximum | keeps the long run under the goal ceiling | packages/shared/src/plan/plan-quality.test.ts | hard |

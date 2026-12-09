@@ -6,17 +6,16 @@
 	import CalendarBlankIcon from 'phosphor-svelte/lib/CalendarBlankIcon';
 	import { VDOT_MAX, VDOT_MIN, pacesFromVdot, vdotFromRace } from '@strideguide/shared/plan';
 	import TimeInput from '$lib/components/TimeInput.svelte';
-	import ScheduleGrid from '$lib/components/ScheduleGrid.svelte';
 	import FavoritePicker from '$lib/components/FavoritePicker.svelte';
 	import ScrollArea from '$lib/components/ScrollArea.svelte';
 	import InfoButton from '$lib/components/InfoButton.svelte';
 	import { recommendSessionMinutes, recommendWeeklyKm, recommendBuildPreference, GYM_PRESETS, type StretchPart, type DayRole, type StrengthDayFocus, type StrengthFocusChoice, type WeekTemplate } from '@strideguide/shared/plan';
 	import { STRETCH_PART_OPTIONS, stretchPartsField } from '$lib/stretch-parts';
-	import { milesToKm, type ScheduleBlock } from '@strideguide/shared/units';
+	import { milesToKm } from '@strideguide/shared/units';
 	import { api, type GeneratePlanInput } from '$lib/api';
 	import { reportClientError } from '$lib/clientErrors';
 	import { modal } from '$lib/actions';
-	import { prefs, distanceUnit, fmtPace, fmtPaceBand, setEquipment, setEquipmentItems, setFavoriteMachines, setFavoriteWorkouts, setGymPreset, setPersonal, setSchedule, setUnits, setVitals } from '$lib/prefs.svelte';
+	import { prefs, distanceUnit, fmtPace, fmtPaceBand, setEquipment, setEquipmentItems, setFavoriteMachines, setFavoriteWorkouts, setGymPreset, setPersonal, setUnits, setVitals } from '$lib/prefs.svelte';
 	import { auth } from '$lib/auth.svelte';
 	import { reloadPlan } from '$lib/planStore.svelte';
 	import { DAY_INITIALS, DAY_NAMES, addDaysIso, formatIsoDay, localIso, type CurrentPlan } from '$lib/plan';
@@ -42,14 +41,11 @@
 	// The runner's declared week: a role per weekday, 0 = Monday. The editor shows
 	// these in the runner's own week-start order, and the runner sets each role, so
 	// the engine honours it instead of inventing a shape. `days` below is derived
-	// from it, so the schedule grid and the plan input still read a plain day set.
+	// from it, so the plan input still reads a plain day set.
 	let weekTemplate = $state<WeekTemplate>(defaultWeekTemplate('beginner'));
 	let strengthFocus = $state<StrengthFocusChoice>('running');
 	let tunedTemplate = $state(false);
 	let tunedFocus = $state(false);
-	// The free windows the runner blocks out on those days, in local time. Plain
-	// prefs data, saved with the rest; the plan fits sessions inside them later.
-	let schedule = $state<ScheduleBlock[]>([]);
 	let notes = $state('');
 
 	// Personal details, asked first. The birth year drives the plan (see the
@@ -358,7 +354,7 @@
 		Array.from({ length: 7 }, (_, i) => (weekStartWeekday + i) % 7),
 	);
 	// The training days the template declares (everything but rest and cross-train),
-	// read by the schedule grid and the plan input, and the strength day count.
+	// read by the plan input, and the strength day count.
 	const days = $derived(
 		weekTemplate.flatMap((d, i) => (d.role === 'rest' || d.role === 'cross-train' ? [] : [i])),
 	);
@@ -465,11 +461,10 @@
 			{
 				id: 'days',
 				title: 'Shape your training week',
-				lede: 'Set a role for each day: the long run, a run, strength, rest or cross-training. We start you with a shape that suits your goal, and you change any day. Then block the hours you are usually free.',
+				lede: 'Set a role for each day: the long run, a run, strength, rest or cross-training. We start you with a shape that suits your goal, and you change any day.',
 				guide: [
 					'Three or four training days is enough to progress. Fewer is fine; the plan scales to what you can do.',
 					'The long run sits on the day you choose, and the day after it starts as rest so you recover.',
-					'Block each stretch of free time, for example 6:00 to 7:30 before work.',
 					'Change your week any time in Settings, under Training.',
 				],
 			},
@@ -610,8 +605,8 @@
 		if (flexGap <= 0)
 			return 'You are happy with your range, so we keep a short maintenance stretch after runs.';
 		// The target the gap sets, not a floor: the engine eases the count in
-		// lighter weeks, and the schedule can trim a session that will not fit.
-		return `We aim for ${flexGap} mobility ${flexGap === 1 ? 'workout' : 'workouts'} a week, and more when the schedule has room.`;
+		// lighter weeks, so a busy week still gets what it can hold.
+		return `We aim for ${flexGap} mobility ${flexGap === 1 ? 'workout' : 'workouts'} a week.`;
 	});
 
 	const EXPERIENCE: { v: 'beginner' | 'intermediate' | 'advanced'; name: string; note: string }[] = [
@@ -1107,9 +1102,6 @@
 			// Store the favorites next, so the generated plan can lean on them.
 			await setFavoriteMachines(favoriteMachines);
 			await setFavoriteWorkouts(favoriteWorkouts);
-
-			// Store the blocked-out windows, if the runner added any.
-			await setSchedule(schedule);
 
 			await Promise.race([
 				api.generatePlan(body),
@@ -1632,28 +1624,6 @@
 								</p>
 							</div>
 						{/if}
-
-						<div class="rounded-xl border border-hairline bg-paper p-4">
-							<div class="flex items-start justify-between gap-2">
-								<p class="eyebrow">Block out time</p>
-								<InfoButton
-									term="Block out time"
-									definition="Optional. Block the hours you are usually free: unpicked days are dimmed, and a training day with no window counts as any time. Skip it entirely and any time on a training day is open."
-									notes={[
-										'Tap an empty slot to add a window, and tap a window’s body to remove it. Drag a window to move it, or drag an edge to change that end.',
-										'With a keyboard, the arrow keys move a focused window, and Shift with the arrow keys on an edge changes that edge.',
-									]}
-								/>
-							</div>
-							<div class="mt-3">
-								<ScheduleGrid
-									blocks={schedule}
-									onChange={(b) => (schedule = b)}
-									activeDays={days}
-									showHelp={false}
-								/>
-							</div>
-						</div>
 					</div>
 				{:else if step.id === 'equipment'}
 					<p class="eyebrow">Your setup</p>

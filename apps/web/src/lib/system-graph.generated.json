@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-09T03:49:04.342Z",
-  "fingerprint": "7cc9bc1217f45238",
+  "generatedAt": "2026-12-09T04:08:23.206Z",
+  "fingerprint": "af1737383f152d74",
   "views": [
     {
       "id": "pipeline",
@@ -18,7 +18,7 @@
           "id": "goal",
           "label": "Goal and baseline",
           "kind": "data",
-          "note": "The goal profile, target date, baseline (recent time, weekly volume, experience, age), available days, kit and schedule.",
+          "note": "The goal profile, target date, baseline (recent time, weekly volume, experience, age), available days and kit.",
           "links": [
             {
               "kind": "code",
@@ -795,7 +795,7 @@
         },
         {
           "id": "inv:backtest-matrix",
-          "label": "The backtest runs the full realistic matrix (every goal, level, volume, day set, target and schedule combination)",
+          "label": "The backtest runs the full realistic matrix (every goal, level, volume, day set and target combination)",
           "kind": "boundary",
           "note": "Enforced by: covers the full realistic matrix (hard).",
           "links": [
@@ -2082,6 +2082,19 @@
           ]
         },
         {
+          "id": "decision:sessions-carry-no-clock-time-the-declared-week-is-the-whole-schedule",
+          "label": "Sessions carry no clock time; the declared week is the whole schedule",
+          "kind": "decision",
+          "note": "2026-12-09. a planned session no longer carries a clock time, and the blocked-out-time windows feature is removed end to end. The runner declares the week with the weekly template (a role per weekday), and that template is the schedule: a session stays on the day the template declares and carries no `timeStart`. The `schedule` input (`ScheduleBlock[]`) is gone from the plan input, `settings.prefs.schedule` is gone from prefs, and the placement seam (`packages/shared/src/plan/schedule.ts`, `placeSessions` and `scheduleWarnings`) and its window-based day move are deleted. The onboarding days step and the settings Training page lose their window editor; the session card, the session detail and the mini card lose the time line; and the API drops `timeStart` from the prescription schema and `schedule` from the settings schema. The weekly template, its day roles, the strength focus and the long-run and strength day declaration are unchanged.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "Sessions carry no clock time; the declared week is the whole schedule",
+              "href": "docs/decisions.md#sessions-carry-no-clock-time-the-declared-week-is-the-whole-schedule"
+            }
+          ]
+        },
+        {
           "id": "decision:the-runner-declares-the-week-the-engine-honours-it",
           "label": "The runner declares the week; the engine honours it",
           "kind": "decision",
@@ -2895,6 +2908,12 @@
         }
       ],
       "edges": [
+        {
+          "from": "decision:log",
+          "to": "decision:sessions-carry-no-clock-time-the-declared-week-is-the-whole-schedule",
+          "kind": "decision",
+          "label": "2026-12-09"
+        },
         {
           "from": "decision:log",
           "to": "decision:the-runner-declares-the-week-the-engine-honours-it",
@@ -3950,19 +3969,6 @@
           ]
         },
         {
-          "id": "module:schedule",
-          "label": "Schedule placing",
-          "kind": "module",
-          "note": "Computes: Each session's start time inside the runner's saved windows, moving a session only when its own day cannot hold it. May decide: Only a day and a start time. No distance, volume or training maths.",
-          "links": [
-            {
-              "kind": "code",
-              "label": "schedule.ts",
-              "href": "packages/shared/src/plan/schedule.ts"
-            }
-          ]
-        },
-        {
           "id": "module:vdot",
           "label": "VDOT paces",
           "kind": "module",
@@ -4099,7 +4105,7 @@
         },
         {
           "id": "inv:backtest-matrix",
-          "label": "The backtest runs the full realistic matrix (every goal, level, volume, day set, target and schedule combination)",
+          "label": "The backtest runs the full realistic matrix (every goal, level, volume, day set and target combination)",
           "kind": "boundary",
           "note": "Enforced by: covers the full realistic matrix (hard).",
           "links": [

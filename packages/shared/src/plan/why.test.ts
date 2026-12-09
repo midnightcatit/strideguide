@@ -98,18 +98,6 @@ describe('composeSessionWhy', () => {
 		expect(why?.planContext).not.toContain('weeks away');
 	});
 
-	it('says a start time came from the runner, when one was set', () => {
-		const long = session({
-			type: 'long',
-			day: 6,
-			prescription: { summary: '', timeStart: '08:00' },
-		});
-		const why = composeSessionWhy({ session: long, weekSessions: [long], week: buildWeek });
-		expect(why?.dayReason).toContain('08:00');
-		expect(why?.dayReason).toContain('window you saved');
-		expect(why?.planContext).toContain('Week 5 of 12');
-	});
-
 	it('a mobility-only day is about the mobility work, not a run', () => {
 		const mobility = session({
 			type: 'mobility',

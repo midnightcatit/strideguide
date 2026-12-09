@@ -1099,7 +1099,6 @@ plans.post(
 			machines: resolveMachines(prefs),
 			favoriteMachines: prefs.favoriteMachines,
 			favoriteWorkouts: prefs.favoriteWorkouts,
-			schedule: prefs.schedule,
 		};
 		const baseDraft = generatePlan(planInput);
 
@@ -1492,7 +1491,6 @@ plans.post('/adapt', zValidator('json', adaptBodySchema), async (c) => {
 		machines: resolveMachines(prefs),
 		favoriteMachines: prefs.favoriteMachines,
 		favoriteWorkouts: prefs.favoriteWorkouts,
-		schedule: prefs.schedule,
 		// The load model's easing and holding, only applied in apply mode. It can
 		// only lower a week's intent, never raise it.
 		load: loadRead,
@@ -1814,7 +1812,6 @@ plans.post(
 			machines: resolveMachines(prefs),
 			favoriteMachines: prefs.favoriteMachines,
 			favoriteWorkouts: prefs.favoriteWorkouts,
-			schedule: prefs.schedule,
 		};
 
 		// The engine lays out the later weeks instantly. Then the model shapes them

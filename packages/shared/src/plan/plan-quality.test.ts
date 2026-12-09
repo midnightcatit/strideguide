@@ -3,15 +3,14 @@ import { GOAL_PROFILES } from '../goal-profiles';
 import { CATCHUP_STEP_CEILING, generatePlan, longRunShareCeiling, minRealRunKm } from './engine';
 import { findMove } from './catalog';
 import type { PlanDraft } from './types';
-import type { ScheduleBlock } from '../units';
 
 /**
  * Plan-quality backtest.
  *
  * The engine's own tests pin a handful of specific plans. This one generates a
  * realistic matrix (every goal, every level, a low and a high weekly volume,
- * three to seven training days, with and without a race date, with and without
- * saved schedule windows) and asserts the hard invariants from
+ * three to seven training days, with and without a race date) and asserts the
+ * hard invariants from
  * research/wave-6/plan-quality-rubric.md on every plan. A broken invariant fails
  * with the exact inputs and the week, so the case can be triaged on its own.
  *
@@ -71,22 +70,6 @@ interface Case {
 	weeklyKm: number;
 	days: number[];
 	targetDate?: string;
-	schedule?: ScheduleBlock[];
-}
-
-function toHHMM(minutes: number): string {
-	const h = Math.floor(minutes / 60);
-	const m = minutes % 60;
-	return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-}
-
-/**
- * A window on every training day. Three hours is generous for an easy or a
- * quality session and tight for the longest runs, which is the realistic case
- * the placement logic is built for.
- */
-function windowsFor(days: number[]): ScheduleBlock[] {
-	return days.map((day) => ({ day, start: '06:00', end: toHHMM(6 * 60 + 180) }));
 }
 
 function label(c: Case): string {
@@ -96,7 +79,6 @@ function label(c: Case): string {
 		`${c.weeklyKm}km`,
 		`days[${c.days.join(',')}]`,
 		c.targetDate ? `target ${c.targetDate}` : 'no target',
-		c.schedule ? 'schedule' : 'no schedule',
 	].join(' / ');
 }
 
@@ -108,16 +90,13 @@ function matrix(): Case[] {
 			for (const weeklyKm of WEEKLY_KM) {
 				for (const days of DAY_SETS) {
 					for (const withTarget of [true, false]) {
-						for (const withSchedule of [true, false]) {
-							cases.push({
-								slug: profile.slug,
-								experience,
-								weeklyKm,
-								days,
-								targetDate: withTarget ? TARGET : undefined,
-								schedule: withSchedule ? windowsFor(days) : undefined,
-							});
-						}
+						cases.push({
+							slug: profile.slug,
+							experience,
+							weeklyKm,
+							days,
+							targetDate: withTarget ? TARGET : undefined,
+						});
 					}
 				}
 			}
@@ -134,7 +113,6 @@ function build(c: Case): PlanDraft {
 		availableDays: c.days,
 		startDate: START,
 		targetDate: c.targetDate,
-		schedule: c.schedule,
 	});
 }
 
@@ -495,10 +473,9 @@ function assertHolds(key: Invariant, title: string): void {
 
 describe('plan-quality backtest (research/wave-6 rubric)', () => {
 	it('covers the full realistic matrix', () => {
-		// Every goal, three levels, two volumes, six day sets, target on and off,
-		// schedule on and off.
+		// Every goal, three levels, two volumes, six day sets, target on and off.
 		expect(PLANS.length).toBe(
-			GOAL_PROFILES.length * EXPERIENCES.length * WEEKLY_KM.length * DAY_SETS.length * 4,
+			GOAL_PROFILES.length * EXPERIENCES.length * WEEKLY_KM.length * DAY_SETS.length * 2,
 		);
 	});
 

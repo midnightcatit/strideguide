@@ -10,6 +10,46 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## Sessions carry no clock time; the declared week is the whole schedule
+
+2026-12-09
+
+Decided: a planned session no longer carries a clock time, and the
+blocked-out-time windows feature is removed end to end. The runner declares the
+week with the weekly template (a role per weekday), and that template is the
+schedule: a session stays on the day the template declares and carries no
+`timeStart`. The `schedule` input (`ScheduleBlock[]`) is gone from the plan
+input, `settings.prefs.schedule` is gone from prefs, and the placement seam
+(`packages/shared/src/plan/schedule.ts`, `placeSessions` and `scheduleWarnings`)
+and its window-based day move are deleted. The onboarding days step and the
+settings Training page lose their window editor; the session card, the session
+detail and the mini card lose the time line; and the API drops `timeStart` from
+the prescription schema and `schedule` from the settings schema. The weekly
+template, its day roles, the strength focus and the long-run and strength day
+declaration are unchanged.
+
+Why: hours were a second, weaker schedule sitting beside the declared week. The
+template already decides which day each session lands on, so the windows could
+only add a start time and, at their worst, move a session to another day when
+its own day's window was too short, which quietly contradicted the week the
+runner declared. A runner who marked a day as a strength day wants strength
+there, not moved because a window was tight. Removing the clock time makes the
+declared week the single source of the schedule.
+
+Rules out: a session start time, a `timeStart` on a prescription, a `schedule`
+in the plan input or in prefs, window-based placement or day moves, and the
+window editors in onboarding and settings. An old stored plan may still carry a
+`timeStart` and a window-based `dayReason`; it is left as stored and simply not
+shown, so the change needs no destructive migration. Files:
+`packages/shared/src/plan/engine.ts`, `packages/shared/src/types.ts`,
+`packages/shared/src/units.ts`, `packages/shared/src/plan/types.ts`,
+`apps/api/src/lib/prescription-schema.ts`,
+`apps/api/src/lib/prefs-schema.ts`,
+`apps/web/src/routes/onboarding/+page.svelte`,
+`apps/web/src/routes/settings/training/+page.svelte`.
+
+---
+
 ## The runner declares the week; the engine honours it
 
 2026-12-09
