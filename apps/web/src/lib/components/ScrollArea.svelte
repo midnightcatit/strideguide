@@ -18,6 +18,7 @@
 		class: className = '',
 		frameClass = '',
 		contentClass = '',
+		chain = false,
 		label,
 		children,
 	}: {
@@ -29,6 +30,10 @@
 		 *  wrapper otherwise sits between the box and the children as a plain
 		 *  block and would stop `flex-1` reaching them. */
 		contentClass?: string;
+		/** Let a scroll gesture chain to the page at the edges instead of being
+		 *  contained. Use for a bounded list on a page that scrolls, so a gesture
+		 *  starting inside it can still reach the rest of the page. */
+		chain?: boolean;
 		label?: string;
 		children: Snippet;
 	} = $props();
@@ -68,10 +73,11 @@
 	     the box actually has somewhere to scroll, so a body that grows with its
 	     content never pins a scroll gesture: a scroll container with no overflow is
 	     always at its boundary, and overscroll-behavior: contain there would stop
-	     the page behind from scrolling at all. -->
+	     the page behind from scrolling at all. A caller that sets chain opts out,
+	     letting the gesture reach the page even at an edge. -->
 	<div
 		class="sg-scroll-body scroll-modern {className}"
-		class:sg-contains={overflow}
+		class:sg-contains={overflow && !chain}
 		bind:this={body}
 		onscroll={measure}
 		role={label ? 'region' : undefined}

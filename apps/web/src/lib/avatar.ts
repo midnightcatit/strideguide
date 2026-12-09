@@ -1,11 +1,14 @@
 /**
- * The header avatar. A solid, coloured circle carrying the runner's first
- * initial, the way Google draws a profile photo it does not have. The colour
- * comes from a small fixed palette, chosen by hashing a seed, so one runner
- * keeps the same colour between visits and across devices, and a name is all it
- * takes to pick it. With no name there is nothing to draw, and the caller shows
- * a neutral person icon instead.
+ * The header avatar. A per-runner face drawn by DiceBear, seeded from a stable
+ * string so one runner keeps the same picture between visits and across devices
+ * without us storing an image. The colour sits behind the fallback, a solid
+ * circle carrying the runner's first initial, the way Google draws a profile
+ * photo it does not have. With no seed at all there is nothing to draw, and the
+ * caller shows a neutral person icon instead.
  */
+
+import { createAvatar } from '@dicebear/core';
+import { lorelei } from '@dicebear/collection';
 
 /**
  * Eight deep hues, the chart family. Each one clears 4.5:1 against white text,
@@ -48,4 +51,33 @@ export function avatarColorFor(seed: string): string {
 		hash = (hash * 31 + seed.charCodeAt(i)) | 0;
 	}
 	return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length]!;
+}
+
+/**
+ * The DiceBear face for a seed, as an SVG string. Deterministic: the same seed
+ * draws the same face every time, on every device, with no stored image. The
+ * style is lorelei (MIT). The circle takes the palette colour the initial
+ * fallback would have used, so a generated face and a fallback read as the same
+ * person, and radius 50 rounds the corners the way a profile photo is cropped.
+ */
+export function avatarSvg(seed: string): string {
+	return createAvatar(lorelei, {
+		seed,
+		backgroundColor: [avatarColorFor(seed).slice(1)],
+		radius: 50,
+	}).toString();
+}
+
+/**
+ * The seed an avatar draws from. The runner's own stored choice wins, then the
+ * stable account id, then the name, so a runner with no stored choice still
+ * starts from their id. Null only when there is nothing at all to seed from, so
+ * the caller falls back to the initial letter or, with no name, the icon.
+ */
+export function avatarSeedFor(
+	stored: string | null | undefined,
+	id: string | null | undefined,
+	name: string | null | undefined,
+): string | null {
+	return (stored && stored.trim()) || (id && id.trim()) || (name && name.trim()) || null;
 }

@@ -13,9 +13,18 @@
 		onSave: () => void;
 		onDiscard: () => void;
 	} = $props();
+
+	// The bar pins to the viewport while the page scrolls, so without a reserved
+	// gap the last card ends up flush against it. The spacer holds the bar's own
+	// height in the flow above it, measured off the bar so it tracks a wrapped
+	// label and the safe-area inset instead of guessing at either.
+	let barHeight = $state(0);
 </script>
 
+<div style="height: {barHeight}px" aria-hidden="true"></div>
+
 <div
+	bind:clientHeight={barHeight}
 	class="sticky z-30 -mx-4 border-t border-hairline bg-paper/95 px-4 py-3 backdrop-blur bottom-[calc(3.5rem_+_env(safe-area-inset-bottom))] sm:bottom-0"
 	aria-busy={saving}
 >

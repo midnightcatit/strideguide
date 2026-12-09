@@ -13,6 +13,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@dicebear/collection": "^9.4.3",
+    "@dicebear/core": "^9.4.3",
     "@strideguide/shared": "workspace:*",
     "@xyflow/svelte": "^2.0.3",
     "elkjs": "^0.12.2",
