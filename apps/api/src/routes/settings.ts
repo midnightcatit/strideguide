@@ -39,6 +39,7 @@ settings.put(
 			units: z.enum(['metric', 'imperial']).optional(),
 			weekStart: z.union([z.literal(0), z.literal(1)]).optional(),
 			name: z.string().trim().max(40).optional(),
+			avatarSeed: z.string().trim().max(64).optional(),
 			birthYear: birthYearSchema.optional(),
 			eventName: z.string().trim().max(80).optional(),
 			heightCm: z.number().min(90).max(250).nullable().optional(),

@@ -1,29 +1,33 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
-	import UserIcon from 'phosphor-svelte/lib/UserIcon';
-	import { avatarColorFor, initialFor } from '$lib/avatar';
+	import GearIcon from 'phosphor-svelte/lib/GearIcon';
+	import ShieldCheckIcon from 'phosphor-svelte/lib/ShieldCheckIcon';
+	import Avatar from '$lib/components/Avatar.svelte';
+	import { avatarSeedFor } from '$lib/avatar';
 	import { menuPanel } from '$lib/motion';
 
 	let {
 		name,
 		email,
 		seed,
+		avatarSeed,
 		isAdmin = false,
 	}: {
 		name?: string | null;
 		email?: string | null;
+		/** The runner's stable account id, the default avatar seed. */
 		seed?: string;
+		/** The avatar seed the runner chose in Settings, when they have one. */
+		avatarSeed?: string | null;
 		/** True for an admin, so the menu carries the Admin row. */
 		isAdmin?: boolean;
 	} = $props();
 
-	// The circle is the initial when there is a name; otherwise a neutral person
-	// icon on the sunken surface, so a runner who never set a name still gets a
-	// recognisable control.
-	const initial = $derived(initialFor(name));
-	const seedValue = $derived(seed || name?.trim() || email || 'stride-guide');
-	const circleColor = $derived(avatarColorFor(seedValue));
+	// The face draws from the chosen seed, else the account id, so a runner with
+	// no stored choice still starts from a stable picture. With neither, the
+	// Avatar falls back to the initial letter or a neutral icon.
+	const faceSeed = $derived(avatarSeedFor(avatarSeed, seed, name));
 	const firstName = $derived(name?.trim().split(/\s+/)[0] ?? '');
 	const triggerLabel = $derived(firstName ? `Account menu for ${firstName}` : 'Account menu');
 
@@ -69,19 +73,7 @@
 		onclick={() => (open = !open)}
 		class="flex h-11 w-11 items-center justify-center rounded-full"
 	>
-		<span
-			class="flex h-9 w-9 items-center justify-center rounded-full text-sm font-semibold {initial
-				? 'text-white'
-				: 'bg-sunken text-steel'}"
-			style={initial ? `background-color: ${circleColor}` : undefined}
-			aria-hidden="true"
-		>
-			{#if initial}
-				{initial}
-			{:else}
-				<UserIcon class="h-5 w-5" />
-			{/if}
-		</span>
+		<Avatar seed={faceSeed} name={name} size="h-9 w-9" />
 	</button>
 
 	{#if open}
@@ -95,27 +87,14 @@
 			</div>
 			<nav aria-label="Personal settings">
 				<a
-					href="/settings/profile"
-					onclick={() => (open = false)}
-					class="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-sunken"
-				>
-					<span>You</span>
-					<span class="text-steel" aria-hidden="true">›</span>
-				</a>
-				<a
-					href="/settings/account"
-					onclick={() => (open = false)}
-					class="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-sunken"
-				>
-					<span>Account</span>
-					<span class="text-steel" aria-hidden="true">›</span>
-				</a>
-				<a
 					href="/settings"
 					onclick={() => (open = false)}
-					class="flex items-center justify-between gap-3 border-t border-hairline px-4 py-3 text-sm hover:bg-sunken"
+					class="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-sunken"
 				>
-					<span>All settings</span>
+					<span class="flex items-center gap-2.5">
+						<GearIcon class="h-4 w-4 text-steel" aria-hidden="true" />
+						<span>Settings</span>
+					</span>
 					<span class="text-steel" aria-hidden="true">›</span>
 				</a>
 				{#if isAdmin}
@@ -124,7 +103,10 @@
 						onclick={() => (open = false)}
 						class="flex items-center justify-between gap-3 border-t border-hairline px-4 py-3 text-sm hover:bg-sunken"
 					>
-						<span>Admin</span>
+						<span class="flex items-center gap-2.5">
+							<ShieldCheckIcon class="h-4 w-4 text-steel" aria-hidden="true" />
+							<span>Admin</span>
+						</span>
 						<span class="text-steel" aria-hidden="true">›</span>
 					</a>
 				{/if}

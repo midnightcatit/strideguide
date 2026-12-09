@@ -44,6 +44,12 @@ export interface Prefs {
 	weekStart: 0 | 1;
 	/** What the coach calls them. Optional; the greeting falls back to plain wording. */
 	name?: string;
+	/**
+	 * The seed the runner's generated avatar draws from. Unset means the account
+	 * id, so every runner starts with a stable face and only a chosen seed is
+	 * stored. Never seeded from onboarding answers, which change.
+	 */
+	avatarSeed?: string;
 	/** Birth year, so age stays right as the years pass. Used for training heuristics only. */
 	birthYear?: number;
 	/** The event they are training for, in their words (e.g. "Chicago Marathon"). */
