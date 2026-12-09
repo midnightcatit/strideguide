@@ -66,7 +66,6 @@ import {
 import { type StretchPart } from './workout-filters';
 import { ageBuildFactor, plausibleVolumeCeilingKm, suggestedWeeklyKm } from './recommend';
 import { PLYO_REST_CARD_NOTE, REST_CARD_NOTE, strengthRestForMove } from './rest';
-import { placeSessions, scheduleWarnings, type UnplacedSession } from './schedule';
 import type {
 	PlannedSession,
 	PlannedWeek,
@@ -1811,10 +1810,6 @@ export function generatePlan(input: PlanInput): PlanDraft {
 	const mobility = mobilityPrescription(flexGap, input.baseline);
 
 	const weeks: PlannedWeek[] = [];
-	// The same window problem repeats every week, so placement notes are gathered
-	// here and deduped into one warning each before they reach meta.warnings.
-	const unplacedSessions: UnplacedSession[] = [];
-	let noWindowsOnTrainingDays = false;
 	// The roaming stretch rotates by the count of composed mobility sessions so
 	// far in the plan, which keeps the routine moving across weeks as well as
 	// across the sessions of one week.
@@ -3023,18 +3018,11 @@ export function generatePlan(input: PlanInput): PlanDraft {
 			}
 		}
 
-		// Fit the week's sessions into the runner's blocked-out windows, when they
-		// gave any. This only sets a start time, and moves a session to another day
-		// only when its own day has windows that cannot hold it. With no schedule
-		// it is a no-op, so the plan is exactly what it is without one.
-		const placement = placeSessions(sessions, input.schedule, allDays);
-		unplacedSessions.push(...placement.unplaced);
-		noWindowsOnTrainingDays ||= placement.noWindowsOnTrainingDays;
-
-		// Sessions were placed on weekdays above. Store each one as an offset from
-		// its week's first day, so the same offset names the same date and the week
-		// rolls with the start day.
-		const withIntensity = placement.sessions.map((s) => {
+		// Store each session as an offset from its week's first day, so the same
+		// offset names the same date and the week rolls with the start day. The
+		// declared template already put each session on its day, so nothing moves
+		// it here.
+		const withIntensity = sessions.map((s) => {
 			const withFavorite = withFavoriteWorkout(s, input);
 			return {
 				...withFavorite,
@@ -3091,7 +3079,6 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		});
 	}
 
-	warnings.push(...scheduleWarnings(unplacedSessions, noWindowsOnTrainingDays));
 	warnings.push(...templateNotes);
 
 	// A race goal whose weekly base cannot reach the goal long run in the weeks
@@ -3305,7 +3292,7 @@ function strengthSession(
 			workout,
 		},
 		// The reserved time is the session's real length, work plus rest, so the
-		// schedule and the length shown both account for the rest cards.
+		// length shown accounts for the rest cards.
 		durationMin: workout.estimatedDurationMin ?? input.baseline.sessionMinutes ?? 45,
 	};
 }

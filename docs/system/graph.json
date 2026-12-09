@@ -15,7 +15,7 @@
 				"id": "goal",
 				"label": "Goal and baseline",
 				"kind": "data",
-				"note": "The goal profile, target date, baseline (recent time, weekly volume, experience, age), available days, kit and schedule.",
+				"note": "The goal profile, target date, baseline (recent time, weekly volume, experience, age), available days and kit.",
 				"links": [{ "kind": "code", "label": "goal-profiles.ts", "href": "packages/shared/src/goal-profiles.ts" }]
 			},
 			{
@@ -356,13 +356,6 @@
 			"computes": "The rest of the plan from the runner's approved first week: its days, session types and added workouts.",
 			"mayDecide": "The pattern the later weeks follow. Week one itself is never touched here.",
 			"href": "packages/shared/src/plan/rebuild.ts"
-		},
-		{
-			"id": "schedule",
-			"label": "Schedule placing",
-			"computes": "Each session's start time inside the runner's saved windows, moving a session only when its own day cannot hold it.",
-			"mayDecide": "Only a day and a start time. No distance, volume or training maths.",
-			"href": "packages/shared/src/plan/schedule.ts"
 		},
 		{
 			"id": "vdot",

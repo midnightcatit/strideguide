@@ -3,7 +3,7 @@
 	import SkipForwardIcon from 'phosphor-svelte/lib/SkipForwardIcon';
 	import type { ClientLog, ClientSession } from '$lib/plan';
 	import { formatDuration } from '$lib/plan';
-	import { fmtDistance, fmtPace, prefs, repSchemeLabel, sessionLabel } from '$lib/prefs.svelte';
+	import { fmtDistance, fmtPace, repSchemeLabel, sessionLabel } from '$lib/prefs.svelte';
 	import IntensityLadder from '$lib/components/IntensityLadder.svelte';
 	import { isStarted } from '$lib/started.svelte';
 	import { isSkipped } from '$lib/skipped.svelte';
@@ -11,7 +11,6 @@
 	import { sessionWhyLine } from '$lib/sessionWhy';
 	import { sessionMoveLine } from '$lib/sessionMoves';
 	import { strengthPills } from '$lib/sessionPills';
-	import { sessionScheduleLabel } from '$lib/sessionSchedule';
 
 	let {
 		session,
@@ -140,9 +139,6 @@
 		}
 		return out;
 	});
-	// The day and time the runner's preferences plan this for: the engine's own
-	// assigned start, or the window they saved for the day.
-	const when = $derived(sessionScheduleLabel(session.day, p.timeStart, prefs.schedule));
 	// One subtitle line for every card, the session's moves, so every modality
 	// reads the same and the cards stay the same height.
 	const metaLine = $derived.by(() => {
@@ -156,10 +152,7 @@
 			}
 			return `${lead}${sync}`;
 		}
-		const parts: string[] = [];
-		if (when) parts.push(when);
-		parts.push(moveLine);
-		return parts.join(' · ');
+		return moveLine;
 	});
 	// One clause for the card, from the shared reason: the plan's own reason with
 	// the model's rewording where it passed the gate, the static amount note last.

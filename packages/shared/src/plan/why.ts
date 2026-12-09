@@ -387,13 +387,7 @@ function planContext(session: PlannedSession, week?: SessionWeekContext): string
 export function composeSessionWhy(input: SessionWhyInput): SessionWhy | undefined {
 	const role = sessionRole(input.session.type);
 	const roleLine = roleText(role, input.session, input.weekSessions);
-	const dayBase = dayReasonFor(role, input.session, input.weekSessions);
-	// A saved window sets a start time, so say the session sits in it. The detail
-	// view shows the time itself; here it belongs to why the day works.
-	const start = input.session.prescription.timeStart;
-	const dayLine = start
-		? [dayBase, `It starts at ${start}, inside the window you saved.`].filter(Boolean).join(' ')
-		: dayBase;
+	const dayLine = dayReasonFor(role, input.session, input.weekSessions);
 	const planLine = planContext(input.session, input.week);
 	const out: SessionWhy = {};
 	if (roleLine) out.role = roleLine;

@@ -51,9 +51,6 @@ const workoutSchema = z.object({
 	estimatedDurationMin: z.number().min(0).max(10000).optional(),
 });
 
-/** A local "HH:MM" time, 24-hour, as the engine sets a session from the schedule. */
-const clockSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
-
 /** The composed session reason, in parts, as the engine builds it in plan/why.ts. */
 const sessionWhySchema = z.object({
 	role: z.string().max(600).optional(),
@@ -68,7 +65,6 @@ export const prescriptionSchema = z.object({
 	targetZone: z.string().max(40).optional(),
 	targetRpe: rpePair.optional(),
 	targetDistanceKm: z.number().min(0).max(1000).optional(),
-	timeStart: clockSchema.optional(),
 	blocks: z.array(strengthSetSchema).max(100).optional(),
 	/** The strength phase's rep band, [low, high], read by the 2-for-2 load bump. */
 	repBand: repPair.optional(),

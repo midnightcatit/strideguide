@@ -10,7 +10,6 @@ import {
 	gymPresetSchema,
 	loadModelSchema,
 	machineItemsSchema,
-	scheduleSchema,
 	strengthLoadsSchema,
 } from '../lib/prefs-schema';
 import { changeStoredPrefs, d1PrefsStore } from '../lib/prefs-store';
@@ -58,7 +57,6 @@ settings.put(
 			favoriteMachines: z.array(z.string().max(60)).max(60).optional(),
 			favoriteWorkouts: z.array(z.string().max(60)).max(60).optional(),
 			connectNudgeDismissed: z.boolean().optional(),
-			schedule: scheduleSchema.optional(),
 			loadModel: loadModelSchema.optional(),
 			strengthLoads: strengthLoadsSchema.optional(),
 		}),

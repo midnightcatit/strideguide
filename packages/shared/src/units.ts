@@ -9,17 +9,6 @@ import type { EquipmentItem, EquipmentPreference } from './types';
 import type { CustomWorkout } from './workouts';
 
 /**
- * One free window on a weekday: the day (0 = Monday, the app's convention) and
- * the local start and end times as "HH:MM". The plan engine reads these to place
- * sessions inside the runner's available hours. Local times, so no zone is stored.
- */
-export interface ScheduleBlock {
-	day: number;
-	start: string;
-	end: string;
-}
-
-/**
  * The last logged work on one move: the working weight and the top set's reps,
  * with the count of consecutive sessions that cleared the top of the rep band at
  * the target effort. The log sheet prefills from it and the 2-for-2 rule reads
@@ -104,12 +93,6 @@ export interface Prefs {
 		fatigueDays?: number;
 		formFloor?: number;
 	};
-	/**
-	 * The free windows the runner blocked out per weekday, in local time. Optional:
-	 * a runner who skips the onboarding step has none, and the plan uses the chosen
-	 * days alone. The plan engine places sessions inside these windows when present.
-	 */
-	schedule?: ScheduleBlock[];
 	/**
 	 * The last weight and reps the runner logged per move, keyed by the move's
 	 * name, so the log sheet can prefill what they lifted last time and the
