@@ -16,8 +16,11 @@ out. It cites the file or PR that shows the decision.
 
 Decided: the per-session reason is now the engine's deterministic reason alone
 (`whyStructured`), and the model pass that reworded it is retired. The web reads
-`whyStructured` and shows it as is. The stored `whyText` field is left in place
-for older prescriptions but is never written or read.
+`whyStructured` and shows it, adding only the live race line at render: a stale
+race sentence in the stored text is dropped and the current count is phrased from
+the goal's name and target date. The stored `whyText` field is left in place for
+older prescriptions, is never read, and is no longer generated, though the API
+still persists a client-supplied value (see below).
 
 - **The rephrase pass is gone.** `packages/shared/src/plan/why-rephrase.ts` (the
   prompt, the reply parser and the line gate) and `apps/api/src/lib/session-why.ts`
@@ -34,7 +37,14 @@ for older prescriptions but is never written or read.
   carries it still validates, and the field is marked superseded in
   `packages/shared/src/types.ts`, `apps/web/src/lib/plan.ts` and
   `apps/api/src/lib/prescription-schema.ts`. `apps/web/src/lib/sessionWhy.ts`
-  merges nothing over `whyStructured`, so a stored `whyText` can never show.
+  never reads `whyText`, so a stored `whyText` can never show.
+- **`whyText` is no longer generated, but it can still be persisted.** The retired
+  pass wrote it and is gone, so the engine does not produce it now. `POST /preview`
+  still accepts `whyText` in a session prescription (`prescriptionSchema` in
+  `apps/api/src/lib/prescription-schema.ts`), and `replaceWeekOneSessions` in
+  `apps/api/src/routes/plans.ts` saves that prescription verbatim, so a
+  client-supplied value can reach the stored session. That is persistence, not
+  generation, and nothing reads it back.
 - **The week paragraph is untouched.** The Progress > Plan week narration is a
   different surface and stays model-written.
 

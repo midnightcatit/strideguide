@@ -120,7 +120,8 @@ records.
   the gate's reject reasons recorded on the pass's `ai_jobs` row). The week paragraphs are
   written after the plan is saved. The per-session reason is not model prose at all: the engine's
   deterministic `whyStructured` is the reason shown, and the reason pass that once reworded it
-  (stored on `whyText`, now superseded and never read or written) is retired. The race line is
+  (stored on `whyText`, now superseded, never read, and no longer generated, though a
+  client-supplied value can still be persisted) is retired. The race line is
   the one part that is not stored prose: the goal's name and target date are the stored facts, and
   `raceLine` in `packages/shared/src/plan/why.ts` phrases "N weeks away", race week or behind-you
   at render from the week's own start, so the count never freezes and the week paragraph and the
