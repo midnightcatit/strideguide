@@ -229,15 +229,15 @@ export async function loadPrefs(db: Db, userId: string): Promise<Prefs> {
 	return { ...DEFAULT_PREFS, ...(rows[0]?.prefs ?? {}) };
 }
 
-/** Merge a partial prefs patch into the runner's settings, guarded so a prefs write landing at the same time (a workout save, say) is never clobbered. */
+/** Merge a partial prefs patch into the runner's settings, guarded so a prefs write landing at the same time (a workout save, say) is never clobbered. The patch may be a function, so a change that depends on the current prefs (adding a favorite) is computed from what was just read on every retry. */
 async function upsertPrefs(
 	db: D1Database,
 	userId: string,
-	patch: Partial<Prefs>,
+	patch: Partial<Prefs> | ((prefs: Prefs) => Partial<Prefs>),
 ): Promise<PrefsChange> {
 	return changeStoredPrefs(d1PrefsStore(db), userId, (prefs) => ({
 		ok: true,
-		prefs: { ...prefs, ...patch },
+		prefs: { ...prefs, ...(typeof patch === 'function' ? patch(prefs) : patch) },
 	}));
 }
 
@@ -1394,16 +1394,18 @@ plans.post('/adapt', zValidator('json', adaptBodySchema), async (c) => {
 	// "Use this from now on" arrives as a preferred move: fold it into the
 	// runner's favorites, the soft preference the strength builder already leans
 	// on for its pattern, so a later circuit prefers the chosen move. The move
-	// must be one we know, so an arbitrary string never reaches prefs.
-	if (body.preferMove && findMove(body.preferMove)) {
-		const before = await loadPrefs(db, user.id);
-		const favorites = before.favoriteMachines ?? [];
-		if (!favorites.includes(body.preferMove)) {
-			patch.favoriteMachines = [...favorites, body.preferMove];
-		}
-	}
-	if (Object.keys(patch).length) {
-		const saved = await upsertPrefs(c.env.DB, user.id, patch);
+	// must be one we know, so an arbitrary string never reaches prefs. The
+	// membership check runs inside the guarded change, so it reads the current
+	// favorites on every retry and cannot drop a favorite added at the same time.
+	const preferMove = body.preferMove && findMove(body.preferMove) ? body.preferMove : null;
+	if (Object.keys(patch).length || preferMove) {
+		const saved = await upsertPrefs(c.env.DB, user.id, (prefs) => {
+			if (!preferMove) return patch;
+			const favorites = prefs.favoriteMachines ?? [];
+			return favorites.includes(preferMove)
+				? patch
+				: { ...patch, favoriteMachines: [...favorites, preferMove] };
+		});
 		if (saved.kind === 'conflict') {
 			return c.json({ error: 'Another change was saving at the same time. Try again.' }, 409);
 		}

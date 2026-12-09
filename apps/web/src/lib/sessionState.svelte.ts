@@ -11,6 +11,9 @@
  */
 import { cachedUserId } from './offline';
 
+/** How long to wait before retrying a write the server did not acknowledge. */
+const RETRY_MS = 5000;
+
 interface Config<V> {
 	/** The base storage key. The signed-in user's id is appended. */
 	key: string;
@@ -58,8 +61,17 @@ export function createSessionStateStore<V>(cfg: Config<V>): SessionStateStore<V>
 	// The map is reassigned on every change, so a plain top-level write is what
 	// the reactive readers see.
 	let map = $state<Record<string, V>>(load());
-	// Ids with a write in flight, so a hydrate that arrives first does not undo them.
+	// Ids with a change the server has not acknowledged: a hydrate must not undo
+	// them, and a write that fails stays here until it lands.
 	const pending = new Set<string>();
+	// The tail of each id's write chain, so a session's whole-map writes land in
+	// order and an older request can never overwrite a newer change.
+	const chains = new Map<string, Promise<void>>();
+	// A sequence per id, so a write only settles pending once it is the last one
+	// queued for that id.
+	const seq = new Map<string, number>();
+	// Ids with a retry already scheduled, so a failed write is retried once.
+	const retryTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 	function persist(): void {
 		const store = storage();
@@ -71,14 +83,44 @@ export function createSessionStateStore<V>(cfg: Config<V>): SessionStateStore<V>
 		}
 	}
 
+	// Queue a write for an id behind any write already in flight for it, so the
+	// newest whole-map value is always sent last.
+	function queue(id: string): void {
+		const n = (seq.get(id) ?? 0) + 1;
+		seq.set(id, n);
+		const prev = chains.get(id) ?? Promise.resolve();
+		const run = prev.catch(() => {}).then(() => send(id, n));
+		chains.set(id, run);
+	}
+
+	async function send(id: string, n: number): Promise<void> {
+		try {
+			if (id in map) await cfg.write(id, map[id] as V);
+			else if (cfg.unset) await cfg.unset(id);
+		} catch {
+			// Keep the change pending and try again, so a failed write is never
+			// reported as saved and never lost. A newer change queued behind this
+			// one carries the latest value, so only the last write retries.
+			if (seq.get(id) === n) scheduleRetry(id);
+			return;
+		}
+		if (seq.get(id) === n) pending.delete(id);
+	}
+
+	function scheduleRetry(id: string): void {
+		if (retryTimers.has(id)) return;
+		const timer = setTimeout(() => {
+			retryTimers.delete(id);
+			if (pending.has(id)) queue(id);
+		}, RETRY_MS);
+		retryTimers.set(id, timer);
+	}
+
 	function set(id: string, value: V): void {
 		map = { ...map, [id]: value };
 		persist();
 		pending.add(id);
-		void cfg
-			.write(id, value)
-			.catch(() => {})
-			.finally(() => pending.delete(id));
+		queue(id);
 	}
 
 	function clear(id: string): void {
@@ -90,10 +132,7 @@ export function createSessionStateStore<V>(cfg: Config<V>): SessionStateStore<V>
 		}
 		if (!cfg.unset) return;
 		pending.add(id);
-		void cfg
-			.unset(id)
-			.catch(() => {})
-			.finally(() => pending.delete(id));
+		queue(id);
 	}
 
 	function hydrate(entries: { id: string; value: V }[]): void {

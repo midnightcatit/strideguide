@@ -10,6 +10,8 @@
  * reads these; the engine never does.
  */
 
+import { findMove } from './catalog';
+
 /** A per-session map of prescribed move name to the chosen move name. */
 export type MoveOverrides = Record<string, string>;
 
@@ -25,6 +27,16 @@ export function stepMoveName(step: NamedStep): string {
 }
 
 /**
+ * Whether a step names a move we can swap. A strength step carries its move in
+ * `machine`; a library bodyweight step carries it only in its label, so the
+ * label is looked up in the catalog. A run or a drill names neither, so it is
+ * never a move and is left alone.
+ */
+function isMoveStep(step: NamedStep): boolean {
+	return step.machine != null || findMove(step.label) != null;
+}
+
+/**
  * The move to show for a prescribed name, after this session's overrides. A name
  * the runner never swapped comes back unchanged.
  */
@@ -34,16 +46,17 @@ export function resolveMoveName(original: string, overrides?: MoveOverrides | nu
 
 /**
  * A step with this session's override applied. A strength step carries its move
- * in `machine`, so both `label` and `machine` follow the chosen move and the
- * demo, the advice and the log all agree; every other field is kept. A step with
- * no machine is never a strength move (a warm-up, a rest card, a run), so it
- * passes straight through.
+ * in `machine`, and a library bodyweight step in its label alone, so both are
+ * resolved; a run or a drill is never a move, so it passes straight through.
+ * The chosen move replaces the label and the machine, and the cue written for
+ * the old move is dropped with it; every other field is kept.
  */
 export function applyMoveOverride<T extends NamedStep>(step: T, overrides?: MoveOverrides | null): T {
-	if (step.machine == null) return step;
-	const chosen = overrides?.[step.machine];
-	if (!chosen || chosen === step.machine) return step;
-	return { ...step, label: chosen, machine: chosen } as T;
+	const key = step.machine ?? step.label;
+	const chosen = overrides?.[key];
+	if (!chosen || chosen === key) return step;
+	if (!isMoveStep(step)) return step;
+	return { ...step, label: chosen, machine: chosen, note: undefined } as T;
 }
 
 /**
@@ -57,10 +70,27 @@ export function applyMoveOverrides<
 	W extends { blocks: Array<{ steps: S[] }> },
 >(workout: W, overrides?: MoveOverrides | null): W {
 	if (!overrides || !Object.keys(overrides).length) return workout;
-	const blocks = workout.blocks.map((b) => ({
-		...b,
-		steps: b.steps.map((s) => applyMoveOverride(s, overrides)),
-	}));
+	const blocks = workout.blocks.map((b) => {
+		// A plyometric move needs the full recovery the rest model sets for jumps,
+		// so a rest card that follows one in the same run of work is lifted to the
+		// 90-second floor. A rest resets the run, and a rest is never lowered.
+		let plyo = false;
+		const steps = b.steps.map((s) => {
+			const kind = (s as { kind?: string }).kind;
+			const next = applyMoveOverride(s, overrides);
+			if (kind === 'work') {
+				const shown = next.machine ?? next.label;
+				if (findMove(shown)?.pattern === 'plyometric') plyo = true;
+			}
+			if (kind === 'rest') {
+				const raise = plyo && ((s as { durationSec?: number }).durationSec ?? 0) < 90;
+				plyo = false;
+				if (raise) return { ...next, durationSec: 90 } as S;
+			}
+			return next;
+		});
+		return { ...b, steps };
+	});
 	return { ...workout, blocks } as W;
 }
 

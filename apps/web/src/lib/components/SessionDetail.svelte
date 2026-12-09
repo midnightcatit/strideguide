@@ -303,21 +303,39 @@
 	let swapSlot = $state<string | null>(null);
 	/** The prescribed move the open sheet is replacing, shown under its swap. */
 	const swapCurrent = $derived(swapSlot ? shown(swapSlot) : '');
+	/** A failed plan change from "use this from now on", with the move to retry. */
+	let planChangeError = $state<{ name: string; message: string } | null>(null);
 	/** Swap the move for this session only. */
 	function pickThisTime(name: string) {
+		if (readOnly) return;
 		if (swapSlot) setMoveOverride(session.id, swapSlot, name);
 	}
 	/** Swap the move and rewrite the plan, so future strength sessions use it too. */
-	async function pickFromNowOn(name: string) {
+	function pickFromNowOn(name: string) {
+		if (readOnly) return;
 		if (swapSlot) setMoveOverride(session.id, swapSlot, name);
+		void applyPlanChange(name);
+	}
+	/**
+	 * Rebuild the plan to prefer a move. Kept apart from the session swap, so a
+	 * failure here leaves the swap in place and can be retried on its own.
+	 */
+	async function applyPlanChange(name: string) {
+		planChangeError = null;
 		try {
 			const favorites = prefs.favoriteMachines ?? [];
 			if (!favorites.includes(name)) void setFavoriteMachines([...favorites, name]);
 			await api.adaptPlan({ preferMove: name, today: localIso(new Date()) });
 			await reloadPlan();
-		} catch {
-			// The swap still stands for this session; the plan rebuild can be retried.
+		} catch (e) {
+			planChangeError = {
+				name,
+				message: e instanceof Error ? e.message : 'Could not update your plan.',
+			};
 		}
+	}
+	function retryPlanChange() {
+		if (planChangeError) void applyPlanChange(planChangeError.name);
 	}
 
 	/** Machines in the order they appear in the workout, under this session's swaps. */
@@ -459,6 +477,16 @@
 					You skipped this one. It stays on your plan, marked as skipped. Un-skip it any time to bring it back.
 				</p>
 			{/if}
+			{#if planChangeError}
+				<div class="mb-3 rounded-lg border border-hairline bg-sunken p-3 text-sm" role="alert">
+					<p>
+						The session swap is saved, but your plan could not be updated. {planChangeError.message}
+					</p>
+					<button type="button" onclick={retryPlanChange} class="tap-target mt-1 text-signal-ink hover:underline">
+						Try again
+					</button>
+				</div>
+			{/if}
 			<div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-steel">
 				{#if p.timeStart}
 					<span class="tabular">Starts {p.timeStart}</span>
@@ -577,7 +605,7 @@
 											<span class="tabular text-sm text-steel" aria-hidden="true">{openRow === `r${i}` ? '−' : '+'}</span>
 										</span>
 									</button>
-									{#if move}
+									{#if move && !readOnly}
 										<button
 											type="button"
 											onclick={() => (swapSlot = row.label)}
@@ -588,7 +616,7 @@
 										</button>
 									{/if}
 								</div>
-								{#if move && moveDisabled(row.label)}
+								{#if move && !readOnly && moveDisabled(row.label)}
 									<p class="px-3 pt-1 text-xs leading-relaxed text-steel">
 										You do not have this today. <button type="button" onclick={() => (swapSlot = row.label)} class="tap-target text-signal-ink hover:underline">Pick another move</button>
 									</p>
@@ -627,7 +655,7 @@
 															<span class="tabular text-steel" aria-hidden="true">{openRow === `s${i}-${si}` ? '−' : '+'}</span>
 														</span>
 													</button>
-													{#if smove}
+													{#if smove && !readOnly}
 														<button
 															type="button"
 															onclick={() => (swapSlot = s.label)}
@@ -638,7 +666,7 @@
 														</button>
 													{/if}
 												</div>
-												{#if smove && moveDisabled(s.label)}
+												{#if smove && !readOnly && moveDisabled(s.label)}
 													<p class="px-3 pt-1 text-xs leading-relaxed text-steel">
 														You do not have this today. <button type="button" onclick={() => (swapSlot = s.label)} class="tap-target text-signal-ink hover:underline">Pick another move</button>
 													</p>

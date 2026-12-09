@@ -7,6 +7,7 @@ import type { ClientActivity, ClientLog, CurrentPlan } from './plan';
 import {
 	cachePlan,
 	cachedPlan,
+	cachedUserId,
 	clearCachedPlan,
 	isOnline,
 	outbox,
@@ -588,11 +589,22 @@ export const api = {
 	 * move name. An empty map clears the row. Follows the runner across devices,
 	 * the way started and skipped do.
 	 */
-	setSessionMoveOverrides: (id: string, overrides: Record<string, string>) =>
-		req<{ ok: boolean; overrides: Record<string, string> }>(
+	setSessionMoveOverrides: async (id: string, overrides: Record<string, string>) => {
+		const res = await req<{ ok: boolean; overrides: Record<string, string> }>(
 			`/plans/sessions/${encodeURIComponent(id)}/moves`,
 			{ method: 'POST', body: JSON.stringify({ overrides }) },
-		),
+		);
+		// Keep the offline plan cache in step, so a reload while offline shows the
+		// swap the runner just saved rather than the plan before it.
+		const userId = cachedUserId();
+		const plan = cachedPlan<CurrentPlan>(userId, lastReportedPlan);
+		if (plan) {
+			const list = (plan.moveOverrides ?? []).filter((e) => e.sessionId !== id);
+			if (Object.keys(overrides).length) list.push({ sessionId: id, overrides });
+			cachePlan(userId, { ...plan, moveOverrides: list });
+		}
+		return res;
+	},
 
 	/** Save the runner's own note for a session, or clear it with an empty string. */
 	setSessionNotes: (id: string, notes: string) =>

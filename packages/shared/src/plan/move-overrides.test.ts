@@ -75,6 +75,37 @@ describe('applyMoveOverride', () => {
 		const rest = { label: 'Rest', durationSec: 60 };
 		expect(applyMoveOverride(rest, override)).toBe(rest);
 	});
+
+	it('rewrites a library move that carries no machine but a known label', () => {
+		const step: { kind: 'work'; label: string; reps: number; machine?: string } = {
+			kind: 'work',
+			label: 'Plank',
+			reps: 10,
+		};
+		const next = applyMoveOverride(step, { Plank: 'Goblet squat' });
+		expect(next.label).toBe('Goblet squat');
+		expect(next.machine).toBe('Goblet squat');
+	});
+
+	it('drops the old move cue when a move is replaced', () => {
+		const step = {
+			kind: 'work' as const,
+			label: 'Leg press',
+			machine: 'Leg press',
+			note: 'Feel it in the quadriceps, glutes.',
+		};
+		expect(applyMoveOverride(step, override).note).toBeUndefined();
+	});
+
+	it('keeps the cue on a step the runner did not swap', () => {
+		const step = {
+			kind: 'work' as const,
+			label: 'Leg curl',
+			machine: 'Leg curl',
+			note: 'Feel it in the hamstrings.',
+		};
+		expect(applyMoveOverride(step, override).note).toBe('Feel it in the hamstrings.');
+	});
 });
 
 describe('applyMoveOverrides', () => {
@@ -94,6 +125,40 @@ describe('applyMoveOverrides', () => {
 		const w = workout();
 		expect(applyMoveOverrides(w, {})).toBe(w);
 		expect(applyMoveOverrides(w, null)).toBe(w);
+	});
+
+	it('lifts the rest after a plyometric replacement to the 90-second floor', () => {
+		const w: StructuredWorkout = {
+			blocks: [
+				{
+					repeat: 1,
+					label: 'Circuit',
+					steps: [
+						{ kind: 'work', label: 'Leg press', machine: 'Leg press', sets: 1, reps: 10 },
+						{ kind: 'rest', label: 'Rest', durationSec: 45 },
+					],
+				},
+			],
+		};
+		const next = applyMoveOverrides(w, { 'Leg press': 'Jump squat' });
+		expect(next.blocks[0]!.steps[1]!.durationSec).toBe(90);
+	});
+
+	it('leaves an ordinary rest unchanged after a non-plyometric swap', () => {
+		const w: StructuredWorkout = {
+			blocks: [
+				{
+					repeat: 1,
+					label: 'Circuit',
+					steps: [
+						{ kind: 'work', label: 'Leg press', machine: 'Leg press', sets: 1, reps: 10 },
+						{ kind: 'rest', label: 'Rest', durationSec: 45 },
+					],
+				},
+			],
+		};
+		const next = applyMoveOverrides(w, override);
+		expect(next.blocks[0]!.steps[1]!.durationSec).toBe(45);
 	});
 });
 

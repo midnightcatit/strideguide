@@ -56,13 +56,16 @@
 		const ov = getMoveOverrides(session.id);
 		return (session.prescription?.blocks ?? []).map((m) => {
 			const name = resolveMoveName(m.machine, ov);
+			const swapped = name !== m.machine;
 			const advice = loadAdviceFor(name);
 			const seed = advice.weightKg != null ? displayWeight(advice.weightKg) : 0;
 			return {
 				machine: name,
 				sets: (m.sets?.length ? m.sets : [{ reps: 10, weightKg: 0 }]).map((s) => ({
 					reps: s.reps,
-					weightKg: s.weightKg || seed,
+					// A swapped move starts from its own advice, not the prescribed
+					// move's load; an unchanged move keeps its prescribed weight.
+					weightKg: swapped ? seed : s.weightKg || seed,
 				})),
 			};
 		});

@@ -40,6 +40,17 @@
 	/** The move chosen for the plan, waiting on the confirm. */
 	let pending = $state<string | null>(null);
 
+	// The sheet stays mounted between moves, so a plan choice from the last move
+	// must not carry into the next: clear it whenever the sheet opens or closes.
+	let wasOpen = false;
+	$effect(() => {
+		if (open !== wasOpen) {
+			wasOpen = open;
+			planMode = false;
+			pending = null;
+		}
+	});
+
 	const alternates = $derived(alternateMoves(current, items, machines, 3));
 
 	const PATTERN_LABEL: Record<string, string> = {
@@ -137,8 +148,8 @@
 						</p>
 						<p class="mt-1 text-xs leading-relaxed text-signal-ink">
 							{pending
-								? 'Future strength sessions in your plan will use it. This one changes now.'
-								: 'Pick a move below and your plan is rebuilt to use it ahead.'}
+								? 'Future strength sessions will lean toward it when it fits. This one changes now.'
+								: 'Pick a move below and your plan will lean toward it ahead.'}
 						</p>
 						{#if pending}
 							<div class="mt-3 flex gap-2">
@@ -202,7 +213,7 @@
 					>
 						Use this from now on
 					</button>
-					<p class="mt-1 text-xs text-steel">Changes your plan, so future strength sessions use it too.</p>
+					<p class="mt-1 text-xs text-steel">Your plan leans toward it, so future strength sessions prefer it when it fits.</p>
 				{/if}
 
 				<button
