@@ -2,24 +2,27 @@
 	import { onMount, untrack } from 'svelte';
 	import { formatClock } from '@strideguide/shared/units';
 	import type { SessionWhy } from '@strideguide/shared';
-	import { SHORT_WHY, findDrill, findMove, mediaForMove, exerciseImageForName, withRestCards, type MachineExercise } from '@strideguide/shared/plan';
+	import { SHORT_WHY, findDrill, findMove, mediaForMove, exerciseImageForName, moveAvailable, resolveMoveName, withRestCards, type MachineExercise } from '@strideguide/shared/plan';
 	import { api } from '$lib/api';
 	import EyeIcon from 'phosphor-svelte/lib/EyeIcon';
 	import NotePencilIcon from 'phosphor-svelte/lib/NotePencilIcon';
 	import ArrowCounterClockwiseIcon from 'phosphor-svelte/lib/ArrowCounterClockwiseIcon';
 	import SkipForwardIcon from 'phosphor-svelte/lib/SkipForwardIcon';
-	import { collapseRests, type ClientBlock, type ClientLog, type ClientSession, type ClientStep } from '$lib/plan';
+	import SwapIcon from 'phosphor-svelte/lib/SwapIcon';
+	import { collapseRests, localIso, type ClientBlock, type ClientLog, type ClientSession, type ClientStep } from '$lib/plan';
 	import { fmtDistance, fmtPaceBand, fmtStepDistance, sessionLabel } from '$lib/prefs.svelte';
 	import IntensityLadder from '$lib/components/IntensityLadder.svelte';
 	import InfoButton from '$lib/components/InfoButton.svelte';
 	import ExerciseDetail from '$lib/components/ExerciseDetail.svelte';
 	import PreviewSheet from '$lib/components/PreviewSheet.svelte';
 	import NotesSheet from '$lib/components/NotesSheet.svelte';
+	import MoveSwapSheet from '$lib/components/MoveSwapSheet.svelte';
 	import { mergeSessionWhy } from '$lib/sessionWhy';
 	import { loadAdviceNote } from '$lib/strengthLoad';
 	import { isStarted } from '$lib/started.svelte';
-	import { store, weekForSession, planProfileName } from '$lib/planStore.svelte';
-	import { prefs } from '$lib/prefs.svelte';
+	import { store, weekForSession, planProfileName, reloadPlan } from '$lib/planStore.svelte';
+	import { prefs, setFavoriteMachines } from '$lib/prefs.svelte';
+	import { getMoveOverrides, setMoveOverride } from '$lib/moveOverrides.svelte';
 	import { modal } from '$lib/actions';
 
 	let {
@@ -281,15 +284,57 @@
 
 	const visibleRows = $derived(showAllRows ? rows : rows.slice(0, 5));
 
-	/** Machines in the order they appear in the workout. */
+	/** This session's move swaps, keyed by the prescribed move name. */
+	const ov = $derived(getMoveOverrides(session.id));
+	/** The move to show for a prescribed move: its swap when the runner made one. */
+	function shown(name: string): string {
+		return resolveMoveName(name, ov);
+	}
+	/** A strength move the row names, or undefined for a drill, a run or a set label. */
+	function rowMove(label: string): MachineExercise | undefined {
+		return findMove(shown(label));
+	}
+	/** True when the runner's kit cannot do the move a row now shows. */
+	function moveDisabled(label: string): boolean {
+		const m = findMove(shown(label));
+		return !!m && !moveAvailable(m, prefs.equipmentItems, prefs.machineItems);
+	}
+
+	let swapSlot = $state<string | null>(null);
+	/** The prescribed move the open sheet is replacing, shown under its swap. */
+	const swapCurrent = $derived(swapSlot ? shown(swapSlot) : '');
+	/** Swap the move for this session only. */
+	function pickThisTime(name: string) {
+		if (swapSlot) setMoveOverride(session.id, swapSlot, name);
+	}
+	/** Swap the move and rewrite the plan, so future strength sessions use it too. */
+	async function pickFromNowOn(name: string) {
+		if (swapSlot) setMoveOverride(session.id, swapSlot, name);
+		try {
+			const favorites = prefs.favoriteMachines ?? [];
+			if (!favorites.includes(name)) void setFavoriteMachines([...favorites, name]);
+			await api.adaptPlan({ preferMove: name, today: localIso(new Date()) });
+			await reloadPlan();
+		} catch {
+			// The swap still stands for this session; the plan rebuild can be retried.
+		}
+	}
+
+	/** Machines in the order they appear in the workout, under this session's swaps. */
 	const machines = $derived.by<MachineExercise[]>(() => {
-		const names: string[] = [];
+		const seen = new Set<string>();
+		const out: MachineExercise[] = [];
 		for (const block of workout?.blocks ?? []) {
 			for (const s of block.steps) {
-				if (s.machine && !names.includes(s.machine)) names.push(s.machine);
+				if (!s.machine) continue;
+				const name = shown(s.machine);
+				if (seen.has(name)) continue;
+				seen.add(name);
+				const m = findMove(name);
+				if (m) out.push(m);
 			}
 		}
-		return names.map((n) => findMove(n)).filter((m): m is MachineExercise => !!m);
+		return out;
 	});
 
 	function sourceHref(doiUrl?: string): string | undefined {
@@ -513,22 +558,41 @@
 					{/snippet}
 					<ol class="mt-2 space-y-1.5">
 						{#each visibleRows as row, i (i)}
-							{@const info = rowInfo(row.label)}
-							{@const detail = stepDetail(row.label)}
-							{@const adviceNote = loadAdviceNote(row.label)}
+							{@const label = shown(row.label)}
+							{@const move = rowMove(row.label)}
+							{@const info = rowInfo(label)}
+							{@const detail = stepDetail(label)}
+							{@const adviceNote = loadAdviceNote(label)}
 							<li>
-								<button
-									type="button"
-									onclick={() => (openRow = openRow === `r${i}` ? null : `r${i}`)}
-									aria-expanded={openRow === `r${i}`}
-									class="flex w-full items-center justify-between gap-3 rounded-lg border border-hairline px-3 py-3 text-left text-base hover:border-signal-ink hover:bg-sunken"
-								>
-									<span class="truncate font-medium">{row.label}</span>
-									<span class="flex shrink-0 items-baseline gap-3">
-										<span class="tabular text-sm text-steel">{row.target}</span>
-										<span class="tabular text-sm text-steel" aria-hidden="true">{openRow === `r${i}` ? '−' : '+'}</span>
-									</span>
-								</button>
+								<div class="flex items-stretch gap-1">
+									<button
+										type="button"
+										onclick={() => (openRow = openRow === `r${i}` ? null : `r${i}`)}
+										aria-expanded={openRow === `r${i}`}
+										class="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-lg border border-hairline px-3 py-3 text-left text-base hover:border-signal-ink hover:bg-sunken"
+									>
+										<span class="truncate font-medium">{label}</span>
+										<span class="flex shrink-0 items-baseline gap-3">
+											<span class="tabular text-sm text-steel">{row.target}</span>
+											<span class="tabular text-sm text-steel" aria-hidden="true">{openRow === `r${i}` ? '−' : '+'}</span>
+										</span>
+									</button>
+									{#if move}
+										<button
+											type="button"
+											onclick={() => (swapSlot = row.label)}
+											aria-label="Alternatives for {label}"
+											class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-hairline text-steel hover:border-signal-ink hover:text-signal-ink"
+										>
+											<SwapIcon class="h-5 w-5" aria-hidden="true" />
+										</button>
+									{/if}
+								</div>
+								{#if move && moveDisabled(row.label)}
+									<p class="px-3 pt-1 text-xs leading-relaxed text-steel">
+										You do not have this today. <button type="button" onclick={() => (swapSlot = row.label)} class="tap-target text-signal-ink hover:underline">Pick another move</button>
+									</p>
+								{/if}
 								{#if adviceNote}
 									<p class="px-3 pt-1 text-xs leading-relaxed text-steel">{adviceNote}</p>
 								{/if}
@@ -544,22 +608,41 @@
 								{#if row.sub}
 									<ul class="mt-2 space-y-1 pl-3 text-sm">
 										{#each row.sub as s, si (si)}
-											{@const sinfo = rowInfo(s.label)}
-											{@const sdetail = stepDetail(s.label)}
-											{@const sAdvice = loadAdviceNote(s.label)}
+											{@const slabel = shown(s.label)}
+											{@const smove = rowMove(s.label)}
+											{@const sinfo = rowInfo(slabel)}
+											{@const sdetail = stepDetail(slabel)}
+											{@const sAdvice = loadAdviceNote(slabel)}
 											<li>
-												<button
-													type="button"
-													onclick={() => (openRow = openRow === `s${i}-${si}` ? null : `s${i}-${si}`)}
-													aria-expanded={openRow === `s${i}-${si}`}
-													class="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border border-hairline px-3 py-2 text-left hover:border-signal-ink hover:bg-sunken"
-												>
-													<span class="truncate">{s.label}</span>
-													<span class="flex shrink-0 items-baseline gap-3">
-														<span class="tabular text-steel">{s.target}</span>
-														<span class="tabular text-steel" aria-hidden="true">{openRow === `s${i}-${si}` ? '−' : '+'}</span>
-													</span>
-												</button>
+												<div class="flex items-stretch gap-1">
+													<button
+														type="button"
+														onclick={() => (openRow = openRow === `s${i}-${si}` ? null : `s${i}-${si}`)}
+														aria-expanded={openRow === `s${i}-${si}`}
+														class="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3 rounded-lg border border-hairline px-3 py-2 text-left hover:border-signal-ink hover:bg-sunken"
+													>
+														<span class="truncate">{slabel}</span>
+														<span class="flex shrink-0 items-baseline gap-3">
+															<span class="tabular text-steel">{s.target}</span>
+															<span class="tabular text-steel" aria-hidden="true">{openRow === `s${i}-${si}` ? '−' : '+'}</span>
+														</span>
+													</button>
+													{#if smove}
+														<button
+															type="button"
+															onclick={() => (swapSlot = s.label)}
+															aria-label="Alternatives for {slabel}"
+															class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-hairline text-steel hover:border-signal-ink hover:text-signal-ink"
+														>
+															<SwapIcon class="h-5 w-5" aria-hidden="true" />
+														</button>
+													{/if}
+												</div>
+												{#if smove && moveDisabled(s.label)}
+													<p class="px-3 pt-1 text-xs leading-relaxed text-steel">
+														You do not have this today. <button type="button" onclick={() => (swapSlot = s.label)} class="tap-target text-signal-ink hover:underline">Pick another move</button>
+													</p>
+												{/if}
 												{#if sAdvice}
 													<p class="px-3 pt-1 text-xs leading-relaxed text-steel">{sAdvice}</p>
 												{/if}
@@ -666,5 +749,17 @@
 		session={session}
 		onSaved={(notes) => (savedNote = notes)}
 		onClose={() => (showNotes = false)}
+	/>
+
+	<!-- The swap sheet opens from a strength move's Alternatives control. The
+	     primary pick swaps this session; the secondary one rewrites the plan. -->
+	<MoveSwapSheet
+		open={swapSlot != null}
+		current={swapCurrent}
+		items={prefs.equipmentItems}
+		machines={prefs.machineItems}
+		onPick={pickThisTime}
+		onPickFromNowOn={pickFromNowOn}
+		onClose={() => (swapSlot = null)}
 	/>
 </div>

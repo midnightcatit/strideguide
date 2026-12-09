@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import PauseIcon from 'phosphor-svelte/lib/PauseIcon';
 	import PlayIcon from 'phosphor-svelte/lib/PlayIcon';
-	import { findDrill, findMove, mediaForMove, withRestCards } from '@strideguide/shared/plan';
+	import { findDrill, findMove, mediaForMove, withRestCards, applyMoveOverrides } from '@strideguide/shared/plan';
 	import { onMount, onDestroy } from 'svelte';
 	import { expandSteps, type ClientSession, type ClientStep } from '$lib/plan';
 	import { fmtPaceBand, fmtStepDistance, prefs, sessionLabel, setAutoAdvance, setCountdownEnabled } from '$lib/prefs.svelte';
@@ -12,6 +12,7 @@
 	import ConfirmSheet from '$lib/components/ConfirmSheet.svelte';
 	import { markStarted } from '$lib/started.svelte';
 	import { getProgress, setProgress } from '$lib/sessionProgress.svelte';
+	import { getMoveOverrides } from '$lib/moveOverrides.svelte';
 
 	let {
 		session,
@@ -52,8 +53,13 @@
 
 	const countdownFrom = () => countdownSeconds(prefs);
 
-	const rawWorkout = $derived(session.prescription?.workout);
-	const workout = $derived(withRestCards(rawWorkout));
+	// The workout the player walks: any move the runner swapped for this session
+	// is shown under its chosen name, so the player matches the drill-in.
+	const resolved = $derived.by(() => {
+		const w = session.prescription?.workout;
+		return w ? applyMoveOverrides(w, getMoveOverrides(session.id)) : w;
+	});
+	const workout = $derived(withRestCards(resolved));
 	const expanded = $derived.by(() => {
 		const instances: Instance[] = [];
 		const rows: StepRow[] = [];
@@ -300,7 +306,7 @@
 			// number of steps. A save from before the rest cards existed has no
 			// count, so it is trusted only when this session gained no rest cards,
 			// which is the case where its layout did not change.
-			const sameLayout = saved.steps != null ? saved.steps === instances.length : workout === rawWorkout;
+			const sameLayout = saved.steps != null ? saved.steps === instances.length : workout === resolved;
 			if (sameLayout) {
 				idx = saved.idx;
 				elapsed = saved.elapsed ?? 0;

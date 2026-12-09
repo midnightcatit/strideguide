@@ -95,6 +95,10 @@ export const ACCOUNT_DELETES: Record<string, AccountDeleteRunner> = {
 		db.delete(schema.healthDaily).where(eq(schema.healthDaily.userId, userId)),
 	session_states: (db, userId) =>
 		db.delete(schema.sessionStates).where(eq(schema.sessionStates.userId, userId)),
+	session_move_overrides: (db, userId) =>
+		db
+			.delete(schema.sessionMoveOverrides)
+			.where(eq(schema.sessionMoveOverrides.userId, userId)),
 	// Cached manual-sync results are keyed by connection id, which is not a user
 	// column. Clear them here, before the connections rows go away and their ids
 	// are no longer discoverable.
