@@ -2,7 +2,6 @@
 import type { CustomWorkout, CustomWorkoutDraft, GoalProfileData } from '@strideguide/shared';
 import type { Prefs } from '@strideguide/shared/units';
 import type { RecoverySignal, HealthDay, StretchPart, StrengthFocusChoice, WeekTemplate } from '@strideguide/shared/plan';
-import type { SessionWhy } from '@strideguide/shared';
 import type { ClientActivity, ClientLog, CurrentPlan } from './plan';
 import {
 	cachePlan,
@@ -532,19 +531,6 @@ export const api = {
 			clearCachedPlan();
 			lastReportedPlan = null;
 			return res;
-		}),
-
-	/**
-	 * Write the model's reason for the sessions the runner just opened, in one
-	 * batch, and cache them. The opening weeks are written at creation; the rest
-	 * are written here on demand. Returns the cached reason for every session asked
-	 * about, so the caller shows the model's wording where it landed and the
-	 * engine's structural why otherwise.
-	 */
-	generateSessionWhys: (sessionIds: string[]) =>
-		req<{ whys: { sessionId: string; whyText: SessionWhy | null }[] }>('/plans/why', {
-			method: 'POST',
-			body: JSON.stringify({ sessionIds }),
 		}),
 
 	/** Add a library workout to a day, or remove one the user added. */
