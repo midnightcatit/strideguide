@@ -491,7 +491,7 @@ VO2 max. These use named session families rather than branded names, like Runna.
   two guessed URLs), so this is recorded as **not found / not verified** rather
   than asserted; do not treat the categories above as his published wording.
 
-**Inference.** The three agree on the substance: a pattern taxonomy (squat, hinge,
+**Inference.** The two substantiated sources, Runna and our corpus, agree on the substance: a pattern taxonomy (squat, hinge,
 lunge, push, pull, core, calves, hips, power), compound before isolation, lower
 body first, and strength framed by its running purpose. Our engine's pattern
 spine (catalog.ts `LOWER_SPINE` plus push, pull, core) is already this taxonomy in
@@ -555,11 +555,11 @@ re-derivation.
 **Reconciliation with our own corpus.** Runna's session set is almost a superset
 of ours. Our engine's archetypes are easy, long, tempo, interval, hills,
 race-pace, threshold, strides and fartlek (`engine.ts`, the `TITLE` map and the
-hard-session test lists). Runna adds: (a) the *recovery run* as a named session
-(ours folds it into easy, which wave 6 supports: easy paced between hard days);
-(b) the *time trial* as a 5k benchmark session; and (c) *sub-types of the long
-run* (unstructured, progression, blocks, race pace), where our long run is
-currently plain easy. The strength model is the bigger difference: Runna names
+hard-session test lists). Runna adds: (a) the *time trial* as a 5k benchmark
+session, and (b) *sub-types of the long run* (unstructured, progression, blocks,
+race pace), where our long run is currently plain easy. Its recovery run is not
+an addition: our engine already names a recovery archetype. The strength model is
+the bigger difference: Runna names
 three session types and distributes them by goal and count, while our engine
 keeps one full-body session with a lean. Wave-7/17a already argues our shape is
 the better-supported one at two to three sessions a week; the two are not in
@@ -662,7 +662,7 @@ categories, and keep one lower-body spine in every session:
 
 The emphasis split, matching Runna's "Running focus" and wave-7/17a: with two
 sessions a week, both lean legs and hips; with three, two lean legs and hips and
-one leans upper body and core; every session keeps the lower-body spine. This is
+one leans upper body and core; every training session keeps the lower-body spine. This is
 Runna's "Legs and Core" and "Upper Body" and "Full Body" expressed as a lean
 rather than three separate session types, which is the shape our engine already
 uses and the shape the frequency evidence supports.
