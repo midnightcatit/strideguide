@@ -12,6 +12,7 @@
 	import { api, type ConnectionStatus } from '$lib/api';
 	import { formatIsoDay } from '$lib/plan';
 	import { vitalsSummaryLine } from '$lib/vitals';
+	import { shouldAdoptStoredDraft } from '$lib/settingsDraft';
 	import type { HealthDay } from '@strideguide/shared/plan';
 
 	// The linked-device state comes from the server, not from a value captured at
@@ -114,9 +115,22 @@
 	const saved = $derived(readDraft());
 	const dirty = $derived(!same(draft, saved));
 
+	let saving = $state(false);
+	// Set when a save fails, so the bar can show a message and the runner can retry.
+	let saveError = $state(false);
+
+	// Adopt stored prefs only while the draft is untouched and no save is in
+	// progress. A save writes stored prefs field by field before it finishes, so
+	// without the guard a value that lands mid-save would replace a newer edit
+	// whenever that edit happens to match the seed again.
 	$effect(() => {
 		const s = saved;
-		if (untrack(() => same(draft, seeded))) {
+		if (
+			shouldAdoptStoredDraft({
+				saving,
+				draftUnchangedSinceSeed: untrack(() => same(draft, seeded)),
+			})
+		) {
 			draft = clone(s);
 			seeded = clone(s);
 		}
@@ -134,10 +148,6 @@
 			reading: synced,
 		}),
 	);
-
-	let saving = $state(false);
-	// Set when a save fails, so the bar can show a message and the runner can retry.
-	let saveError = $state(false);
 
 	function discard() {
 		const s = readDraft();
