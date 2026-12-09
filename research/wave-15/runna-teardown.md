@@ -81,6 +81,14 @@ Two limits are worth stating up front, because they shape what can be claimed:
   proper-distance, and a set of small generators). They split cleanly into
   "encode a named coach's plan" (Higdon, Pfitzinger, Daniels, FIRST) and "encode
   the science" (zoned). None publishes an outcome study.
+- **The adjacent open-source platforms are real but narrow (documented, follow-up).**
+  A follow-up pass covered the self-hosted tools the owner surfaced: OpenAthlete,
+  Coach Watts, RunTrack and UltraCoach. They are platforms (data sync, dashboards,
+  adaptive daily prescriptions), not plan-content sources, so the plan picture
+  stays zoned, Apollo and vtrain. The reusable ideas are OpenAthlete's disruption
+  periods that shift the sessions they cover, and UltraCoach's weekly
+  volume-and-quality budgets with a hard 48-hour quality-spacing interlock. See
+  Section 5.3.
 - **The variety Runna uses is supported in principle, thinner in detail.** Hills,
   strides, fartlek, progression long runs and race-pace work all have a
   defensible basis in our corpus (wave-5/15a), strongest for hills, strides and
@@ -497,6 +505,53 @@ body first, and strength framed by its running purpose. Our engine's pattern
 spine (catalog.ts `LOWER_SPINE` plus push, pull, core) is already this taxonomy in
 code.
 
+### 5.3 Adjacent open-source platforms (follow-up pass)
+
+**Documented**, from a follow-up search on 2026-12-09 after the owner produced a
+list of self-hosted tools. These are platforms (data sync and dashboards), not
+plan engines, so their value is patterns, not plan content.
+
+- **OpenAthlete** ([openathleteorg/openathlete](https://github.com/openathleteorg/openathlete),
+  TypeScript, AGPL-3.0 per its README, 168 stars, active December 2026). The open
+  alternative to TrainingPeaks: a season, week and session calendar with training
+  blocks, A, B and C races, and **illness and travel periods that move the
+  sessions they cover**, week copy and shift with undo, structured workouts sent
+  to a watch, and the training-load formulas in the repository. The reusable idea
+  is the disruption period that shifts the sessions it covers, and the A, B, C
+  race model, neither of which we have. AGPL-3.0, so patterns are safe to learn
+  from but not to copy.
+- **Coach Watts** ([watt-mind/coach](https://github.com/watt-mind/coach),
+  TypeScript, 113 stars, active). A self-hosted AI endurance coach that unifies
+  Strava, Garmin, Whoop, Intervals.icu, Oura, Withings and more, and uses Gemini
+  for workout analysis, daily push-or-rest recommendations from HRV and sleep, and
+  a data-grounded chat. It is the same shape as our coach and readiness work, so
+  its value is confirmation of the pattern, not new session content. Its licence
+  is not published on the repository, so treat it as read-only.
+- **RunTrack** ([Bakar404/RunTrack](https://github.com/Bakar404/RunTrack),
+  JavaScript, MIT per its README, live at bakar404.github.io/RunTrack). A browser
+  planner with no build step and no sign-up: choose 5K, 10K, half or marathon,
+  **pick the days you can run**, and it lays out a week-by-week plan of easy runs,
+  long runs and a taper, with a run log, charts and optional bring-your-own-key
+  AI. It is the closest small project to our own model, and the useful signal is
+  negative: its vocabulary is easy, long and taper only, so it confirms that
+  picking your days is common and that Runna's session variety is the
+  differentiator. MIT, so patterns are safe to borrow.
+- **UltraCoach** ([humanchaos/ultracoach](https://github.com/humanchaos/ultracoach),
+  TypeScript, no licence, 0 stars, last pushed April 2026). A Strava AI coach for
+  mountain ultras whose architecture is the interesting part: **weekly volume and
+  quality budgets rather than day-specific plans**, daily prescriptions from
+  readiness and sleep, and **hard safety interlocks** (a fixed 48 hour quality
+  spacing, sleep gates). Its spacing interlock is the hard-constraint version of
+  the soft nudge we are adding, and its budget model is the alternative to our
+  day-declared template. No licence, so read-only.
+
+**What this changes.** Nothing in Sections 6 or 7: these are platforms, and the
+plan-content picture is still zoned, Apollo and vtrain. It adds one design idea
+worth carrying into our own work (OpenAthlete's disruption periods that shift the
+sessions they cover) and one comparison worth holding (UltraCoach's hard quality
+spacing against our soft nudge, and its budget model against our day-declared
+template).
+
 ## 6. Cross-check against the literature and our corpus
 
 This section reconciles Runna's variety with the running literature and with what
@@ -828,6 +883,13 @@ claim without a method.
       "evidence": "research/wave-5/15a-running-workout-variations.json (Barnes 2013 hills RCT; Barnes and Kilding 2015 economy; Jones and Kirby 2025 resilience; fartlek flagged coaching practice) and research/wave-6/plan-structure.md.",
       "confidence": "medium",
       "citation": { "title": "Running workout variations and session types (wave-5, 15a)", "authors": "Stride Guide research", "year": 2026, "venue": "research/wave-5/15a-running-workout-variations.json", "type": "narrative-review", "doi_or_url": "research/wave-5/15a-running-workout-variations.json", "retrieved_at": "2026-12-09T00:00:00Z" }
+    },
+    {
+      "topic": "adjacent open-source training platforms",
+      "claim": "The self-hosted running tools are platforms, not plan-content sources. OpenAthlete (AGPL-3.0, active) is a season and block calendar with A, B and C races and illness or travel periods that move the sessions they cover, plus structured workouts sent to a watch. Coach Watts (licence not published) unifies Strava, Garmin, Whoop and others with an AI coach, daily push-or-rest from HRV and sleep, and a data-grounded chat. RunTrack (MIT) is a no-build browser planner that takes the days you can run for a 5K to marathon and lays out easy runs, long runs and a taper, with an easy, long and taper vocabulary only. UltraCoach (no licence) runs weekly volume and quality budgets rather than day-specific plans, with hard safety interlocks (48 hour quality spacing, sleep gates).",
+      "evidence": "Repository READMEs and the GitHub API metadata for openathleteorg/openathlete, watt-mind/coach, Bakar404/RunTrack and humanchaos/ultracoach, retrieved 2026-12-09.",
+      "confidence": "high",
+      "citation": { "title": "OpenAthlete", "authors": "OpenAthlete", "year": 2026, "venue": "github.com", "type": "coaching", "doi_or_url": "https://github.com/openathleteorg/openathlete", "retrieved_at": "2026-12-09T00:00:00Z" }
     }
   ],
   "summary_tier_a": "Runna is a rules engine with a fixed session vocabulary inside a flexible week: the runner chooses how many days to run, and Runna fills them with a weekly long run, one to two quality sessions (intervals, tempo, hills, strides; a time trial on the 5k), easy and recovery runs, and optional strength and mobility. It names sessions by what they are (family plus rep plus a terrain, character or phase modifier, for example 'hilly progressive long run', 'tempo 1200', '1km repeats'), and avoids 'threshold' as a name because that is a physiological term. Strength has two goals (Running focus, All-round), three workout types (Legs and Core, Full Body, Upper Body) in a fixed ratio by weekly count, a movement-pattern exercise library, strength before running six hours apart, and a load of about 85 to 95 percent held until form is solid. The open-source field is thin but real (zoned, Apollo, vtrain, training_plan_kit, proper-distance and small generators), and the running-strength taxonomies agree on a compound, pattern-based, lower-body-first structure. The variety Runna uses is literature-consistent (strongest for hills, strides and race pace; thinnest for fartlek and race rehearsal). The note proposes keeping our archetypes, naming the long run by its content, adopting Runna's descriptive naming scheme, and exposing strength as the nine pattern categories under one lower-body-led spine.",
