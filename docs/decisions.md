@@ -10,6 +10,68 @@ out. It cites the file or PR that shows the decision.
 
 ---
 
+## The session why is deterministic, and the reason-rephrase pass is retired
+
+2026-12-09
+
+Decided: the per-session reason is now the engine's deterministic reason alone
+(`whyStructured`), and the model pass that reworded it is retired. The web reads
+`whyStructured` and shows it, adding only the live race line at render: a stale
+race sentence in the stored text is dropped and the current count is phrased from
+the goal's name and target date. The stored `whyText` field is left in place for
+older prescriptions, is never read, and is no longer generated, though the API
+still persists a client-supplied value (see below).
+
+- **The rephrase pass is gone.** `packages/shared/src/plan/why-rephrase.ts` (the
+  prompt, the reply parser and the line gate) and `apps/api/src/lib/session-why.ts`
+  (the batched model call, the store step and the creation and on-demand
+  schedulers) are deleted, with their tests.
+- **Its call sites are removed.** The `why-rephrase` re-export in
+  `packages/shared/src/plan/index.ts`, the `POST /api/plans/why` route and the
+  creation-time `waitUntil` in `apps/api/src/routes/plans.ts`, the web client's
+  `api.generateSessionWhys`, and the on-demand fetch in
+  `apps/web/src/lib/components/SessionDetail.svelte` all go. The pass wrote no
+  `ai_jobs` kind (its failures went to `app_errors`), so nothing is left to clean
+  up there.
+- **`whyText` stays, unread.** No migration drops it: a stored prescription that
+  carries it still validates, and the field is marked superseded in
+  `packages/shared/src/types.ts`, `apps/web/src/lib/plan.ts` and
+  `apps/api/src/lib/prescription-schema.ts`. `apps/web/src/lib/sessionWhy.ts`
+  never reads `whyText`, so a stored `whyText` can never show.
+- **`whyText` is no longer generated, but it can still be persisted.** The retired
+  pass wrote it and is gone, so the engine does not produce it now. `POST /preview`
+  still accepts `whyText` in a session prescription (`prescriptionSchema` in
+  `apps/api/src/lib/prescription-schema.ts`), and `replaceWeekOneSessions` in
+  `apps/api/src/routes/plans.ts` saves that prescription verbatim, so a
+  client-supplied value can reach the stored session. That is persistence, not
+  generation, and nothing reads it back.
+- **The week paragraph is untouched.** The Progress > Plan week narration is a
+  different surface and stays model-written.
+
+Why: the owner found the model-written session reason unhelpful, and the
+deterministic reason already says the useful thing. The engine decides and the
+model narrates; where the narration added nothing over the engine's own line, the
+extra model call, gate and stored field were cost with no payoff. The week
+paragraph still earns its model call, so it stays.
+
+Rules out: a session reason that prefers stored model text over the engine's own;
+any model call, prompt or gate for the session reason; and dropping the stored
+`whyText` field in a migration.
+
+Supersedes the session-why parts of "The why and week narration passes were
+losing their model text, so the pass, the prompt and the gate were fixed"
+(2026-11-30) and "The week paragraph and the session why are written from the
+plan's own data, and the session whys are written on demand" (2026-11-29). The
+week-paragraph decisions in both entries hold.
+
+See `apps/web/src/lib/sessionWhy.ts`, `apps/api/src/routes/plans.ts`,
+`apps/web/src/lib/components/SessionDetail.svelte`,
+`packages/shared/src/plan/index.ts`, `SYSTEM.md`, `docs/system/graph.json`, and
+the deleted `packages/shared/src/plan/why-rephrase.ts` and
+`apps/api/src/lib/session-why.ts`. Test: `apps/web/src/lib/sessionWhy.test.ts`.
+
+---
+
 ## The coach refuses dangerous requests by rule, and states its scope in plain words
 
 2026-12-09

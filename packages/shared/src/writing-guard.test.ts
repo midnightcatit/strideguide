@@ -31,8 +31,8 @@ import { describe, expect, it } from 'vitest';
  *     indirectly, so the scan cannot tie the prompt back to a named import. It
  *     checks the marker is present, not that the reply is used correctly.
  *   - A path that imports any symbol from a module which itself carries the
- *     rules (for example another export of why-rephrase.ts). The marker is found
- *     in the imported module and the path is treated as covered.
+ *     rules (for example another export of a shared prompt module). The marker
+ *     is found in the imported module and the path is treated as covered.
  */
 
 /** The repo root: this file lives at packages/shared/src/writing-guard.test.ts. */
@@ -204,26 +204,26 @@ describe('the writing-rules guard covers every prose path', () => {
 		];
 		expect(audit(good)).toEqual([]);
 
-		// A prose file that delegates to a named builder carries both through it,
-		// which is how apps/api/src/lib/session-why.ts reaches the shared builder.
+		// A prose file that delegates to a named builder carries both through it:
+		// the builder's markers count for the file that calls it.
 		const delegated: SourceFile[] = [
 			{
-				path: 'packages/shared/src/plan/why-rephrase.ts',
+				path: 'apps/api/src/lib/new-prompt.ts',
 				text:
-					'export function buildWhyRephrasePrompt() {\n' +
-					"	return `${WRITING_RULES}\n\nReword the notes.`;\n" +
+					'export function buildNotePrompt() {\n' +
+					"	return `${WRITING_RULES}\n\nWrite the note.`;\n" +
 					'}\n' +
-					'export function gateReason(candidate) {\n' +
+					'export function gateNote(candidate) {\n' +
 					'	return sanitizeText(candidate);\n' +
 					'}\n',
 			},
 			{
 				path: 'apps/api/src/lib/new-prose.ts',
 				text:
-					"import { buildWhyRephrasePrompt, gateReason } from '@strideguide/shared/plan';\n" +
+					"import { buildNotePrompt, gateNote } from './new-prompt';\n" +
 					"import { runAi } from './ai';\n" +
-					'const { system, user } = buildWhyRephrasePrompt();\n' +
-					'gateReason(system);\n' +
+					'const { system, user } = buildNotePrompt();\n' +
+					'gateNote(system);\n' +
 					"await runAi(env, [{ role: 'system', content: system }, { role: 'user', content: user }]);\n",
 			},
 		];

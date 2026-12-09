@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mergeSessionWhy, sessionWhyLine } from './sessionWhy';
 
 describe('mergeSessionWhy', () => {
-	it('prefers the model wording part by part and keeps the deterministic rest', () => {
+	it('shows the deterministic reason and ignores any stored model wording', () => {
 		const merged = mergeSessionWhy({
 			whyStructured: {
 				role: 'Easy role',
@@ -12,18 +12,17 @@ describe('mergeSessionWhy', () => {
 			whyText: { role: 'Model role', dayReason: 'Model day' },
 		});
 		expect(merged).toEqual({
-			role: 'Model role',
-			dayReason: 'Model day',
+			role: 'Easy role',
+			dayReason: 'Deterministic day',
 			planContext: 'Deterministic plan',
 		});
 	});
 
-	it('returns only the model wording when there is no deterministic reason', () => {
-		const merged = mergeSessionWhy({ whyText: { role: 'Model role' } });
-		expect(merged).toEqual({ role: 'Model role' });
+	it('ignores the model wording when there is no deterministic reason', () => {
+		expect(mergeSessionWhy({ whyText: { role: 'Model role' } })).toBeNull();
 	});
 
-	it('returns only the deterministic reason when no model wording passed the gate', () => {
+	it('returns only the deterministic reason when no model wording was stored', () => {
 		const merged = mergeSessionWhy({
 			whyStructured: { role: 'Deterministic role', dayReason: 'Deterministic day' },
 		});
@@ -69,13 +68,13 @@ describe('mergeSessionWhy and the live race line', () => {
 });
 
 describe('sessionWhyLine', () => {
-	it('takes the first structured part, model wording first', () => {
+	it('takes the deterministic role, ignoring any stored model wording', () => {
 		expect(
 			sessionWhyLine({
-				whyStructured: { dayReason: 'Deterministic day' },
+				whyStructured: { role: 'Deterministic role', dayReason: 'Deterministic day' },
 				whyText: { role: 'Model role' },
 			}),
-		).toBe('Model role');
+		).toBe('Deterministic role');
 	});
 
 	it('falls back to the day reason, then the static amount note', () => {

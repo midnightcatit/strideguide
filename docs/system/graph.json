@@ -47,13 +47,6 @@
 				"links": [{ "kind": "code", "label": "schema.ts", "href": "packages/shared/src/db/schema.ts" }]
 			},
 			{
-				"id": "reason",
-				"label": "Reason pass",
-				"kind": "module",
-				"note": "Rewords each session's reason after the plan is saved, in the background, and keeps the deterministic reason as the fallback.",
-				"links": [{ "kind": "code", "label": "session-why.ts", "href": "apps/api/src/lib/session-why.ts" }]
-			},
-			{
 				"id": "load",
 				"label": "Load model",
 				"kind": "module",
@@ -85,7 +78,6 @@
 				"label": "typed intents, applied inside the engine's bounds"
 			},
 			{ "from": "engine", "to": "store", "label": "writes goal, plan, weeks and sessions" },
-			{ "from": "store", "to": "reason", "label": "rewords reasons after the save" },
 			{ "from": "engine", "to": "load", "label": "plan and logs, in shadow" },
 			{ "from": "shape", "to": "adapt", "label": "AI shapes" },
 			{ "from": "load", "to": "adapt", "label": "the load read" },
@@ -349,23 +341,7 @@
 			"computes": "Each session's and week's reason from the plan's own decisions, with no invented numbers.",
 			"mayDecide": "Which true sentences to include. A fact the plan does not carry is left out.",
 			"href": "packages/shared/src/plan/why.ts",
-			"guardedBy": ["packages/shared/src/plan/why-rephrase.test.ts"]
-		},
-		{
-			"id": "why-rephrase",
-			"label": "Reason rephrase gate",
-			"computes": "A gate that keeps a reworded reason only when it adds no number the deterministic reason did not have.",
-			"mayDecide": "Whether a reworded line is kept or dropped.",
-			"href": "packages/shared/src/plan/why-rephrase.ts",
-			"guardedBy": ["packages/shared/src/plan/why-rephrase.test.ts"]
-		},
-		{
-			"id": "session-why",
-			"label": "Session reason pass",
-			"computes": "The batched model call that rewords session reasons after a plan is saved, and the store step.",
-			"mayDecide": "Nothing about the plan. It replaces a reason's text only when the gate keeps it.",
-			"href": "apps/api/src/lib/session-why.ts",
-			"guardedBy": ["apps/api/src/lib/session-why.test.ts"]
+			"guardedBy": ["packages/shared/src/plan/why.test.ts"]
 		},
 		{
 			"id": "adapt",
