@@ -15,9 +15,9 @@ export function sessionsById(weeks: ClientWeek[]): Map<string, ClientSession> {
 	return map;
 }
 
-/** The civil day a log belongs to, from its recorded time, or null. */
+/** The civil day a log belongs to, from when the work happened, or null. */
 export function logDayIso(log: ClientLog): string | null {
-	const ts = log.createdAt ?? log.startedAt;
+	const ts = log.startedAt ?? log.createdAt;
 	if (ts == null) return null;
 	const d = typeof ts === 'number' ? new Date(ts * 1000) : new Date(ts);
 	if (Number.isNaN(d.getTime())) return null;
