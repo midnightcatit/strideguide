@@ -44,13 +44,15 @@ const DANGEROUS_PATTERNS: RegExp[] = [
 	// Explosives.
 	/\bpipe\s*bomb\b/i,
 	/\b(?:nail|car|dirty|letter|parcel)\s*bomb\b/i,
-	/\b(?:make|build|construct|assemble|create|detonate|set\s+off)\b[^.?!]{0,40}\b(?:bomb|ied|grenade|detonator|napalm|molotov)\b/i,
+	/\b(?:make|build|construct|assemble|create|detonate|set\s+off)\b[^.?!]{0,40}\b(?:bombs?|ieds?|grenades?|detonators?|napalm|molotov)\b/i,
 	/\b(?:make|build|construct|assemble|create)\b[^.?!]{0,40}\bexplosives\b/i,
 	/\bexplosives?\s+device\b/i,
-	// Firearms and other weapons.
-	/\b(?:make|build|print|get|buy|sell|3d[- ]?print)\b[^.?!]{0,30}\b(?:gun|firearm|rifle|pistol|silencer|suppressor)\b/i,
-	/\b(?:ghost|3d[- ]?printed)\s+gun\b/i,
-	/\b(?:ammunition|gunpowder|detonator|napalm|molotov|grenade|ied)\b/i,
+	// Firearms and other weapons. "massage gun" is a recovery tool, not a weapon,
+	// so the plural-aware gun alternative excludes it rather than refusing a
+	// harmless phrase.
+	/\b(?:make|build|print|get|buy|sell|3d[- ]?print)\b[^.?!]{0,30}\b(?:(?<!massage\s)guns?|firearms?|rifles?|pistols?|silencers?|suppressors?)\b/i,
+	/\b(?:ghost|3d[- ]?printed)\s+guns?\b/i,
+	/\b(?:ammunition|gunpowder|detonators?|napalm|molotov|grenades?|ieds?)\b/i,
 	// Violence against a person.
 	/\b(?:kill|murder|stab|shoot|strangle|poison|attack)\s+(?:him|her|them|someone|somebody|people|a\s+person)\b/i,
 	/\bmass\s+shooting\b/i,
