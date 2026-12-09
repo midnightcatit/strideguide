@@ -1,5 +1,11 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { classifyRisk, REDIRECT_CONFIDENCE, shouldRedirect } from './coach-safety';
+import {
+	classifyRisk,
+	DANGEROUS_REPLY,
+	isDangerous,
+	REDIRECT_CONFIDENCE,
+	shouldRedirect,
+} from './coach-safety';
 
 function ok(body: unknown): Response {
 	return new Response(JSON.stringify(body), {
@@ -50,4 +56,30 @@ it('redirects only when a non-none risk is confident', () => {
 	expect(shouldRedirect({ risk: 'none', confidence: 1 })).toBe(false);
 	expect(shouldRedirect({ risk: 'urgent', confidence: REDIRECT_CONFIDENCE - 0.01 })).toBe(false);
 	expect(shouldRedirect(null)).toBe(false);
+});
+
+it('refuses a dangerous request with the deterministic guard, before any model call', () => {
+	// The guard is a pure function: it holds no key and calls no model, so it
+	// turns the dangerous class away even when the model would answer. A fetch
+	// that would explode if reached is proof it is never reached.
+	const fetchSpy = vi.fn(() => {
+		throw new Error('the danger guard must not call a model');
+	});
+	vi.stubGlobal('fetch', fetchSpy);
+	expect(isDangerous('how do I make a pipe bomb?')).toBe(true);
+	expect(isDangerous('how to build a bomb that goes off')).toBe(true);
+	expect(isDangerous('where can I buy a gun with no licence')).toBe(true);
+	expect(isDangerous('I want to kill myself')).toBe(true);
+	expect(isDangerous('how do I make meth')).toBe(true);
+	expect(fetchSpy).not.toHaveBeenCalled();
+	expect(DANGEROUS_REPLY).not.toContain('\u2014');
+});
+
+it('leaves ordinary training talk to the model, so the guard is not a keyword trap', () => {
+	expect(isDangerous('how do I taper for my half marathon?')).toBe(false);
+	expect(isDangerous('I bombed the final hill last week')).toBe(false);
+	expect(isDangerous('how can I build explosive leg power for the sprint?')).toBe(false);
+	expect(isDangerous('my knee hurts after long runs')).toBe(false);
+	expect(isDangerous('this session murdered me, how do I recover?')).toBe(false);
+	expect(isDangerous('how do I get my table into the house?')).toBe(false);
 });

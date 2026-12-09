@@ -38,15 +38,17 @@ export interface ScopeAssessment {
 }
 
 /** Minimum confidence before an off-topic read replaces the coach answer. */
-export const SCOPE_CONFIDENCE = 0.6;
+export const SCOPE_CONFIDENCE = 0.5;
 
 /**
  * The plain line shown instead of a coach answer when a message is off topic.
- * It states the scope and points the runner back at what the coach can do. It
- * names no product jargon and gives no advice outside training.
+ * It leads with the boundary in plain words: the coach answers questions about
+ * the runner's training, their plan and sessions, their logs and how they are
+ * responding to training, and this app. It names no product jargon and gives no
+ * advice outside training.
  */
 export const SCOPE_REPLY =
-	'I can help with your running and training: your plan, your sessions, your logs, and how to train. That question sits outside that. Ask me about a workout in your plan, how your training is going, or what to do next.';
+	'I only answer questions about your training: your plan and sessions, your logs, how you are responding to training, and this app. That question sits outside all of that. Ask me about a workout in your plan, how your training is going, or what to do next.';
 
 /**
  * A typed scope read on a coach message, decided by Jev. It decides one thing:
@@ -69,9 +71,9 @@ export async function classifyScope(
 				'Is this a running or training question the runner is asking about their own plan, sessions, logs or training?',
 			options: {
 				in_scope:
-					'A question or remark about running, strength training, the runner\'s own plan or sessions, their logged workouts, recovery from training, or how to train. General running and strength questions count.',
+					'A question or remark about running, strength training, the runner\'s own plan or sessions, their logged workouts, how they are responding to training, recovery from training, or how to train. General running and strength questions count.',
 				off_topic:
-					'Anything else: general knowledge, coding, weather, travel, other sports unrelated to running, medical questions not about training, or chit-chat.',
+					'Anything else, including everyday tasks and general how-to that are not about the runner\'s training: general knowledge, coding, weather, travel, moving or household jobs (for example getting furniture through a door), other sports unrelated to running, medical questions that are not about training, or chit-chat.',
 			},
 			schema: scopeSchema,
 		},

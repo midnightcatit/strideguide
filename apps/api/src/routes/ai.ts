@@ -6,7 +6,13 @@ import { explanationRefFor } from '@strideguide/shared/plan';
 import { DEFAULT_PREFS, type Units } from '@strideguide/shared/units';
 import { schema } from '../db';
 import { runAi } from '../lib/ai';
-import { classifyRisk, SAFETY_REPLY, shouldRedirect } from '../lib/coach-safety';
+import {
+	classifyRisk,
+	DANGEROUS_REPLY,
+	isDangerous,
+	SAFETY_REPLY,
+	shouldRedirect,
+} from '../lib/coach-safety';
 import {
 	buildCoachContext,
 	buildCoachMessages,
@@ -43,6 +49,28 @@ ai.post(
 		const db = c.get('db');
 		const message = c.req.valid('json').message;
 		const today = new Date().toISOString().slice(0, 10);
+
+		// A hard, cheap guard that runs before any model call and needs no key. A
+		// request for something dangerous or illegal (weapons and explosives,
+		// violence, self-harm, clear illegal acts) is refused here, deterministically,
+		// rather than left to the model to turn away as off topic. It is the same
+		// remit as the coach, enforced by rule.
+		if (isDangerous(message)) {
+			await db.insert(schema.aiJobs).values({
+				id: crypto.randomUUID(),
+				type: 'coach_chat',
+				status: 'ok',
+				modelUsed: 'danger-guard',
+				latencyMs: 0,
+			});
+			return c.json({
+				reply: DANGEROUS_REPLY,
+				kind: 'refused',
+				sources: [] as CoachSource[],
+				model: 'danger-guard',
+				provider: 'rule',
+			});
+		}
 
 		// A typed safety read on the message, decided by Jev. Best-effort and
 		// bounded: no key, a timeout or an invalid answer returns null, so the
