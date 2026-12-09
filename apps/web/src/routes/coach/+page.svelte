@@ -7,7 +7,7 @@
 		role: 'user' | 'coach';
 		text: string;
 		/** For a coach reply: how it was reached, so the page can label it. */
-		kind?: 'answer' | 'declined' | 'safety';
+		kind?: 'answer' | 'declined' | 'refused' | 'safety';
 		/** What the answer leaned on, named for the runner. */
 		sources?: CoachSource[];
 	}
@@ -140,6 +140,8 @@
 						<div class="min-w-0 flex-1">
 							{#if m.kind === 'declined'}
 								<p class="mb-1 text-xs text-steel">Outside what I cover</p>
+							{:else if m.kind === 'refused'}
+								<p class="mb-1 text-xs text-steel">Something I will not help with</p>
 							{:else if m.kind === 'safety'}
 								<p class="mb-1 text-xs text-steel">Before you train</p>
 							{/if}
