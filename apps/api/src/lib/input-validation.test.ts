@@ -1,5 +1,11 @@
 import { expect, it } from 'vitest';
-import { goalSlugSchema, availableDaysSchema, targetDateSchema } from './goal-schema';
+import {
+	goalSlugSchema,
+	availableDaysSchema,
+	strengthFocusSchema,
+	targetDateSchema,
+	weekTemplateSchema,
+} from './goal-schema';
 import { equipmentPrefsPatchSchema } from './prefs-schema';
 import { prescriptionSchema } from './prescription-schema';
 
@@ -38,4 +44,30 @@ it('keeps the strength lean pill through validation', () => {
 	const parsed = prescriptionSchema.parse({ summary: 'Machine circuit.', focus: 'quads + glutes + hamstrings' });
 	expect(parsed.focus).toBe('quads + glutes + hamstrings');
 	expect(prescriptionSchema.safeParse({ focus: 'x'.repeat(121) }).success).toBe(false);
+});
+
+it('accepts a seven-day week template and rejects a malformed one', () => {
+	const week: { role: string; focus?: string }[] = Array.from({ length: 7 }, () => ({
+		role: 'run',
+	}));
+	week[5] = { role: 'long' };
+	week[1] = { role: 'strength', focus: 'legs' };
+	expect(weekTemplateSchema.safeParse(week).success).toBe(true);
+	// Wrong length, an unknown role, or an unknown focus is rejected.
+	expect(weekTemplateSchema.safeParse(week.slice(0, 6)).success).toBe(false);
+	expect(
+		weekTemplateSchema.safeParse([...week.slice(0, 6), { role: 'sprint' }]).success,
+	).toBe(false);
+	expect(
+		weekTemplateSchema.safeParse([
+			...week.slice(0, 6),
+			{ role: 'strength', focus: 'neck' },
+		]).success,
+	).toBe(false);
+});
+
+it('accepts only the two strength aims', () => {
+	expect(strengthFocusSchema.safeParse('running').success).toBe(true);
+	expect(strengthFocusSchema.safeParse('full-body').success).toBe(true);
+	expect(strengthFocusSchema.safeParse('cardio').success).toBe(false);
 });

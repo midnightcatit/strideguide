@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-09T03:43:15.906Z",
-  "fingerprint": "610204cdd6fee23b",
+  "generatedAt": "2026-12-09T03:49:04.342Z",
+  "fingerprint": "7cc9bc1217f45238",
   "views": [
     {
       "id": "pipeline",
@@ -2082,6 +2082,19 @@
           ]
         },
         {
+          "id": "decision:the-runner-declares-the-week-the-engine-honours-it",
+          "label": "The runner declares the week; the engine honours it",
+          "kind": "decision",
+          "note": "2026-12-09. the week's shape is the runner's to declare, not the engine's to infer. A new input, `baseline.weekTemplate`, gives each weekday a role (`long`, `run`, `strength`, `rest`, `cross-train`), and `baseline.strengthFocus` picks whether strength days are running-focused (legs, core, posterior chain) or full-body (a rotating spread of body-part days). When a template is present the engine honours it: the long run lands on the chosen day and holds there, quality is chosen among the declared run days, strength lands on the declared strength days and keeps the marked count through base, build and peak, and rest stays rest. The last-available- day long-run anchor and the `runFree.slice` strength placement are removed for a declared week. The old behaviour is kept for a plan with no template, so nothing changes for it. The long-run rotation becomes opt-in through `baseline.moveLongRun`, off by default.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "The runner declares the week; the engine honours it",
+              "href": "docs/decisions.md#the-runner-declares-the-week-the-engine-honours-it"
+            }
+          ]
+        },
+        {
           "id": "decision:a-strength-move-swap-is-per-session-now-and-can-be-made-permanent-from-the-sheet",
           "label": "A strength move swap is per session now, and can be made permanent from the sheet",
           "kind": "decision",
@@ -2882,6 +2895,12 @@
         }
       ],
       "edges": [
+        {
+          "from": "decision:log",
+          "to": "decision:the-runner-declares-the-week-the-engine-honours-it",
+          "kind": "decision",
+          "label": "2026-12-09"
+        },
         {
           "from": "decision:log",
           "to": "decision:a-strength-move-swap-is-per-session-now-and-can-be-made-permanent-from-the-sheet",

@@ -14,7 +14,12 @@ import {
 	FREEWEIGHT_MOVES,
 	RUNNER_PROTOCOL_MOVES,
 } from './exercises';
-import type { EquipmentItem, EquipmentPreference } from '../types';
+import type {
+	EquipmentItem,
+	EquipmentPreference,
+	StrengthDayFocus,
+	StrengthFocusChoice,
+} from '../types';
 
 /** Every move we can name: machines and bodyweight, then the wave-5 and wave-6 expansions. */
 export const ALL_MOVES: MachineExercise[] = [
@@ -121,12 +126,68 @@ const LEGS_LEAN_PULL: StrengthFocus = {
 const UPPER_CORE_LEAN: StrengthFocus = {
 	id: 'upper-core',
 	label: 'upper body and core',
-	title: 'Upper body day',
+	title: 'Upper body lift',
 	// The spine still leads, so the legs keep their share; the lean adds the
 	// core and push accessories, and a second squat fills a long session before
 	// the pull dose, keeping the lower body about two thirds of the work.
 	patterns: [...LOWER_SPINE, 'core', 'push', 'squat', 'pull'],
 };
+
+// The finer body-part days a runner can pin on a strength day (or that the
+// full-body rotation cycles through). Every one still leads with the lower-body
+// spine, so the day trains the whole body and the lean is an emphasis, not a
+// filter (research/wave-7/17a).
+const BACK_FOCUS: StrengthFocus = {
+	id: 'back',
+	label: 'back and core',
+	title: 'Back day',
+	patterns: [...LOWER_SPINE, 'pull', 'core', 'pull', 'posterior-chain'],
+};
+const PUSH_FOCUS: StrengthFocus = {
+	id: 'push',
+	label: 'chest, shoulders and arms',
+	title: 'Push day',
+	patterns: [...LOWER_SPINE, 'push', 'core', 'push', 'posterior-chain'],
+};
+const PULL_FOCUS: StrengthFocus = {
+	id: 'pull',
+	label: 'back and arms',
+	title: 'Pull day',
+	patterns: [...LOWER_SPINE, 'pull', 'core', 'pull', 'posterior-chain'],
+};
+const CORE_FOCUS: StrengthFocus = {
+	id: 'core',
+	label: 'core and hips',
+	title: 'Core day',
+	patterns: [...LOWER_SPINE, 'core', 'core', 'push', 'posterior-chain'],
+};
+
+/** The focus a pinned day label names. */
+const FOCUS_BY_LABEL: Record<StrengthDayFocus, StrengthFocus | null> = {
+	legs: LEGS_LEAN_PUSH,
+	upper: UPPER_CORE_LEAN,
+	back: BACK_FOCUS,
+	push: PUSH_FOCUS,
+	pull: PULL_FOCUS,
+	core: CORE_FOCUS,
+	rotate: null,
+};
+
+/**
+ * The full-body rotation: a spread of body-part days so a week of three or more
+ * strength days covers the whole body without repeating one emphasis. The
+ * running-focused rotation stays on the parts that carry the running (legs,
+ * then core, then the posterior chain through the legs day).
+ */
+const FULL_BODY_FOCUS_ROTATION: StrengthDayFocus[] = [
+	'upper',
+	'legs',
+	'back',
+	'push',
+	'pull',
+	'core',
+];
+const RUNNING_FOCUS_ROTATION: StrengthDayFocus[] = ['legs', 'core', 'legs'];
 
 /**
  * The week's lean rotation: with two strength days both lean legs and hips
@@ -147,6 +208,31 @@ const LEAN_ROTATION: StrengthFocus[] = [LEGS_LEAN_PUSH, LEGS_LEAN_PULL, UPPER_CO
 export function focusFor(index: number, count: number): StrengthFocus | null {
 	if (count <= 1) return null;
 	return LEAN_ROTATION[index % LEAN_ROTATION.length] ?? null;
+}
+
+/**
+ * The focus for the `index`-th strength day of a week. A pinned per-day label
+ * wins. Otherwise a chosen aim assigns the day from its rotation: `running`
+ * stays on the parts that carry the running, `full-body` cycles a spread of
+ * body-part days. With no choice at all (an older plan) the legacy lean
+ * rotation applies, so nothing changes for a plan that never declared one.
+ */
+export function resolveStrengthFocus(
+	dayFocus: StrengthDayFocus | undefined,
+	choice: StrengthFocusChoice | undefined,
+	index: number,
+	count: number,
+): StrengthFocus | null {
+	if (dayFocus && dayFocus !== 'rotate') return FOCUS_BY_LABEL[dayFocus] ?? null;
+	if (choice === 'running') {
+		const label = RUNNING_FOCUS_ROTATION[index % RUNNING_FOCUS_ROTATION.length]!;
+		return FOCUS_BY_LABEL[label] ?? null;
+	}
+	if (choice === 'full-body') {
+		const label = FULL_BODY_FOCUS_ROTATION[index % FULL_BODY_FOCUS_ROTATION.length]!;
+		return FOCUS_BY_LABEL[label] ?? null;
+	}
+	return focusFor(index, count);
 }
 
 // The full-body session with no lean: the spine, then a pull and a push

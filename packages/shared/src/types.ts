@@ -145,6 +145,35 @@ export type TerrainPreference = 'flat' | 'hilly' | 'mixed';
 /** How boldly the plan should build, from the self-assessment in onboarding. */
 export type BuildPreference = 'ease-in' | 'steady' | 'ambitious';
 
+/**
+ * The role a weekday carries in the runner's declared week. The runner assigns
+ * one to each day and the engine honours it, instead of inferring the week's
+ * shape from a set of available days.
+ */
+export type DayRole = 'long' | 'run' | 'strength' | 'rest' | 'cross-train';
+
+/**
+ * A strength day's focus, in plain words a card can show. `rotate` lets the
+ * engine assign the day's emphasis from its own rotation rather than pinning it.
+ */
+export type StrengthDayFocus = 'upper' | 'legs' | 'back' | 'push' | 'pull' | 'core' | 'rotate';
+
+/** One weekday of the runner's declared week. */
+export interface WeekTemplateDay {
+	role: DayRole;
+	/** A strength day's focus. Absent, or `rotate`, lets the engine choose one. */
+	focus?: StrengthDayFocus;
+}
+
+/** Seven weekday roles, 0 = Monday … 6 = Sunday. */
+export type WeekTemplate = WeekTemplateDay[];
+
+/**
+ * How the runner's strength work is aimed: `running` supports the running (legs,
+ * core, posterior chain), `full-body` spreads a rotating set of body-part days.
+ */
+export type StrengthFocusChoice = 'running' | 'full-body';
+
 export interface Baseline {
 	/** Recent race/time results, keyed loosely (e.g. "5k": "24:30"). */
 	recentTimes?: Record<string, string>;
@@ -180,6 +209,25 @@ export interface Baseline {
 	equipmentItems?: EquipmentItem[];
 	/** Strength sessions per week, when the user has a view (1 to 3). */
 	strengthDays?: number;
+	/**
+	 * The runner's declared week: a role per weekday (0 = Monday). When present it
+	 * is the primary input and the engine honours it (long, run, strength, rest,
+	 * cross-train), instead of inferring the shape from `availableDays`. Absent on
+	 * an older plan, which the engine builds exactly as before.
+	 */
+	weekTemplate?: WeekTemplate;
+	/**
+	 * How strength days are aimed: `running` (legs, core, posterior chain) or
+	 * `full-body`. Defaults to `running` for a race goal and `full-body` for whole
+	 * fitness, when a template is present and this is unset.
+	 */
+	strengthFocus?: StrengthFocusChoice;
+	/**
+	 * Turn the long-run rotation on: the long run walks across the template's run
+	 * days, the way the engine used to move it. Off by default, so the long run
+	 * stays where the runner put it.
+	 */
+	moveLongRun?: boolean;
 	/** Typical session length in minutes, used to size circuits. */
 	sessionMinutes?: number;
 	/** Flexibility now and the goal, each 1 (tight) to 5 (very flexible). */

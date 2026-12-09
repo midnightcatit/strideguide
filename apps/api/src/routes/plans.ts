@@ -60,7 +60,13 @@ import { shapePlan } from '../lib/plan-shape';
 import { equipmentPrefsPatchSchema } from '../lib/prefs-schema';
 import { changeStoredPrefs, d1PrefsStore, type PrefsChange } from '../lib/prefs-store';
 import { readCustomWorkouts } from '../lib/custom-workouts';
-import { availableDaysSchema, goalSlugSchema, targetDateSchema } from '../lib/goal-schema';
+import {
+	availableDaysSchema,
+	goalSlugSchema,
+	strengthFocusSchema,
+	targetDateSchema,
+	weekTemplateSchema,
+} from '../lib/goal-schema';
 import { syncGoalProfiles } from '../lib/goal-profiles';
 import { prescriptionSchema } from '../lib/prescription-schema';
 import { checkRateLimit } from '../lib/rate-limit';
@@ -955,6 +961,18 @@ plans.post(
 		const availableDays = body.availableDays?.length ? body.availableDays : [0, 2, 4];
 
 		const baseline = (body.baseline ?? {}) as Baseline;
+
+		// The declared week and strength aim, validated at the edge. An invalid
+		// template is dropped here, and the engine treats an absent one as no
+		// template, falling back to the available days.
+		const rawBaseline = (body.baseline ?? {}) as Record<string, unknown>;
+		const parsedTemplate = weekTemplateSchema.safeParse(rawBaseline.weekTemplate);
+		const parsedFocus = strengthFocusSchema.safeParse(rawBaseline.strengthFocus);
+		if (parsedTemplate.success) baseline.weekTemplate = parsedTemplate.data;
+		else delete baseline.weekTemplate;
+		if (parsedFocus.success) baseline.strengthFocus = parsedFocus.data;
+		else delete baseline.strengthFocus;
+		if (typeof rawBaseline.moveLongRun !== 'boolean') delete baseline.moveLongRun;
 
 		// Sports logged in the last seven days, with how long and how hard. A heavy
 		// sport week already carries load, so the plan trims the strength and quality

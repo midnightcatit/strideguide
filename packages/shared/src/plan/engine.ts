@@ -1,10 +1,13 @@
 import type {
+	DayRole,
 	EquipmentPreference,
 	Intensity,
 	SessionArchetype,
 	SessionWeekContext,
 	StepBlock,
+	StrengthFocusChoice,
 	StructuredWorkout,
+	WeekTemplate,
 	WorkoutStep,
 } from '../types';
 import {
@@ -14,6 +17,7 @@ import {
 	focusFor,
 	hashSeed,
 	moveAvailable,
+	resolveStrengthFocus,
 	strengthShape,
 	STRENGTH_RECENT_SESSIONS,
 	type StrengthFocus,
@@ -109,6 +113,21 @@ function weekdayIndex(iso: string): number {
  */
 function firstWeekFraction(startWeekday: number): number {
 	return (7 - startWeekday) / 7;
+}
+
+/**
+ * A declared week is honoured only when it is exactly seven days, each with a
+ * valid role, and it names at least one training day. Anything else is treated
+ * as absent, so a malformed template falls back to the available days rather
+ * than half-building a week.
+ */
+function normalizeWeekTemplate(template: WeekTemplate | undefined): WeekTemplate | undefined {
+	if (!Array.isArray(template) || template.length !== 7) return undefined;
+	const roles: DayRole[] = ['long', 'run', 'strength', 'rest', 'cross-train'];
+	for (const day of template) {
+		if (!day || !roles.includes(day.role)) return undefined;
+	}
+	return template.some((d) => d.role !== 'rest') ? template : undefined;
 }
 
 /** One-line, research-informed purpose per session archetype. */
@@ -1515,11 +1534,41 @@ function favoriteStrengthMoves(input: PlanInput): MachineExercise[] | undefined 
 }
 
 export function generatePlan(input: PlanInput): PlanDraft {
+	// The runner's declared week, when there is one: a role per weekday the engine
+	// honours. Absent on an older plan, which falls back to availableDays and the
+	// engine's own placement, so nothing changes for a plan that never had one.
+	const template = normalizeWeekTemplate(input.baseline.weekTemplate);
+	const templateRole = (d: number): DayRole | undefined => template?.[d]?.role;
+	// A day the template marks rest or cross-train carries no run and no strength,
+	// so the training days are the rest: the run, long and strength days.
+	const templateTrainingDays = template
+		? [0, 1, 2, 3, 4, 5, 6].filter((d) => {
+				const r = templateRole(d);
+				return r !== undefined && r !== 'rest' && r !== 'cross-train';
+			})
+		: [];
+	const templateCrossDays = template
+		? [0, 1, 2, 3, 4, 5, 6].filter((d) => templateRole(d) === 'cross-train')
+		: [];
+	const templateRunDays = template
+		? templateTrainingDays.filter(
+				(d) => templateRole(d) === 'run' || templateRole(d) === 'long',
+			)
+		: [];
+	const templateStrengthDays = template
+		? templateTrainingDays.filter((d) => templateRole(d) === 'strength')
+		: [];
+	const templateLongDay = template
+		? [0, 1, 2, 3, 4, 5, 6].find((d) => templateRole(d) === 'long')
+		: undefined;
 	// The runner's available training days, 0 = Monday. Sorted and deduped, with a
-	// sensible Mon/Wed/Fri default when none are given.
-	const allDays = (
-		[...new Set(input.availableDays)].length ? [...new Set(input.availableDays)] : [0, 2, 4]
-	).sort((a, b) => a - b);
+	// sensible Mon/Wed/Fri default when none are given. A template's training days
+	// stand in for the available days when one is declared.
+	const allDays = template
+		? [...templateTrainingDays]
+		: ([...new Set(input.availableDays)].length ? [...new Set(input.availableDays)] : [0, 2, 4]).sort(
+				(a, b) => a - b,
+			);
 	const startWeekday = weekdayIndex(input.startDate);
 	// Week one begins on the start day and every later week follows it, so a
 	// Wednesday start reads Wednesday to Tuesday. A session carries a day offset
@@ -1583,6 +1632,21 @@ export function generatePlan(input: PlanInput): PlanDraft {
 	const { volumes, longKm: longTargets, warnings: shapeWarnings, catchUp } = planTargets(input, phases);
 	warnings.push(...shapeWarnings);
 
+	// Spacing notes for a declared week. The template is the runner's own shape,
+	// so the engine keeps it and says plainly when it puts hard work where the
+	// research flags, rather than silently rearranging the week. The notes are
+	// gathered here and deduped into one line each.
+	const templateNotes = new Set<string>();
+	if (template) {
+		// No source schedules a zero-rest week (research/wave-6, section 7).
+		const restCount = template.filter((d) => d.role === 'rest').length;
+		if (restCount === 0) {
+			templateNotes.add(
+				'Your week has no rest day. Most runners do best with one or two, so leave a day as rest if you can.',
+			);
+		}
+	}
+
 	// The strength rotation is seeded by (plan seed, week, day, slot). A fixed
 	// default keeps a plan stable while still varying week to week and day to
 	// day; a caller can pass its own seed to reproduce or compare plans.
@@ -1633,43 +1697,58 @@ export function generatePlan(input: PlanInput): PlanDraft {
 			if (allDays.includes(d)) crossPairs.push({ day: d, activity: entry.activity });
 		}
 	}
-	const crossDays = [...new Set(crossPairs.map((p) => p.day))].sort((a, b) => a - b);
+	const crossDays = [
+		...new Set([...crossPairs.map((p) => p.day), ...templateCrossDays]),
+	].sort((a, b) => a - b);
 	const runDays = allDays.filter((d) => !crossDays.includes(d));
-	const rawDays = runDays.length >= 2 ? runDays : allDays;
+	const rawDays = template ? allDays : runDays.length >= 2 ? runDays : allDays;
 	// Keep at least one true rest day, and two for beginners (research/wave-6,
-	// section 7: no source schedules a zero-rest week).
+	// section 7: no source schedules a zero-rest week). A declared template is the
+	// runner's own shape, so it is honoured rather than trimmed; the rest-day and
+	// spacing rules below become validation on it instead of the chooser.
 	const minRestDays = (input.baseline.experience ?? 'beginner') === 'beginner' ? 2 : 1;
-	const days = withRestGap(rawDays, crossDays.length, minRestDays);
-	// The canonical anchor is the runner's last available day. The long run is the
-	// week's anchor; the owner asked for it to move across the runner's available
-	// days rather than sit on one weekday for the whole plan, which deliberately
-	// goes beyond the corpus (which places the long run at the weekend; see
-	// docs/decisions.md). The anchor walks one calendar day at a time over the
-	// offered days, seeded so the same plan replays, so consecutive long runs stay
-	// six to eight days apart and the roughly weekly cadence holds. Where the
-	// runner offers no adjacent day it holds, since a jump would open a five or a
-	// nine day gap.
-	const canonicalLongDay = days[days.length - 1]!;
+	const days = template ? rawDays : withRestGap(rawDays, crossDays.length, minRestDays);
+	// The long run's day. With a template it is the runner's chosen day, and it
+	// holds there unless they asked the long run to move (moveLongRun); without one
+	// it is the engine's walking anchor over the offered days, the older behaviour
+	// the owner asked for. The anchor moves across the run days only, so a strength
+	// or cross day is never taken. The anchor walks one calendar day at a time,
+	// seeded so the same plan replays, so consecutive long runs stay six to eight
+	// days apart and the roughly weekly cadence holds.
+	const canonicalLongDay =
+		template && templateLongDay !== undefined ? templateLongDay : days[days.length - 1]!;
+	const walkDays = template ? (templateRunDays.length ? templateRunDays : days) : days;
+	const rotateLongRun = template ? Boolean(input.baseline.moveLongRun) : true;
 	let longWalkDay = canonicalLongDay;
 	let longWalkDir = hashSeed(planSeed, 'long-walk-dir') % 2 === 0 ? 1 : -1;
 	const advanceLongWalk = (): void => {
 		const forward = longWalkDay + longWalkDir;
-		if (days.includes(forward)) {
+		if (walkDays.includes(forward)) {
 			longWalkDay = forward;
 		} else {
 			longWalkDir = -longWalkDir;
 			const back = longWalkDay + longWalkDir;
-			if (days.includes(back)) longWalkDay = back;
+			if (walkDays.includes(back)) longWalkDay = back;
 		}
 	};
 
 	const requestedStrength = input.baseline.strengthDays;
-	const strengthCount =
-		requestedStrength && requestedStrength > 0
+	// A template's strength days are the count (reduced by the phase arc in the
+	// week loop); without one the runner's habit or the profile's default applies.
+	const strengthCount = template
+		? clamp(templateStrengthDays.length, 0, 3)
+		: requestedStrength && requestedStrength > 0
 			? clamp(Math.round(requestedStrength), 1, 3)
 			: input.profile.slug === 'whole-fitness'
 				? Math.min(3, Math.max(1, Math.floor(days.length / 2)))
 				: 2;
+	// How the strength days are aimed, when a template is present: the runner's
+	// choice, defaulting to running-focused for a race goal and full-body for whole
+	// fitness. Absent without a template, so the older lean rotation still applies.
+	const strengthFocusChoice: StrengthFocusChoice | undefined = template
+		? (input.baseline.strengthFocus ??
+			(input.profile.slug === 'whole-fitness' ? 'full-body' : 'running'))
+		: undefined;
 	// How many taper weeks the plan runs, so the strength arc can tell the first
 	// taper week (one short session) from the final days (none), and how fast the
 	// taper rule steps down, so the weeks come down from the built peak.
@@ -1877,8 +1956,18 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		// days, so it carries none. A profile with no taper has no race build to
 		// maintain through, so it keeps its full count; post-race recovery weeks
 		// carry none, as before.
-		const strengthArc =
-			phase === 'base'
+		// A declared week keeps the runner's own strength days through base, build
+		// and peak: the two-a-week cap in a tapered build is the engine's own
+		// inference, which a template replaces, so the marked count is honoured
+		// exactly. The taper and post-race recovery still unload, since removing
+		// work is what those phases do.
+		const strengthArc = template
+			? phase === 'base' || phase === 'build' || phase === 'peak'
+				? strengthCount
+				: taperWeeks > 1 && taperIdx === 0
+					? Math.min(1, strengthCount)
+					: 0
+			: phase === 'base'
 				? strengthCount
 				: phase === 'build' || phase === 'peak'
 					? taperWeeks > 0
@@ -1926,35 +2015,28 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		// opens with easy running and the first long run lands in week two. Every
 		// other week keeps the long run, and a recovery week never has one.
 		const easeInWeekOne = w === 0 && (input.baseline.buildPreference ?? 'steady') === 'ease-in';
-		// The week's long-run day: the anchor walks across the runner's offered days
-		// (see advanceLongWalk above). Week one opens on the canonical anchor, and
-		// each later week steps from it.
-		const longDay = longWalkDay;
-		advanceLongWalk();
+		// The week's long-run day. With a template it is the runner's chosen day,
+		// held in place unless they asked the long run to move; without one it is
+		// the walking anchor (see advanceLongWalk above), which is the engine's own
+		// inference and is left off for a declared week.
+		const longDay =
+			template && !rotateLongRun && templateLongDay !== undefined
+				? templateLongDay
+				: longWalkDay;
+		if (rotateLongRun) advanceLongWalk();
 		const rest = days.filter((d) => d !== longDay);
-		const hasLongRun = !isRecovery && !easeInWeekOne && !(isRaceWeek && afterRace(longDay));
+		// A template with no long day asks for no long run.
+		const templateHasLong = !template || templateLongDay !== undefined;
+		const hasLongRun =
+			templateHasLong && !isRecovery && !easeInWeekOne && !(isRaceWeek && afterRace(longDay));
 		// The day after the long run is kept off the hard work (research/wave-6,
 		// sections 2 and 3: the day after a long run is rest, easy or cross-training,
-		// not a hard session). The recovery run itself stays on the canonical Monday
-		// the anchor always used, so the week's shape and its strength arc hold while
-		// the long run walks.
+		// not a hard session). The recovery day is the engine's own convention after
+		// a weekend long run; a template declares its own rest days, so the engine
+		// does not add one there.
 		const afterLongDay = (longDay + 1) % 7;
-		const recoveryDay = hasLongRun && longDay === 6 && days.includes(0) ? 0 : undefined;
-		// Hard sessions are chosen from the non-long-run days, keeping two easy days
-		// between them and staying off the recovery day and the day after the long run.
-		const hardPool = rest.filter(
-			(d) => d !== recoveryDay && d !== afterLongDay && !afterRace(d),
-		);
-		const qualitySlots = Math.min(qualityCap, hardCapacity(hardPool.length));
-		const hardCount =
-			isRecovery || w === 0 || easyOnlyWeek
-				? 0
-				: phase === 'base' || phase === 'taper'
-					? Math.min(1, qualitySlots)
-					: Math.min(2, qualitySlots);
-		const slotDays = pickHardDays(hardPool, qualitySlots, longDay);
-		const qualityDays = slotDays.slice(0, hardCount);
-		const softDays = slotDays.filter((d) => !qualityDays.includes(d));
+		const recoveryDay =
+			!template && hasLongRun && longDay === 6 && days.includes(0) ? 0 : undefined;
 		// The long run is its own arc: the goal-aware target the plan worked out for
 		// this week, held inside a sane share of the week so a light week is never
 		// one long run and little else. A recovery week carries no long run. An eased
@@ -1986,76 +2068,175 @@ export function generatePlan(input: PlanInput): PlanDraft {
 					),
 				)
 			: 0;
-		// A recovery week carries no long run, so the long-run day is not reserved:
-		// it can take an easy run, so the easy runs cover the whole week rather than
-		// leaving that day empty. An ease-in first week has no long run either, but
-		// its long-run day is reserved for the easy run that replaces it, so
-		// strength never takes that day and then shares it with a run. Otherwise the
-		// long run, the quality slots and the recovery day are reserved for running,
-		// so strength never takes them.
-		const reservedRunDays = hasLongRun
-			? [longDay, ...slotDays, ...(recoveryDay !== undefined ? [recoveryDay] : [])]
-			: easeInWeekOne
-				? [longDay, ...slotDays]
-				: [...slotDays];
-		const usedForRun = new Set(reservedRunDays);
-		const runFree = days.filter((d) => !usedForRun.has(d));
 
-		// Strength gets its own days, never sharing with a run, and takes them before
-		// the remaining days become easy runs. A week with a long run still needs an
-		// easy run to hold the other half of it: when the quality slots are the only
-		// other runs, the long run would be well over half of what the runner sees,
-		// so a strength day yields to an easy run instead.
-		const wantStrength = isRecovery ? 0 : Math.min(strengthLeft, runFree.length);
-		let strengthDays = runFree.slice(0, wantStrength);
-		// The run-free days beyond the runner's strength habit stay easy runs, in
-		// every phase, and the days that carry strength in the fullest week (the
-		// first run-free days) go quiet when a phase asks for fewer sessions: a
-		// maintenance phase leaves the dropped strength day a rest day, and the
-		// taper removes work rather than moving it to more running. This keeps the
-		// week's running days the same from the first week to the last
-		// (research/wave-7/17a).
-		const habitDays = isRecovery ? wantStrength : Math.min(strengthCount, runFree.length);
-		let easyDays = [
-			...softDays,
-			...(recoveryDay !== undefined ? [recoveryDay] : []),
-			...(easeInWeekOne ? [longDay] : []),
-			...runFree.slice(habitDays),
-		];
-		const nonLongRuns =
-			qualityDays.length +
-			softDays.length +
-			(recoveryDay !== undefined ? 1 : 0) +
-			(runFree.length - habitDays);
-		// A week with a long run needs another run to hold the long run's half of
-		// what the runner sees. A quiet day, one the strength habit covers but this
-		// phase leaves unfilled, takes the easy run at the place the habit's last
-		// strength day would sit, so the phase keeps its own strength session and
-		// the week's running days hold their shape. With no quiet day, a strength
-		// day yields to an easy run instead, as before. Both paths read the same
-		// allocation the arc produced, so they agree in every phase.
-		if (longKm > 0 && nonLongRuns <= 1) {
-			const quiet = runFree.slice(wantStrength, habitDays);
-			if (quiet.length) {
-				easyDays = [
-					...softDays,
-					...(recoveryDay !== undefined ? [recoveryDay] : []),
-					...quiet.slice(-1),
-					...runFree.slice(habitDays),
-				];
-			} else if (strengthDays.length >= 1 && (hasQuality || strengthDays.length >= 2)) {
-				strengthDays = strengthDays.slice(0, -1);
-				easyDays = [
-					...softDays,
-					...(recoveryDay !== undefined ? [recoveryDay] : []),
-					...runFree.slice(strengthDays.length),
-				];
+		// The week's days. With a template the roles are honoured: quality is chosen
+		// among the declared run days, strength lands on the declared strength days,
+		// and rest stays rest. Without one the engine places the hard sessions, the
+		// strength days and the easy runs itself, exactly as it always has.
+		let qualityDays: number[];
+		let easyDays: number[];
+		let strengthDays: number[];
+		if (template) {
+			// Quality is chosen among the template's run days, spaced as far apart as
+			// the days allow. The template fixes the run days, not which one is hard.
+			const runPool = (templateRunDays.length ? templateRunDays : days).filter(
+				(d) => d !== longDay,
+			);
+			const hardPool = runPool.filter((d) => !afterRace(d));
+			const qualitySlots = Math.min(qualityCap, hardCapacity(hardPool.length));
+			const hardCount =
+				isRecovery || w === 0 || easyOnlyWeek
+					? 0
+					: phase === 'base' || phase === 'taper'
+						? Math.min(1, qualitySlots)
+						: Math.min(2, qualitySlots);
+			const slotDays = pickHardDays(hardPool, qualitySlots, longDay);
+			qualityDays = slotDays.slice(0, hardCount);
+			const softDays = slotDays.filter((d) => !qualityDays.includes(d));
+			const easyRunDays = runPool.filter((d) => !slotDays.includes(d));
+			easyDays = [
+				...softDays,
+				...(easeInWeekOne && templateHasLong ? [longDay] : []),
+				...easyRunDays,
+			];
+			// Strength lands on the declared strength days, reduced by the phase arc
+			// (a maintenance phase keeps fewer, the taper keeps one, recovery none).
+			// The runner's marked days are honoured exactly in base, build and peak:
+			// no run-sharing heuristic trims one here, so the count they chose is the
+			// count they get. The long run's share of the week is bounded by the
+			// clamp above instead.
+			const wantStrength = isRecovery
+				? 0
+				: Math.min(strengthLeft, templateStrengthDays.length);
+			strengthDays = templateStrengthDays.slice(0, wantStrength);
+		} else {
+			// Hard sessions are chosen from the non-long-run days, keeping two easy
+			// days between them and staying off the recovery day and the day after the
+			// long run.
+			const hardPool = rest.filter(
+				(d) => d !== recoveryDay && d !== afterLongDay && !afterRace(d),
+			);
+			const qualitySlots = Math.min(qualityCap, hardCapacity(hardPool.length));
+			const hardCount =
+				isRecovery || w === 0 || easyOnlyWeek
+					? 0
+					: phase === 'base' || phase === 'taper'
+						? Math.min(1, qualitySlots)
+						: Math.min(2, qualitySlots);
+			const slotDays = pickHardDays(hardPool, qualitySlots, longDay);
+			qualityDays = slotDays.slice(0, hardCount);
+			const softDays = slotDays.filter((d) => !qualityDays.includes(d));
+			// A recovery week carries no long run, so the long-run day is not reserved:
+			// it can take an easy run, so the easy runs cover the whole week rather than
+			// leaving that day empty. An ease-in first week has no long run either, but
+			// its long-run day is reserved for the easy run that replaces it, so
+			// strength never takes that day and then shares it with a run. Otherwise the
+			// long run, the quality slots and the recovery day are reserved for running,
+			// so strength never takes them.
+			const reservedRunDays = hasLongRun
+				? [longDay, ...slotDays, ...(recoveryDay !== undefined ? [recoveryDay] : [])]
+				: easeInWeekOne
+					? [longDay, ...slotDays]
+					: [...slotDays];
+			const usedForRun = new Set(reservedRunDays);
+			const runFree = days.filter((d) => !usedForRun.has(d));
+
+			// Strength gets its own days, never sharing with a run, and takes them
+			// before the remaining days become easy runs. A week with a long run still
+			// needs an easy run to hold the other half of it: when the quality slots
+			// are the only other runs, the long run would be well over half of what the
+			// runner sees, so a strength day yields to an easy run instead.
+			const wantStrength = isRecovery ? 0 : Math.min(strengthLeft, runFree.length);
+			strengthDays = runFree.slice(0, wantStrength);
+			// The run-free days beyond the runner's strength habit stay easy runs, in
+			// every phase, and the days that carry strength in the fullest week (the
+			// first run-free days) go quiet when a phase asks for fewer sessions: a
+			// maintenance phase leaves the dropped strength day a rest day, and the
+			// taper removes work rather than moving it to more running. This keeps the
+			// week's running days the same from the first week to the last
+			// (research/wave-7/17a).
+			const habitDays = isRecovery ? wantStrength : Math.min(strengthCount, runFree.length);
+			easyDays = [
+				...softDays,
+				...(recoveryDay !== undefined ? [recoveryDay] : []),
+				...(easeInWeekOne ? [longDay] : []),
+				...runFree.slice(habitDays),
+			];
+			const nonLongRuns =
+				qualityDays.length +
+				softDays.length +
+				(recoveryDay !== undefined ? 1 : 0) +
+				(runFree.length - habitDays);
+			// A week with a long run needs another run to hold the long run's half of
+			// what the runner sees. A quiet day, one the strength habit covers but this
+			// phase leaves unfilled, takes the easy run at the place the habit's last
+			// strength day would sit, so the phase keeps its own strength session and
+			// the week's running days hold their shape. With no quiet day, a strength
+			// day yields to an easy run instead, as before. Both paths read the same
+			// allocation the arc produced, so they agree in every phase.
+			if (longKm > 0 && nonLongRuns <= 1) {
+				const quiet = runFree.slice(wantStrength, habitDays);
+				if (quiet.length) {
+					easyDays = [
+						...softDays,
+						...(recoveryDay !== undefined ? [recoveryDay] : []),
+						...quiet.slice(-1),
+						...runFree.slice(habitDays),
+					];
+				} else if (strengthDays.length >= 1 && (hasQuality || strengthDays.length >= 2)) {
+					strengthDays = strengthDays.slice(0, -1);
+					easyDays = [
+						...softDays,
+						...(recoveryDay !== undefined ? [recoveryDay] : []),
+						...runFree.slice(strengthDays.length),
+					];
+				}
 			}
 		}
 		// No hard strength on the days after the race either; they are recovery
 		// days even in the rare short plan whose race lands outside a taper week.
 		if (isRaceWeek) strengthDays = strengthDays.filter((d) => !afterRace(d));
 		strengthLeft -= strengthDays.length;
+
+		// The declared week's spacing, checked rather than rearranged. The engine
+		// keeps the runner's shape and adds one plain note when it puts hard work
+		// where the research flags.
+		if (template) {
+			const beforeLong = (longDay + 6) % 7;
+			const afterLong = (longDay + 1) % 7;
+			const hardDays = [...qualityDays];
+			// A quality session the day before the long run (research/wave-6, section
+			// 3; research/wave-13, section 1): most systems avoid it because the long
+			// run is already the heaviest session, though Higdon stacks it on purpose.
+			if (hasLongRun && hardDays.includes(beforeLong)) {
+				templateNotes.add(
+					'A hard session sits the day before your long run. Most plans keep that day easy, since the long run is already the heaviest session. Move one if you would rather space them out.',
+				);
+			}
+			// Two hard sessions back to back (research/wave-6, section 1: Daniels asks
+			// for two or three easy days between quality days). The long run is the
+			// heaviest single session, so a hard day right after it counts too.
+			const sortedHard = [...hardDays].sort((a, b) => a - b);
+			const adjacent = sortedHard.some((d, i) => i > 0 && d - sortedHard[i - 1]! === 1);
+			if (adjacent || (hasLongRun && hardDays.includes(afterLong))) {
+				templateNotes.add(
+					'Two hard sessions land on back-to-back days. Hard work usually wants two or three easy days between sessions. Swap one for an easy run if it feels like too much.',
+				);
+			}
+			// Runs on consecutive days. A hard run followed by an easy run is the
+			// intended hard-easy alternation, and two easy runs back to back are not
+			// shown to be harmful (research/wave-13, section 2; research/wave-6,
+			// section 4), so this is a plain heads-up, not a fault: the day after the
+			// long run is the one to keep short and easy.
+			const runDaysThisWeek = [
+				...new Set([...qualityDays, ...easyDays, ...(hasLongRun ? [longDay] : [])]),
+			].sort((a, b) => a - b);
+			if (runDaysThisWeek.some((d, i) => i > 0 && d - runDaysThisWeek[i - 1]! === 1)) {
+				templateNotes.add(
+					'Your week has runs on back-to-back days. That is fine when the second one is easy, and we keep the day after your long run short. Mark a day rest if you would rather recover.',
+				);
+			}
+		}
 
 		// In the race week the runner's tail days become easy runs, so the first
 		// week back is easy running rather than idle, and the run-free days are
@@ -2157,6 +2338,12 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		// rather than a token jog.
 		const easyCap = !hasLongRun || skipLongRun ? Math.max(1, round1(volume)) : Math.max(1, round1(longKm - 0.1));
 		const otherEasyDays = easyDays.filter((d) => d !== mediumLongDay);
+		// The day after the long run, when a declared week runs there, carries a
+		// short recovery run, clearly below the long run and the plain easy runs
+		// (research/wave-6, section 2; research/wave-13, section 1). A legacy plan
+		// keeps its own recovery day and even split, so nothing changes for it.
+		const afterLongEasyDay =
+			template && hasLongRun && otherEasyDays.includes(afterLongDay) ? afterLongDay : undefined;
 		// Quality bookends scale with the session, and the reps fill what is left.
 		const { wu: qWu, cd: qCd } = qualityWarmupCooldown(qualityKm);
 		const qualityWorkKm = Math.max(0.6, round1(qualityKm - qWu - qCd));
@@ -2351,9 +2538,23 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		);
 		const leftover = Math.max(0, round1(volume - longKm - qualitySum - mediumLongKm));
 		const easyFloor = Math.min(volume < LOW_VOLUME_KM ? MIN_LOW_RUN_KM : MIN_EASY_KM, easyCap);
+		// The recovery day takes a short share, clearly below the long run and the
+		// plain easy runs; the rest spreads over the plain easy days. The day after
+		// the long run stays short even when it is the only easy day, so the runner
+		// never gets a big run the day after the long one; the week then delivers
+		// what the shape allows rather than swelling that run. Without a declared
+		// week the split is the older even one.
+		const plainEasyDays =
+			afterLongEasyDay !== undefined
+				? otherEasyDays.filter((d) => d !== afterLongEasyDay)
+				: otherEasyDays;
+		const recoveryKm =
+			afterLongEasyDay !== undefined
+				? round1(clamp(Math.min(volume * 0.15, 8, easyCap), easyFloor, easyCap))
+				: 0;
 		const easyPer =
-			otherEasyDays.length && leftover > 0
-				? round1(clamp(leftover / otherEasyDays.length, easyFloor, easyCap))
+			plainEasyDays.length && leftover - recoveryKm > 0
+				? round1(clamp((leftover - recoveryKm) / plainEasyDays.length, easyFloor, easyCap))
 				: 0;
 
 		// easy runs: the midweek medium-long run at higher volume, the short recovery
@@ -2376,6 +2577,28 @@ export function generatePlan(input: PlanInput): PlanDraft {
 						workout: singleRunWorkout('easy', mediumLongKm, paces, runRotation(day)),
 					},
 					durationMin: estDuration(mediumLongKm, easyPace),
+				});
+				return;
+			}
+			if (afterLongEasyDay !== undefined && day === afterLongEasyDay && recoveryKm > 0) {
+				sessions.push({
+					day,
+					slot: 'AM',
+					modality: 'running',
+					type: 'easy',
+					title: TITLE.easy,
+					purpose: PURPOSE.easy,
+					prescription: {
+						summary: 'Easy recovery run, short and very easy.',
+						targetDistanceKm: recoveryKm,
+						targetPaceSecPerKm: paces ? paces.easy : undefined,
+						targetZone: 'Z2',
+						targetRpe: [3, 4],
+						notes:
+							'The day after your long run. Keep it short and easy, or rest or cross-train for 30 to 60 minutes if you are sore.',
+						workout: singleRunWorkout('easy', recoveryKm, paces, runRotation(day)),
+					},
+					durationMin: estDuration(recoveryKm, easyPace),
 				});
 				return;
 			}
@@ -2438,6 +2661,12 @@ export function generatePlan(input: PlanInput): PlanDraft {
 		// go into the session, along with the week and phase position that seed
 		// the rotation.
 		strengthDays.forEach((day, i) => {
+			// A declared week pins or assigns each strength day's focus, so the card
+			// names the day ("Leg day", "Upper body lift"). Without one the engine's
+			// own lean rotation applies, unchanged.
+			const focusOverride = template
+				? resolveStrengthFocus(template[day]?.focus, strengthFocusChoice, i, strengthDays.length)
+				: undefined;
 			const session = strengthSession(day, 'AM', phase, input, strengthIntent, i, strengthDays.length, {
 				week: w,
 				weekInPhase: weekInPhase[w]!,
@@ -2445,6 +2674,7 @@ export function generatePlan(input: PlanInput): PlanDraft {
 				seed: planSeed,
 				cursors: strengthCursors,
 				recent: recentStrengthSessions.slice(-STRENGTH_RECENT_SESSIONS).flat(),
+				focusOverride,
 			});
 			sessions.push(session);
 			recentStrengthSessions.push(
@@ -2504,6 +2734,35 @@ export function generatePlan(input: PlanInput): PlanDraft {
 				},
 				durationMin: 45,
 			});
+		}
+
+		// A declared week can put a cross-train day on any weekday. Name the
+		// runner's own sport when they picked one, else keep it plain, and keep the
+		// running off that day so nothing stacks. A day already carrying a named
+		// sport from the schedule is left alone.
+		if (template) {
+			const namedCrossDays = new Set(crossPairs.map((p) => p.day));
+			for (const d of templateCrossDays) {
+				if (namedCrossDays.has(d)) continue;
+				const title = input.baseline.crossTraining?.length
+					? activityLabel(input.baseline.crossTraining[0]!)
+					: 'Cross-training';
+				sessions.push({
+					day: d,
+					slot: 'AM',
+					modality: 'recovery',
+					type: 'cross-train',
+					title,
+					purpose: PURPOSE['cross-train'],
+					prescription: {
+						summary: 'Low-impact aerobic work: bike, pool or rower, easy and continuous.',
+						intensity: 'easy',
+						targetRpe: [3, 4],
+						notes: 'Keep it easy. We keep the running off this day so it does not stack.',
+					},
+					durationMin: 45,
+				});
+			}
 		}
 
 		// Mobility follows the flexibility gap. The gap sets how often and how much
@@ -2833,6 +3092,7 @@ export function generatePlan(input: PlanInput): PlanDraft {
 	}
 
 	warnings.push(...scheduleWarnings(unplacedSessions, noWindowsOnTrainingDays));
+	warnings.push(...templateNotes);
 
 	// A race goal whose weekly base cannot reach the goal long run in the weeks
 	// available says so, instead of quietly shipping a short one. The check reads
@@ -2920,6 +3180,12 @@ interface StrengthContext {
 	/** The walking cursor per pattern, advanced as each pattern is used. */
 	cursors: Map<MovePattern, number>;
 	recent: string[];
+	/**
+	 * The day's focus, when a declared week pinned or assigned one. `undefined`
+	 * keeps the engine's own lean rotation (an older plan); `null` means the day
+	 * carries no lean.
+	 */
+	focusOverride?: StrengthFocus | null;
 }
 
 function strengthSession(
@@ -2944,7 +3210,11 @@ function strengthSession(
 	const load = sportLoad(input);
 	const heavySport = load.heavy;
 	const loaded = phase !== 'base';
-	const focus = focusFor(index, count);
+	// A declared focus (pinned on the day or assigned by the runner's aim) wins;
+	// otherwise the engine's own lean rotation applies, so an older plan is
+	// unchanged.
+	const focus =
+		ctx.focusOverride !== undefined ? ctx.focusOverride : focusFor(index, count);
 	// The session's own seed, from the plan seed, week, day and slot, so the
 	// accessory order differs day to day and week to week; the move each pattern
 	// slot picks comes from the plan-seeded walking cursor below, so a slot does
@@ -3000,14 +3270,16 @@ function strengthSession(
 	const shape = strengthShape(circuit);
 	const type: SessionArchetype = shape === 'machines' ? 'machine-circuit' : 'full-body-strength';
 	const noun = shape === 'machines' ? 'machines' : 'moves';
-	// The title reads the composition, so it can never claim an equipment tier the
-	// moves do not hold; the lean becomes a pill below instead of the title.
-	const title = compositionTitle(circuit);
-	// The lean names the day in plain words and the why states the lean, the
-	// two-thirds working-set heuristic and how the week spreads the work. A
-	// favorite workout or a circuit trimmed for a heavy sport week carries no
-	// lean, so both carry no pill and keep the lean out of the why.
+	// A favorite workout or a circuit trimmed for a heavy sport week carries no
+	// lean of ours, so neither the title nor the pill names one.
 	const leaned = !own && !heavySport;
+	// A declared focus names the day in plain words ("Upper body lift", "Leg
+	// day"); otherwise the title reads the composition, so it can never claim an
+	// equipment tier the moves do not hold, and the lean becomes a pill below.
+	const title =
+		leaned && ctx.focusOverride ? ctx.focusOverride.title : compositionTitle(circuit);
+	// The lean names the day in plain words and the why states the lean, the
+	// two-thirds working-set heuristic and how the week spreads the work.
 	const focusLabel = leaned ? leanFocusLabel(focus?.id, circuit) : undefined;
 	const why = heavySport
 		? `Trimmed to ${circuit.length} ${noun}. In the last week you logged ${load.describe}, which already counts as training.`
