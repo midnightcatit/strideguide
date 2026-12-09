@@ -2,8 +2,9 @@
  * Personal records by distance, derived from the runner's own activities. Pure
  * over the ledger, no runtime imports. A distance is earned when an activity's
  * distance reaches it (at or past, no tolerance below), and the shown time is
- * the fastest qualifying activity's total time. The mile distances are the real
- * 1 mile, 5 mile, 10 mile, half and full marathon marks; the rest are round.
+ * the fastest qualifying activity's total time, with that activity's day beside
+ * it. The mile distances are the real 1 mile, 5 mile, 10 mile, half and full
+ * marathon marks; the rest are round.
  */
 
 const KM_PER_MILE = 1.609344;
@@ -16,6 +17,8 @@ export interface RecordActivity {
 	distanceKm: number;
 	/** The activity's total time in seconds, when it has one. */
 	durationSec?: number | null;
+	/** The civil day it happened (yyyy-mm-dd), when it has one. */
+	date?: string | null;
 }
 
 /** One distance and the record on it. */
@@ -30,6 +33,8 @@ export interface DistanceRecord {
 	earned: boolean;
 	/** The fastest qualifying activity's total time in seconds, or null. */
 	timeSec: number | null;
+	/** The day the fastest qualifying activity happened (yyyy-mm-dd), or null. */
+	date: string | null;
 }
 
 /**
@@ -54,15 +59,17 @@ export const RECORD_DISTANCES: { key: string; label: string; distanceKm: number 
 /**
  * Every distance read against the runner's activities. A distance is earned
  * when some activity's distance is at or past it; the time is the fastest
- * qualifying activity's total time. A distance no run has reached stays
- * unearned with no time. An earned distance whose qualifying runs carry no
- * recorded time keeps a null time, so the surface can say so rather than draw a
- * made-up figure.
+ * qualifying activity's total time, and the date is that same activity's day.
+ * A distance no run has reached stays unearned with no time and no date. An
+ * earned distance whose qualifying runs carry no recorded time keeps a null
+ * time and a null date, so the surface can say so rather than draw a made-up
+ * figure or pair a time with the wrong day.
  */
 export function personalRecords(activities: RecordActivity[]): DistanceRecord[] {
 	const usable = activities.filter((a) => Number.isFinite(a.distanceKm) && a.distanceKm > 0);
 	return RECORD_DISTANCES.map((d) => {
 		let timeSec: number | null = null;
+		let date: string | null = null;
 		let earned = false;
 		for (const a of usable) {
 			if (a.distanceKm < d.distanceKm) continue;
@@ -75,8 +82,9 @@ export function personalRecords(activities: RecordActivity[]): DistanceRecord[] 
 				(timeSec === null || t < timeSec)
 			) {
 				timeSec = t;
+				date = a.date ?? null;
 			}
 		}
-		return { ...d, earned, timeSec };
+		return { ...d, earned, timeSec, date };
 	});
 }

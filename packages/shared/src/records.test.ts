@@ -14,6 +14,7 @@ describe('personalRecords', () => {
 		for (const r of records) {
 			expect(r.earned).toBe(false);
 			expect(r.timeSec).toBeNull();
+			expect(r.date).toBeNull();
 		}
 	});
 
@@ -54,5 +55,27 @@ describe('personalRecords', () => {
 		const records = personalRecords([{ distanceKm: 5, durationSec: null }]);
 		expect(rec(records, '5k').earned).toBe(true);
 		expect(rec(records, '5k').timeSec).toBeNull();
+	});
+
+	it('carries the day of the fastest qualifying activity', () => {
+		const records = personalRecords([
+			{ distanceKm: 5.2, durationSec: 1500, date: '2026-01-01' },
+			{ distanceKm: 6, durationSec: 1440, date: '2026-02-01' },
+			{ distanceKm: 4.9, durationSec: 1300, date: '2025-12-01' },
+		]);
+		expect(rec(records, '5k').timeSec).toBe(1440);
+		expect(rec(records, '5k').date).toBe('2026-02-01');
+	});
+
+	it('leaves the day null when the fastest run carries none', () => {
+		const records = personalRecords([{ distanceKm: 5, durationSec: 1500 }]);
+		expect(rec(records, '5k').date).toBeNull();
+	});
+
+	it('leaves the day null when an earned distance has no time', () => {
+		const records = personalRecords([{ distanceKm: 5, durationSec: null, date: '2026-03-01' }]);
+		expect(rec(records, '5k').earned).toBe(true);
+		expect(rec(records, '5k').timeSec).toBeNull();
+		expect(rec(records, '5k').date).toBeNull();
 	});
 });

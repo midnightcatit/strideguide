@@ -10,9 +10,10 @@
 	/**
 	 * Volume at a glance. The headline is this week's running distance read
 	 * against the plan's own target, with the week's phase beside it; the line
-	 * below is the shape of the recent completed weeks. Tapping opens the volume
-	 * page, which names the weeks, the target and the phase, and what is coming.
-	 * The number is planned running only, so a week with no target says so rather
+	 * below is the shape of the recent completed weeks, drawn even before there
+	 * are any so the card always shows the graph. Tapping opens the volume page,
+	 * which names the weeks, the target and the phase, and what is coming. The
+	 * number is planned running only, so a week with no target says so rather
 	 * than drawing a bar against nothing.
 	 */
 	let {
@@ -30,18 +31,27 @@
 	const standing = $derived(current ? volumeStanding(current.doneKm, current.targetKm) : null);
 	const trend = $derived(volumeTrend(recent.map((w) => w.doneKm)));
 	const trendCaption = $derived.by(() => {
-		if (!recent.length) return '';
+		if (!recent.length) return 'No completed weeks yet';
 		const span = recent.length === 1 ? 'Last week' : `Last ${recent.length} weeks`;
 		const word = trend.direction === 'up' ? 'rising' : trend.direction === 'down' ? 'falling' : '';
 		return word ? `${span}, ${word}` : span;
 	});
 	// The recent completed weeks as the line's points. The plan's own week number
-	// is the tick, so the preview reads left to right as the block fills in.
+	// is the tick, so the preview reads left to right as the block fills in. With
+	// no completed week yet the line is a flat pair of zeros, so the graph shows
+	// at zero rather than the card hiding it until week two.
 	const points = $derived<VolumePoint[]>(
-		recent.map((w) => ({ key: w.id, label: String(w.weekNumber), km: w.doneKm })),
+		recent.length
+			? recent.map((w) => ({ key: w.id, label: String(w.weekNumber), km: w.doneKm }))
+			: [
+					{ key: 'no-completed-a', label: '', km: 0 },
+					{ key: 'no-completed-b', label: '', km: 0 },
+				],
 	);
 	const chartLabel = $derived(
-		`${recent.length === 1 ? 'Last week' : `Last ${recent.length} weeks`} of distance`,
+		recent.length
+			? `${recent.length === 1 ? 'Last week' : `Last ${recent.length} weeks`} of distance`
+			: 'No completed weeks of distance yet',
 	);
 </script>
 
@@ -75,16 +85,14 @@
 		<p class="text-sm text-steel">No week in progress.</p>
 	{/if}
 
-	{#if recent.length}
-		<div class="mt-2">
-			<VolumeLineChart
-				points={points}
-				color={TRAINING_PROGRESS}
-				height={64}
-				formatY={(n) => fmtDistance(n)}
-				ariaLabel={chartLabel}
-			/>
-		</div>
-		<p class="tabular mt-1 text-[10px] text-steel">{trendCaption}</p>
-	{/if}
+	<div class="mt-2">
+		<VolumeLineChart
+			points={points}
+			color={TRAINING_PROGRESS}
+			height={64}
+			formatY={(n) => fmtDistance(n)}
+			ariaLabel={chartLabel}
+		/>
+	</div>
+	<p class="tabular mt-1 text-[10px] text-steel">{trendCaption}</p>
 </DrillCard>
