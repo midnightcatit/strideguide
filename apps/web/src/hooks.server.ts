@@ -14,10 +14,8 @@ const PROXIED = ['/api', '/auth', '/connections', '/webhooks'];
 export const handle: Handle = async ({ event, resolve }) => {
 	const path = event.url.pathname;
 	if (PROXIED.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))) {
-		const env = event.platform?.env as unknown as
-			| { API?: { fetch: (request: Request) => Promise<Response> } }
-			| undefined;
-		if (env?.API) return env.API.fetch(event.request);
+		const api = event.platform?.env?.API;
+		if (api) return api.fetch(event.request);
 	}
 	return resolve(event);
 };
