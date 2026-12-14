@@ -88,6 +88,17 @@ Add to that set deliberately, not broadly.
   Cloudflare (`wrangler secret put`). The only GitHub secret is `CLOUDFLARE_API_TOKEN`.
 - Keep PRs small and single-purpose; write commit messages that say what changed and why.
 
+## Pull request and commit titles
+
+Title a PR (and its commits) as a plain description of what it does, the way you would say it out
+loud, so a reader who sees only the title knows what changed. Do not use a conventional-commit
+prefix: no `(feat)`, `(fix)`, `(chore)`, and no `feat:` or `fix:`. Do not open with "fix" or "chore"
+and the thing; name the change itself. Sentence case, one line, no trailing period.
+
+- Good: "Move the settings link into the avatar menu"; "Fix the banner overlapping the workout
+  card"; "Derive run session names from their structure".
+- Bad: "(chore) fix the banner"; "(feat) create the settings menu"; "(fix) fix xyz".
+
 ## CodeRabbit review
 
 CodeRabbit reviews every PR. Every comment must be resolved before the PR merges, however it was
