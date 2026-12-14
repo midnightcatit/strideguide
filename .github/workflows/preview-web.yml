@@ -48,7 +48,15 @@ jobs:
           set -euo pipefail
           out="$(pnpm exec wrangler versions upload 2>&1)"
           echo "$out"
+          # wrangler does not always print the Version URL, so fall back to building
+          # it from the version id: <first-8-of-id>-<worker>.<subdomain>.workers.dev.
           url="$(printf '%s\n' "$out" | grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' | head -n1 || true)"
+          if [ -z "$url" ]; then
+            vid="$(printf '%s\n' "$out" | grep -oE 'Worker Version ID: [0-9a-fA-F-]+' | awk '{print $4}' | tail -n1)"
+            if [ -n "$vid" ]; then
+              url="https://$(printf '%s' "$vid" | cut -c1-8)-strideguide-web.samuelagyen.workers.dev"
+            fi
+          fi
           echo "url=$url" >> "$GITHUB_OUTPUT"
       - name: Comment the preview URL
         if: github.event_name == 'pull_request' && steps.upload.outputs.url != ''
