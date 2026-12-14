@@ -13,7 +13,12 @@ declare global {
 			authResolved: boolean;
 		}
 		// interface PageData {}
-		// interface Platform {}
+		interface Platform {
+			env: {
+				/** The API Worker, reached from a version preview URL through a service binding. */
+				API?: { fetch: (request: Request) => Promise<Response> };
+			};
+		}
 	}
 }
 
