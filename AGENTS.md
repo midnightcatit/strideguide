@@ -90,27 +90,26 @@ Add to that set deliberately, not broadly.
 
 ## CodeRabbit review
 
-CodeRabbit reviews every PR, but the review is advisory, not a gate. Waiting on the review cycle
-costs more time than it catches, so the flow is: take a verbatim fix when one is offered, backlog
-everything else, and merge on the CI gate.
+CodeRabbit reviews every PR. Every comment must be resolved before the PR merges, however it was
+raised, and this holds for work by the main session and by a subagent alike. Never merge with an
+open, unresolved CodeRabbit thread.
 
-- **Take a verbatim fix when one is offered.** When a comment carries a suggested diff and reading it
-  holds up, apply it exactly as written and move on. No rework, no extra fix rounds.
-- **Backlog everything else.** A finding with no suggestion, one that needs a design call, or one
-  that is out of scope goes to `backlog/` (see backlog/README.md): one file per finding with the
-  finding, the reason, and a permalink to the thread. Resolve the thread with a reply pointing at the
-  entry. Do not hand-write a fix for these, and do not wait for another review pass.
-- **Merge on the CI gate.** A green gate with every thread resolved (applied or backlogged) is the
-  bar. A pending, skipped or paused review does not hold a merge; do not schedule wakeups to wait on
-  one.
-- **One exception: release blockers.** A finding that would ship a security hole, data loss, or a
-  broken build or auth path is fixed before merge, whatever the review's tag says. When the review
-  tags nothing, judge blocking by what would happen if the code shipped as is.
+- **Fix every finding.** Read each comment and apply the change it asks for, taking a suggested diff
+  verbatim when one is offered and it holds up. If a finding needs a design call, make the call and
+  fix it. Nothing is backlogged and nothing is left open.
+- **Resolve the thread.** After a fix is pushed, reply on the thread that it is fixed so the thread
+  is not left open.
+- **Re-review until clean.** CodeRabbit re-reviews on push. Keep fixing and pushing until a review
+  pass leaves no unresolved comment, then merge on a green CI gate.
+- **Release blockers first.** A finding that would ship a security hole, data loss, or a broken
+  build or auth path is fixed before anything else.
 - **CodeRabbit auto-pause is off.** `.coderabbit.yaml` sets
   `reviews.auto_review.auto_pause_after_reviewed_commits: 0`, so a branch with many commits still
   gets reviewed. If a review is paused anyway, resume it with `@coderabbitai review` and carry on
   rather than waiting for it.
-- **This applies to delegated work too.** A subagent's PR is held to the same bar.
+- **This applies to delegated work too.** A subagent's PR is held to the same bar: the subagent
+  resolves its own CodeRabbit comments before it finishes, and the coordinator does not merge until
+  they are resolved.
 
 ## Delegation (main session)
 
