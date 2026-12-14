@@ -212,6 +212,13 @@ function timeLabel(sec: number): string {
 	return `${sec} sec`;
 }
 
+/** A time-trial distance label, e.g. 5000 -> "5K", 3000 -> "3K", 2500 -> "2.5 km". */
+export function timeTrialLabel(repM: number): string {
+	if (repM >= 1000 && repM % 1000 === 0) return `${repM / 1000}K`;
+	if (repM >= 1000) return `${(repM / 1000).toFixed(1)} km`;
+	return `${Math.round(repM)} m`;
+}
+
 /** The phase or terrain modifier a name may open with, at most one. */
 function modifier(variety: RunVariety): string {
 	if (variety.terrain === 'hilly') return 'Hilly';
@@ -281,7 +288,7 @@ export function runSessionTitle(prescription: { variety?: RunVariety | null }): 
 				? `Race pace ${variety.reps} x ${variety.repM} m`
 				: 'Race pace';
 		case 'time-trial':
-			return '5K time trial';
+			return variety.repM ? `${timeTrialLabel(variety.repM)} time trial` : 'Time trial';
 		case 'strides':
 			return 'Strides';
 		case 'easy':

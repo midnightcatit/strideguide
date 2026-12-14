@@ -8,6 +8,7 @@ import {
 	qualityArchetype,
 	qualityFamilyFor,
 	runSessionTitle,
+	timeTrialLabel,
 } from './variety';
 import { generatePlan } from './engine';
 
@@ -158,7 +159,9 @@ describe('runSessionTitle (the wave-15, 7.2 scheme)', () => {
 			[{ variety: { family: 'fartlek', phase: 'taper' } }, 'Taper fartlek'],
 			[{ variety: { family: 'fartlek' } }, 'Fartlek'],
 			[{ variety: { family: 'race-pace', reps: 3, repM: 2000 } }, 'Race pace 3 x 2000 m'],
-			[{ variety: { family: 'time-trial' } }, '5K time trial'],
+			[{ variety: { family: 'time-trial', repM: 5000 } }, '5K time trial'],
+			[{ variety: { family: 'time-trial', repM: 3000 } }, '3K time trial'],
+			[{ variety: { family: 'time-trial' } }, 'Time trial'],
 			[{ variety: { family: 'easy', strides: true } }, 'Easy run with strides'],
 		];
 		for (const [prescription, expected] of cases) {
@@ -226,10 +229,49 @@ describe('engine variety', () => {
 		expect(characters).toContain('race-pace');
 	});
 
-	it('runs exactly one 5K time trial in a race plan', () => {
+	it('runs exactly one time trial in a race plan, and names it for the distance it runs', () => {
 		const timeTrials = allSessions.filter((s) => s.prescription.variety?.family === 'time-trial');
 		expect(timeTrials.length).toBe(1);
-		expect(runSessionTitle(timeTrials[0]!.prescription)).toBe('5K time trial');
+		const tt = timeTrials[0]!;
+		const ttM = tt.prescription.variety!.repM!;
+		// The recorded distance is the distance the workout actually runs.
+		const workStep = tt.prescription.workout!.blocks
+			.flatMap((b) => b.steps)
+			.find((st) => st.kind === 'work' && st.label === 'Time trial')!;
+		expect(workStep.distanceM).toBe(ttM);
+		expect(runSessionTitle(tt.prescription)).toBe(`${timeTrialLabel(ttM)} time trial`);
+	});
+
+	it('records the built distance on every quality session, so the week is not overcounted', () => {
+		const quality = allSessions.filter(
+			(s) => s.modality === 'running' && s.type !== 'easy' && s.type !== 'long' && s.type !== 'race',
+		);
+		expect(quality.length).toBeGreaterThan(0);
+		for (const s of quality) {
+			const built = s.prescription.workout?.totalDistanceKm;
+			expect(built).toBeDefined();
+			expect(s.prescription.targetDistanceKm).toBe(built);
+		}
+	});
+
+	it('keeps strides off recovery runs: not a recovery week, the day after the long run, or after a race', () => {
+		const stridesRuns = allSessions.filter((s) => s.prescription.variety?.strides);
+		expect(stridesRuns.length).toBeGreaterThan(0);
+		for (const s of stridesRuns) {
+			const week = plan.weeks.find((wk) => wk.sessions.includes(s))!;
+			expect(week.phase).not.toBe('recovery');
+			const longDay = week.sessions.find((x) => x.type === 'long')?.day;
+			if (longDay !== undefined) expect(s.day).not.toBe((longDay + 1) % 7);
+		}
+		// No strides on any session after race day in a race week.
+		const race = allSessions.find((s) => s.type === 'race');
+		if (race) {
+			const raceWeek = plan.weeks.find((wk) => wk.sessions.includes(race))!;
+			for (const s of stridesRuns) {
+				if (!raceWeek.sessions.includes(s)) continue;
+				expect(s.day).toBeLessThanOrEqual(race.day);
+			}
+		}
 	});
 
 	it('carries a strides set on one or two easy runs a week, with real structure', () => {

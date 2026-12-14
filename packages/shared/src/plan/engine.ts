@@ -80,7 +80,14 @@ import type {
 } from './types';
 import { composeSessionWhy } from './why';
 import { VDOT_MAX, VDOT_MIN, pacesFromVdot, vdotFromBaseline } from './vdot';
-import { allowedQualityFamilies, familyForArchetype, longRunCharacterFor, qualityArchetype, qualityFamilyFor } from './variety';
+import {
+	allowedQualityFamilies,
+	familyForArchetype,
+	longRunCharacterFor,
+	qualityArchetype,
+	qualityFamilyFor,
+	timeTrialLabel,
+} from './variety';
 
 /* ----------------------------- small helpers ----------------------------- */
 
@@ -1495,6 +1502,8 @@ function durationRepWorkout(opts: {
 	recSec: number;
 	wuKm: number;
 	cdKm: number;
+	/** Easy running to add before the set, so a time-based set still fills the budget. */
+	fillKm?: number;
 	pace?: [number, number];
 	fallbackPace: number;
 	label: string;
@@ -1511,10 +1520,20 @@ function durationRepWorkout(opts: {
 	const recPaceAvg = (recPace[0] + recPace[1]) / 2;
 	const workM = Math.round((opts.workSec / workPace) * 1000);
 	const recM = Math.round((opts.recSec / recPaceAvg) * 1000);
+	const fillKm = opts.fillKm && opts.fillKm > 0.05 ? round1(opts.fillKm) : 0;
 	const blocks: StepBlock[] = [
 		raiseBlock(opts.paces, opts.wuKm),
 		drillBlock('Dynamic warm-up', warmupDrills(opts.rotation, true), 'warmup'),
 		stridesBlock(),
+	];
+	if (fillKm > 0) {
+		blocks.push({
+			repeat: 1,
+			label: 'Steady',
+			steps: [easyRunStep('Steady running', fillKm, opts.paces)],
+		});
+	}
+	blocks.push(
 		{
 			repeat: opts.reps,
 			label: 'Set',
@@ -1541,10 +1560,12 @@ function durationRepWorkout(opts: {
 		},
 		{ repeat: 1, steps: [cooldownStep(opts.paces, opts.cdKm)] },
 		drillBlock('Cool-down stretches', cooldownDrills(opts.rotation), 'cooldown'),
-	];
+	);
 	return {
 		blocks,
-		totalDistanceKm: round1(opts.wuKm + opts.reps * ((workM + recM) / 1000) + opts.cdKm),
+		totalDistanceKm: round1(
+			opts.wuKm + fillKm + opts.reps * ((workM + recM) / 1000) + opts.cdKm,
+		),
 	};
 }
 
@@ -1564,12 +1585,20 @@ function cruiseWorkout(
 	const easyPaceSec = (paces ?? DEFAULT_PACES).easy[1];
 	const recSec = 60;
 	let repSec = 360;
-	let reps = Math.floor(workKm / (repSec / threshold + recSec / easyPaceSec));
-	if (reps > 5) reps = 5;
-	if (reps < 2) {
+	const perRepKm = (sec: number) => sec / threshold + recSec / easyPaceSec;
+	let reps = Math.floor(workKm / perRepKm(repSec));
+	if (reps > 5) {
+		// Too many short reps: use five longer ones so the set fills the budget
+		// rather than falling short of it.
+		reps = 5;
+		repSec = Math.max(
+			240,
+			Math.round(((workKm / reps - recSec / easyPaceSec) * threshold) / 30) * 30,
+		);
+	} else if (reps < 2) {
 		// Too small a budget for two reps: one rep, shortened to fit.
 		reps = 1;
-		repSec = Math.max(120, Math.round(workKm * threshold - recSec));
+		repSec = Math.max(120, Math.round((workKm * threshold - recSec) / 30) * 30);
 	}
 	const workout = durationRepWorkout({
 		reps,
@@ -1603,15 +1632,20 @@ function fartlekWorkout(
 	const easyPaceSec = (paces ?? DEFAULT_PACES).easy[1];
 	const surgeSec = 60;
 	const floatSec = 60;
-	let reps = Math.floor(workKm / (surgeSec / interval + floatSec / easyPaceSec));
+	const perRepKm = surgeSec / interval + floatSec / easyPaceSec;
+	let reps = Math.floor(workKm / perRepKm);
 	if (reps > 10) reps = 10;
-	if (reps < 3) reps = Math.max(2, reps);
+	if (reps < 2) reps = 2;
+	// A fartlek is an easy run with surges, so easy running fills the rest of the
+	// budget and the session keeps its size.
+	const fillKm = round1(Math.max(0, workKm - reps * perRepKm));
 	const workout = durationRepWorkout({
 		reps,
 		workSec: surgeSec,
 		recSec: floatSec,
 		wuKm,
 		cdKm,
+		fillKm,
 		pace: paces ? [interval * 0.98, interval * 1.1] : undefined,
 		fallbackPace: interval * 1.02,
 		label: 'Surge',
@@ -1656,41 +1690,52 @@ function thresholdIntervalWorkout(
 	});
 }
 
-/** A solo 5K benchmark effort: warm-up, the distance at goal pace, cool-down. */
+/** A solo benchmark effort: warm-up, the distance at goal pace, cool-down. The
+ * effort is capped at 5 km and easy running fills any larger budget, so the
+ * session keeps its size and the distance it names is the distance it runs. */
 function timeTrialWorkout(
-	distanceKm: number,
+	workKm: number,
 	wuKm: number,
 	cdKm: number,
 	goalPace: number,
 	paces?: TrainingPaces,
 	rotation?: DrillRotation,
-): StructuredWorkout {
-	return {
-		blocks: [
-			raiseBlock(paces, wuKm),
-			drillBlock('Dynamic warm-up', warmupDrills(rotation, true), 'warmup'),
-			stridesBlock(),
-			{
-				repeat: 1,
-				label: 'Time trial',
-				steps: [
-					{
-						kind: 'work',
-						label: '5K time trial',
-						distanceM: Math.round(distanceKm * 1000),
-						durationSec: secsForM(distanceKm * 1000, goalPace),
-						targetPaceSecPerKm: [goalPace * 0.97, goalPace * 1.03],
-						targetZone: 'Race effort',
-						targetRpe: [8, 9],
-						note: 'A solo benchmark effort. Even pacing, start controlled and finish strong, no sprint.',
-					},
-				],
-			},
-			{ repeat: 1, steps: [cooldownStep(paces, cdKm)] },
-			drillBlock('Cool-down stretches', cooldownDrills(rotation), 'cooldown'),
-		],
-		totalDistanceKm: round1(wuKm + distanceKm + cdKm),
-	};
+): { workout: StructuredWorkout; ttKm: number } {
+	const ttKm = Math.max(1, round1(Math.min(5, workKm)));
+	const fillKm = round1(Math.max(0, workKm - ttKm));
+	const blocks: StepBlock[] = [
+		raiseBlock(paces, wuKm),
+		drillBlock('Dynamic warm-up', warmupDrills(rotation, true), 'warmup'),
+		stridesBlock(),
+	];
+	if (fillKm > 0.05) {
+		blocks.push({
+			repeat: 1,
+			label: 'Steady',
+			steps: [easyRunStep('Steady running', fillKm, paces)],
+		});
+	}
+	blocks.push(
+		{
+			repeat: 1,
+			label: 'Time trial',
+			steps: [
+				{
+					kind: 'work',
+					label: 'Time trial',
+					distanceM: Math.round(ttKm * 1000),
+					durationSec: secsForM(ttKm * 1000, goalPace),
+					targetPaceSecPerKm: [goalPace * 0.97, goalPace * 1.03],
+					targetZone: 'Race effort',
+					targetRpe: [8, 9],
+					note: 'A solo benchmark effort. Even pacing, start controlled and finish strong, no sprint.',
+				},
+			],
+		},
+		{ repeat: 1, steps: [cooldownStep(paces, cdKm)] },
+		drillBlock('Cool-down stretches', cooldownDrills(rotation), 'cooldown'),
+	);
+	return { workout: { blocks, totalDistanceKm: round1(wuKm + workKm + cdKm) }, ttKm };
 }
 
 /** A strides set: short, relaxed accelerations with an easy jog back, run after
@@ -2799,7 +2844,7 @@ export function generatePlan(input: PlanInput): PlanDraft {
 					paces,
 					runRotation(day),
 				);
-				const total = qualityKm;
+				const total = workout.totalDistanceKm ?? qualityKm;
 				sessions.push({
 					day,
 					slot: 'AM',
@@ -2826,11 +2871,11 @@ export function generatePlan(input: PlanInput): PlanDraft {
 				const isVo2 = family === 'reps';
 				const { reps, repM, recM } = isVo2
 					? sizeReps(qualityWorkKm, 400, 400, 12)
-					: sizeReps(qualityWorkKm, 1000, 400, 8);
+					: sizeReps(qualityWorkKm, 1000, 400, 12);
 				const workout = isVo2
 					? intervalWorkout(reps, repM, recM, qWu, qCd, paces, runRotation(day))
 					: thresholdIntervalWorkout(reps, repM, recM, qWu, qCd, paces, runRotation(day));
-				const total = qualityKm;
+				const total = workout.totalDistanceKm ?? qualityKm;
 				sessions.push({
 					day,
 					slot: 'AM',
@@ -2871,7 +2916,7 @@ export function generatePlan(input: PlanInput): PlanDraft {
 			} else if (family === 'hills') {
 				const { reps, repM, recM } = sizeReps(qualityWorkKm, 400, 400, 16);
 				const workout = hillsWorkout(reps, repM, recM, qWu, qCd, paces, runRotation(day));
-				const total = qualityKm;
+				const total = workout.totalDistanceKm ?? qualityKm;
 				sessions.push({
 					day,
 					slot: 'AM',
@@ -2898,7 +2943,7 @@ export function generatePlan(input: PlanInput): PlanDraft {
 					paces,
 					runRotation(day),
 				);
-				const total = qualityKm;
+				const total = workout.totalDistanceKm ?? qualityKm;
 				sessions.push({
 					day,
 					slot: 'AM',
@@ -2928,7 +2973,7 @@ export function generatePlan(input: PlanInput): PlanDraft {
 					paces,
 					runRotation(day),
 				);
-				const total = qualityKm;
+				const total = workout.totalDistanceKm ?? qualityKm;
 				sessions.push({
 					day,
 					slot: 'AM',
@@ -2948,9 +2993,16 @@ export function generatePlan(input: PlanInput): PlanDraft {
 					durationMin: estDuration(total, paces ? paces.interval : easyPace - 60) + 10,
 				});
 			} else if (family === 'time-trial') {
-				const ttKm = Math.max(1, round1(Math.min(5, qualityWorkKm)));
-				const workout = timeTrialWorkout(ttKm, qWu, qCd, goalPace, paces, runRotation(day));
-				const total = qualityKm;
+				const { workout, ttKm } = timeTrialWorkout(
+					qualityWorkKm,
+					qWu,
+					qCd,
+					goalPace,
+					paces,
+					runRotation(day),
+				);
+				const total = workout.totalDistanceKm ?? qualityKm;
+				const ttM = Math.round(ttKm * 1000);
 				sessions.push({
 					day,
 					slot: 'AM',
@@ -2959,14 +3011,14 @@ export function generatePlan(input: PlanInput): PlanDraft {
 					title: 'Time trial',
 					purpose: PURPOSE.interval,
 					prescription: {
-						summary: 'A solo 5K benchmark effort.',
+						summary: `A solo ${timeTrialLabel(ttM)} benchmark effort.`,
 						targetDistanceKm: total,
 						targetPaceSecPerKm: [goalPace * 0.97, goalPace * 1.03],
 						targetZone: 'Race effort',
 						targetRpe: [8, 9],
 						notes: 'Even pacing. Start controlled, hold on, finish strong.',
 						workout,
-						variety: variety({ repM: 5000 }),
+						variety: variety({ repM: ttM }),
 						why: qualityWhy,
 					},
 					durationMin: estDuration(total, goalPace) + 10,
@@ -2974,7 +3026,7 @@ export function generatePlan(input: PlanInput): PlanDraft {
 			} else {
 				// Continuous tempo: one sustained sub-threshold block.
 				const workout = tempoWorkout(qualityWorkKm, qWu, qCd, paces, runRotation(day));
-				const total = qualityKm;
+				const total = workout.totalDistanceKm ?? qualityKm;
 				sessions.push({
 					day,
 					slot: 'AM',
@@ -3084,7 +3136,17 @@ export function generatePlan(input: PlanInput): PlanDraft {
 				const afterLongRun = day === recoveryDay;
 				// Strides land on the first two real easy runs of the week, six then
 				// four reps of twenty seconds, so the structure is real, not a label.
-				const stridesHere = easyPer >= 3 && easyStridesGiven < 2;
+				// Recovery is left out: not a recovery week, not the day after the
+				// long run (the legacy recovery day or the declared one), and not a
+				// day after a race, where the run is easy on purpose
+				// (research/wave-15, section 7.1; research/wave-11).
+				const recoveryish =
+					phase === 'recovery' ||
+					day === afterLongDay ||
+					afterLongRun ||
+					(afterLongEasyDay !== undefined && day === afterLongEasyDay) ||
+					afterRace(day);
+				const stridesHere = easyPer >= 3 && easyStridesGiven < 2 && !recoveryish;
 				const strideReps = easyStridesGiven === 0 ? 6 : 4;
 				const baseWorkout = singleRunWorkout('easy', easyPer, paces, runRotation(day));
 				sessions.push({
