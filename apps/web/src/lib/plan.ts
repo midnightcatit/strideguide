@@ -1,7 +1,7 @@
 /** Client-side plan shapes as returned by the API, plus small display helpers. */
 
 import { findDrill, type Drill } from '@strideguide/shared/plan';
-import type { Modality, SessionWhy } from '@strideguide/shared';
+import type { Modality, RunVariety, SessionWhy } from '@strideguide/shared';
 import { startOfWeekIso, weekColumn, weekdayIndexFromIso, planWeekOpenIso } from './calendarWeek';
 
 // The runner's calendar week lives in its own module. These are re-exported so
@@ -65,6 +65,8 @@ export interface ClientPrescription {
 	/** Superseded: the retired reason pass wrote this. Not read; whyStructured is shown. */
 	whyText?: SessionWhy;
 	workout?: ClientWorkout;
+	/** The run session's structure, read by the derived session name (wave-15). */
+	variety?: RunVariety;
 	/** True when the user added this session from the library (removable). */
 	added?: boolean;
 	/** Library id, when the session was added from the library. */

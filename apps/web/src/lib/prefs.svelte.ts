@@ -7,6 +7,8 @@ import {
 	type Prefs,
 	type Units,
 } from '@strideguide/shared/units';
+import { runSessionTitle } from '@strideguide/shared/plan';
+import type { RunVariety } from '@strideguide/shared';
 import { sessionTypeLabel } from './plan';
 import { api } from './api';
 
@@ -194,15 +196,22 @@ interface LabelSession {
 	title?: string | null;
 	type: string;
 	prescription?: {
+		variety?: RunVariety | null;
 		workout?: {
 			blocks?: { repeat?: number; steps?: { kind?: string; distanceM?: number }[] }[];
 		} | null;
 	} | null;
 }
 
-/** The workout name for a card title: the plan's title, or a readable type. */
+/**
+ * The workout name for a card title: the name derived from the session's own
+ * structure (research/wave-15, section 7.2), so it cannot go stale, falling back
+ * to the stored title and then to a readable type.
+ */
 export function sessionLabel(session: LabelSession): string {
-	return session.title ?? sessionTypeLabel(session.type);
+	return (
+		runSessionTitle(session.prescription ?? {}) ?? session.title ?? sessionTypeLabel(session.type)
+	);
 }
 
 /**

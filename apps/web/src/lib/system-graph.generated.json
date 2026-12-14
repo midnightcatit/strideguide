@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-09T04:08:23.206Z",
-  "fingerprint": "af1737383f152d74",
+  "generatedAt": "2026-12-09T04:34:03.397Z",
+  "fingerprint": "c5df440e345fdafa",
   "views": [
     {
       "id": "pipeline",
@@ -1262,6 +1262,78 @@
           ]
         },
         {
+          "id": "inv:quality-variety-by-phase",
+          "label": "The quality slot draws its family from the phase's set: base hills (on hilly ground) and tempo, build tempo in reps and threshold intervals, peak race pace and short reps, a taper short session; and the long run carries a phase character",
+          "kind": "boundary",
+          "note": "Enforced by: draws each phase from its own family set (hard).",
+          "links": [
+            {
+              "kind": "doc",
+              "label": "SYSTEM.md",
+              "href": "SYSTEM.md#invariants"
+            },
+            {
+              "kind": "test",
+              "label": "variety.test.ts",
+              "href": "packages/shared/src/plan/variety.test.ts"
+            },
+            {
+              "kind": "test",
+              "label": "draws each phase from its own family set",
+              "href": "packages/shared/src/plan/variety.test.ts#draws-each-phase-from-its-own-family-set"
+            }
+          ]
+        },
+        {
+          "id": "test:packages/shared/src/plan/variety.test.ts#draws-each-phase-from-its-own-family-set",
+          "label": "draws each phase from its own family set",
+          "kind": "test",
+          "note": "Guards the invariant \"quality-variety-by-phase\".",
+          "links": [
+            {
+              "kind": "test",
+              "label": "variety.test.ts",
+              "href": "packages/shared/src/plan/variety.test.ts"
+            }
+          ]
+        },
+        {
+          "id": "inv:session-name-derived",
+          "label": "A run session's name is derived from its recorded structure at render, never stored, with the stored title as the fallback, and the family word always present so a name is never a bare number",
+          "kind": "boundary",
+          "note": "Enforced by: names each family on the family word, never a bare number (hard).",
+          "links": [
+            {
+              "kind": "doc",
+              "label": "SYSTEM.md",
+              "href": "SYSTEM.md#invariants"
+            },
+            {
+              "kind": "test",
+              "label": "variety.test.ts",
+              "href": "packages/shared/src/plan/variety.test.ts"
+            },
+            {
+              "kind": "test",
+              "label": "names each family on the family word, never a bare number",
+              "href": "packages/shared/src/plan/variety.test.ts#names-each-family-on-the-family-word-never-a-bare-number"
+            }
+          ]
+        },
+        {
+          "id": "test:packages/shared/src/plan/variety.test.ts#names-each-family-on-the-family-word-never-a-bare-number",
+          "label": "names each family on the family word, never a bare number",
+          "kind": "test",
+          "note": "Guards the invariant \"session-name-derived\".",
+          "links": [
+            {
+              "kind": "test",
+              "label": "variety.test.ts",
+              "href": "packages/shared/src/plan/variety.test.ts"
+            }
+          ]
+        },
+        {
           "id": "inv:load-model-never-builds",
           "label": "The load model may ease or hold a week, never raise it above the engine's curve",
           "kind": "boundary",
@@ -1954,6 +2026,18 @@
           "label": "enforced by"
         },
         {
+          "from": "inv:quality-variety-by-phase",
+          "to": "test:packages/shared/src/plan/variety.test.ts#draws-each-phase-from-its-own-family-set",
+          "kind": "enforced",
+          "label": "enforced by"
+        },
+        {
+          "from": "inv:session-name-derived",
+          "to": "test:packages/shared/src/plan/variety.test.ts#names-each-family-on-the-family-word-never-a-bare-number",
+          "kind": "enforced",
+          "label": "enforced by"
+        },
+        {
           "from": "inv:load-model-never-builds",
           "to": "test:packages/shared/src/plan/load-wiring.test.ts#a-stricter-load-intent-beats-an-ai-build-intent-never-the-other-way",
           "kind": "enforced",
@@ -2078,6 +2162,19 @@
               "kind": "doc",
               "label": "decisions.md",
               "href": "docs/decisions.md"
+            }
+          ]
+        },
+        {
+          "id": "decision:the-quality-slot-varies-by-phase-the-long-run-takes-a-character-and-a-session-name-is-derived",
+          "label": "The quality slot varies by phase, the long run takes a character, and a session name is derived",
+          "kind": "decision",
+          "note": "2026-12-09. the run sessions vary by phase rather than repeating one shape, and a run session's name is read from its own recorded structure instead of stored (research/wave-15, sections 7.1 and 7.2). The quality slot keeps the frequency the plan already used and only changes which family fills it: the base introduces hills (on hilly ground) and tempo, the build runs tempo in reps and threshold intervals with an occasional fartlek, the peak sharpens with race pace and short reps, and the taper keeps one short, sharp session. A race goal holds a single 5K time trial, on its first peak week. Terrain is respected: a hilly plan leans to hills and a flat one never invents them. The long run takes a character rather than always being plain easy: unstructured, a progression through the back half, or goal-pace blocks inside an easy run. One or two easy runs a week carry a strides set, four to six reps of fifteen to twenty seconds. Each of these is a real structural change, not a label. The decisions live in `packages/shared/src/plan/variety.ts`, and the engine records the structure it chose on the prescription's `variety`; `runSessionTitle` turns that structure into the name at render, the interface prefers it, and the stored title is the fallback for an older plan.",
+          "links": [
+            {
+              "kind": "decision",
+              "label": "The quality slot varies by phase, the long run takes a character, and a session name is derived",
+              "href": "docs/decisions.md#the-quality-slot-varies-by-phase-the-long-run-takes-a-character-and-a-session-name-is-derived"
             }
           ]
         },
@@ -2908,6 +3005,12 @@
         }
       ],
       "edges": [
+        {
+          "from": "decision:log",
+          "to": "decision:the-quality-slot-varies-by-phase-the-long-run-takes-a-character-and-a-session-name-is-derived",
+          "kind": "decision",
+          "label": "2026-12-09"
+        },
         {
           "from": "decision:log",
           "to": "decision:sessions-carry-no-clock-time-the-declared-week-is-the-whole-schedule",
@@ -4572,6 +4675,78 @@
           ]
         },
         {
+          "id": "inv:quality-variety-by-phase",
+          "label": "The quality slot draws its family from the phase's set: base hills (on hilly ground) and tempo, build tempo in reps and threshold intervals, peak race pace and short reps, a taper short session; and the long run carries a phase character",
+          "kind": "boundary",
+          "note": "Enforced by: draws each phase from its own family set (hard).",
+          "links": [
+            {
+              "kind": "doc",
+              "label": "SYSTEM.md",
+              "href": "SYSTEM.md#invariants"
+            },
+            {
+              "kind": "test",
+              "label": "variety.test.ts",
+              "href": "packages/shared/src/plan/variety.test.ts"
+            },
+            {
+              "kind": "test",
+              "label": "draws each phase from its own family set",
+              "href": "packages/shared/src/plan/variety.test.ts#draws-each-phase-from-its-own-family-set"
+            }
+          ]
+        },
+        {
+          "id": "test:packages/shared/src/plan/variety.test.ts#draws-each-phase-from-its-own-family-set",
+          "label": "draws each phase from its own family set",
+          "kind": "test",
+          "note": "Guards the invariant \"quality-variety-by-phase\".",
+          "links": [
+            {
+              "kind": "test",
+              "label": "variety.test.ts",
+              "href": "packages/shared/src/plan/variety.test.ts"
+            }
+          ]
+        },
+        {
+          "id": "inv:session-name-derived",
+          "label": "A run session's name is derived from its recorded structure at render, never stored, with the stored title as the fallback, and the family word always present so a name is never a bare number",
+          "kind": "boundary",
+          "note": "Enforced by: names each family on the family word, never a bare number (hard).",
+          "links": [
+            {
+              "kind": "doc",
+              "label": "SYSTEM.md",
+              "href": "SYSTEM.md#invariants"
+            },
+            {
+              "kind": "test",
+              "label": "variety.test.ts",
+              "href": "packages/shared/src/plan/variety.test.ts"
+            },
+            {
+              "kind": "test",
+              "label": "names each family on the family word, never a bare number",
+              "href": "packages/shared/src/plan/variety.test.ts#names-each-family-on-the-family-word-never-a-bare-number"
+            }
+          ]
+        },
+        {
+          "id": "test:packages/shared/src/plan/variety.test.ts#names-each-family-on-the-family-word-never-a-bare-number",
+          "label": "names each family on the family word, never a bare number",
+          "kind": "test",
+          "note": "Guards the invariant \"session-name-derived\".",
+          "links": [
+            {
+              "kind": "test",
+              "label": "variety.test.ts",
+              "href": "packages/shared/src/plan/variety.test.ts"
+            }
+          ]
+        },
+        {
           "id": "inv:load-model-never-builds",
           "label": "The load model may ease or hold a week, never raise it above the engine's curve",
           "kind": "boundary",
@@ -5260,6 +5435,18 @@
         {
           "from": "inv:phase-shape",
           "to": "test:packages/shared/src/plan/plan-quality.test.ts#holds-the-phase-shape-and-lands-the-race-in-the-taper",
+          "kind": "enforced",
+          "label": "enforced by"
+        },
+        {
+          "from": "inv:quality-variety-by-phase",
+          "to": "test:packages/shared/src/plan/variety.test.ts#draws-each-phase-from-its-own-family-set",
+          "kind": "enforced",
+          "label": "enforced by"
+        },
+        {
+          "from": "inv:session-name-derived",
+          "to": "test:packages/shared/src/plan/variety.test.ts#names-each-family-on-the-family-word-never-a-bare-number",
           "kind": "enforced",
           "label": "enforced by"
         },

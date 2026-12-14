@@ -70,7 +70,22 @@ A plan flows through these stages:
    Each hold is one step in the workout, with its length in `durationSec` and its rounds in `sets`,
    so the dose calculation and the player's playback both multiply the length by the sets. The run
    warm-up and cool-down drills rotate from the same plan seed, so the same plan inputs rebuild the
-   same plan.
+   same plan. The run sessions carry variety by phase rather than repeating one shape
+   (research/wave-15, section 7.1). The quality slot keeps the frequency the plan already used and
+   only changes which family fills it: the base introduces hills (on hilly ground) and tempo, the
+   build runs tempo in reps and threshold intervals with an occasional fartlek, the peak sharpens
+   with race pace and short reps, and the taper keeps one short, sharp session. A race goal holds a
+   single 5K time trial, on its first peak week. Terrain is respected: a hilly plan leans to hills
+   and a flat one never invents them. The long run takes a character rather than always being plain
+   easy: unstructured, a progression through the back half, or goal-pace blocks inside an easy run.
+   One or two easy runs a week carry a strides set, four to six reps of fifteen to twenty seconds.
+   Each of these is a real structural change, not a label. A run session's name is derived from its
+   own recorded structure at render, not stored (research/wave-15, section 7.2): `runSessionTitle`
+   in `packages/shared/src/plan/variety.ts` reads the facts the engine recorded on the prescription's
+   `variety` (family, character, terrain, phase, rep count or distance), and the family word is
+   always present, so a name is never a bare number ("Hilly progressive long run", "Tempo 1200",
+   "Cruise intervals 4 x 6 min"). The interface prefers this derived name and falls back to the
+   stored title, so a name cannot go stale.
 3. **The AI shaping pass** never generates the plan. It reads the engine's plan and chooses within a
    closed set of typed intents: a quality kind and a volume, strength and mobility intent of `ease`,
    `hold` or `build`, plus a short emphasis line. An answer outside the set is dropped. The engine
@@ -167,6 +182,8 @@ this table and fails if a listed test is gone, skipped, or turned into an expect
 | post-race-recovery-weeks | Post-race recovery weeks carry easy running, mobility and the window's recovery strength (easy, upper-body led), and are not heavier than the build peak | keeps the post-race recovery weeks easy and under the peak | packages/shared/src/plan/plan-quality.test.ts | hard |
 | race-recovery-after-race | The days after the race are recovery, not training: no quality or long run after the race, no run inside the run-free window, and the strength there is easy and upper-body led with no lower-body work inside the no-lower-body window, all scaled by race distance | keeps the days after the race to recovery, not training | packages/shared/src/plan/plan-quality.test.ts | hard |
 | phase-shape | A race plan runs base, build, peak and taper, and lands the race in a taper week | holds the phase shape and lands the race in the taper | packages/shared/src/plan/plan-quality.test.ts | hard |
+| quality-variety-by-phase | The quality slot draws its family from the phase's set: base hills (on hilly ground) and tempo, build tempo in reps and threshold intervals, peak race pace and short reps, a taper short session; and the long run carries a phase character | draws each phase from its own family set | packages/shared/src/plan/variety.test.ts | hard |
+| session-name-derived | A run session's name is derived from its recorded structure at render, never stored, with the stored title as the fallback, and the family word always present so a name is never a bare number | names each family on the family word, never a bare number | packages/shared/src/plan/variety.test.ts | hard |
 | load-model-never-builds | The load model may ease or hold a week, never raise it above the engine's curve | a stricter load intent beats an AI build intent, never the other way | packages/shared/src/plan/load-wiring.test.ts | hard |
 | load-model-never-raises | Folding the load read onto the engine shapes only ever lowers a week | lowers an AI build to the model ease, and never raises a week | packages/shared/src/plan/load.test.ts | hard |
 | long-run-ten-percent-step | The long run builds without a step over the roughly ten percent weekly ceiling on a plan that does not need to catch up | still holds the roughly ten percent weekly ceiling on the long run | packages/shared/src/plan/engine.test.ts | hard |

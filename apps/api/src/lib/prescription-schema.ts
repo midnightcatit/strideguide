@@ -58,6 +58,35 @@ const sessionWhySchema = z.object({
 	planContext: z.string().max(600).optional(),
 });
 
+/**
+ * The structure of a run session, so its name can be read from the prescription
+ * (research/wave-15, section 7.2). Kept so a reviewed week one round-trips its
+ * structure instead of dropping it.
+ */
+const runVarietySchema = z.object({
+	family: z.enum([
+		'easy',
+		'recovery',
+		'long',
+		'strides',
+		'hills',
+		'fartlek',
+		'tempo',
+		'cruise',
+		'interval',
+		'reps',
+		'race-pace',
+		'time-trial',
+	]),
+	character: z.enum(['unstructured', 'progressive', 'race-pace']).optional(),
+	phase: z.string().max(40).optional(),
+	terrain: z.enum(['flat', 'hilly', 'mixed']).optional(),
+	reps: z.number().int().min(0).max(1000).optional(),
+	repM: z.number().min(0).max(100000).optional(),
+	repSec: z.number().min(0).max(100000).optional(),
+	strides: z.boolean().optional(),
+});
+
 export const prescriptionSchema = z.object({
 	summary: z.string().max(600).optional(),
 	intensity: z.enum(['easy', 'steady', 'hard']).optional(),
@@ -77,6 +106,7 @@ export const prescriptionSchema = z.object({
 	// The retired reason pass wrote it, and nothing reads it now.
 	whyText: sessionWhySchema.optional(),
 	workout: workoutSchema.optional(),
+	variety: runVarietySchema.optional(),
 	libraryId: z.string().max(60).optional(),
 	added: z.boolean().optional(),
 	custom: z.boolean().optional(),

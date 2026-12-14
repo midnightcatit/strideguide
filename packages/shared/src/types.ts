@@ -142,6 +142,54 @@ export type StretchingPreference = 'after-runs' | 'rest-days' | 'both' | 'none';
 /** Terrain the user mostly runs on, which biases the quality work. */
 export type TerrainPreference = 'flat' | 'hilly' | 'mixed';
 
+/**
+ * The running family a session belongs to, for the derived session name
+ * (research/wave-15, section 7.1). A family names the structure, not a
+ * physiological term, so "threshold" is never a name: the work it describes is
+ * "tempo" or "intervals" by how it is run.
+ */
+export type RunFamily =
+	| 'easy'
+	| 'recovery'
+	| 'long'
+	| 'strides'
+	| 'hills'
+	| 'fartlek'
+	| 'tempo'
+	| 'cruise'
+	| 'interval'
+	| 'reps'
+	| 'race-pace'
+	| 'time-trial';
+
+/** What a long run does, read from its structure (research/wave-15, section 7.1). */
+export type LongRunCharacter = 'unstructured' | 'progressive' | 'race-pace';
+
+/**
+ * The structure of a run session, recorded by the engine so its name can be
+ * derived at render rather than stored (research/wave-15, section 7.2). Absent
+ * on a plan built before it existed, so the interface falls back to the stored
+ * title.
+ */
+export interface RunVariety {
+	/** The session's family, always present, so a name is never a bare number. */
+	family: RunFamily;
+	/** The long run's character, when the family is a long run. */
+	character?: LongRunCharacter;
+	/** The phase the session sits in, for the name's phase modifier. */
+	phase?: string;
+	/** The terrain the runner trains on, for the name's terrain modifier. */
+	terrain?: TerrainPreference;
+	/** Rep count, when the session repeats a measured rep. */
+	reps?: number;
+	/** Rep distance in metres, when the rep is distance-based. */
+	repM?: number;
+	/** Rep or block length in seconds, when the rep is time-based. */
+	repSec?: number;
+	/** True on an easy run that carries strides. */
+	strides?: boolean;
+}
+
 /** How boldly the plan should build, from the self-assessment in onboarding. */
 export type BuildPreference = 'ease-in' | 'steady' | 'ambitious';
 
@@ -408,6 +456,12 @@ export interface SessionPrescription {
 	whyText?: SessionWhy;
 	/** Structured, guided step sequence (warm-up → set → rest → cool-down). */
 	workout?: StructuredWorkout;
+	/**
+	 * The run session's own structure, so its name can be derived at render
+	 * (research/wave-15, section 7.2). Absent on an older plan, which falls back
+	 * to the stored title.
+	 */
+	variety?: RunVariety;
 	/**
 	 * The library workout this session is based on. Set on the engine's own
 	 * sessions and on workouts the runner adds from the library, so the session
